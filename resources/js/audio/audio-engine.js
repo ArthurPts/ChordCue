@@ -137,6 +137,46 @@ export function computeChordScheduleTime({
     };
 }
 
+/**
+ * Menambahkan waktu persiapan awal untuk chord pertama tanpa mengubah mekanisme dasar computeAnchors().
+ * Relasi waktu antara Beat 1, offset backing track, dan posisi start backing tetap dipertahankan.
+ *
+ * @param {Object} params
+ * @returns {Object}
+ */
+export function adjustAnchorsForInitialPreparation({
+    anchors,
+    countInDuration,
+    firstCuePreparationSec,
+} = {}) {
+    if (!anchors) {
+        return anchors;
+    }
+
+    const baseLead = Math.max(0, Number(anchors.leadTime || 0));
+    const countIn = Math.max(0, Number(countInDuration || anchors.countInDuration || 0));
+    const firstCueNeed = Math.max(0, Number(firstCuePreparationSec || 0));
+    const requiredPreparation = Math.max(countIn, firstCueNeed);
+    const preparationShift = Math.max(0, requiredPreparation - baseLead);
+
+    if (preparationShift <= 0) {
+        return {
+            ...anchors,
+            preparationShift: 0,
+        };
+    }
+
+    return {
+        ...anchors,
+        leadTime: baseLead + preparationShift,
+        mulaiLagu: anchors.mulaiLagu + preparationShift,
+        mulaiCountIn: anchors.mulaiCountIn + preparationShift,
+        offsetStartTime: anchors.offsetStartTime + preparationShift,
+        backingStartAudioTime: anchors.backingStartAudioTime + preparationShift,
+        preparationShift,
+    };
+}
+
 export class AudioEngine {
     constructor(options = {}) {
         this.cueMarginMs = Number(options.cueMarginMs ?? 1000);
@@ -289,13 +329,20 @@ export class AudioEngine {
         this.initContext();
 
         for (const [url, rawBuffer] of this.rawChordBuffers.entries()) {
-            if (!this.chordBuffers.has(url)) {
-                const decoded = await this.audioContext.decodeAudioData(rawBuffer.slice(0));
-                this.chordBuffers.set(url, decoded);
-            }
-            if (!this.speechEndSec.has(url)) {
-                const buf = this.chordBuffers.get(url);
-                this.speechEndSec.set(url, measureSpeechEnd(buf, this.speechSilenceThresholdDb));
+            try {
+                if (!this.chordBuffers.has(url)) {
+                    const decoded = await this.audioContext.decodeAudioData(rawBuffer.slice(0));
+                    this.chordBuffers.set(url, decoded);
+                }
+                if (!this.speechEndSec.has(url)) {
+                    const buf = this.chordBuffers.get(url);
+                    this.speechEndSec.set(url, measureSpeechEnd(buf, this.speechSilenceThresholdDb));
+                }
+            } catch (err) {
+                // Gagal decode audio TTS per-chord tidak memblokir Play, metronom, maupun backing track.
+                console.warn(`Gagal mendecode audio TTS chord (${url}), chord dilewati:`, err);
+                this.chordBuffers.delete(url);
+                this.speechEndSec.delete(url);
             }
         }
 
@@ -346,6 +393,7 @@ export class AudioEngine {
         const totalItems = uniqueUrls.size + (backingTrackUrl ? 1 : 0);
         let loadedItems = 0;
         const failedUrls = [];
+        const failedChordUrls = [];
 
         // Preload seluruh file audio chord ke memori ArrayBuffer
         for (const url of uniqueUrls) {
@@ -356,6 +404,7 @@ export class AudioEngine {
                 } catch (err) {
                     console.error(`Gagal preload chord audio: ${url}`, err);
                     failedUrls.push(url);
+                    failedChordUrls.push(url);
                 }
             }
             loadedItems++;
@@ -391,15 +440,16 @@ export class AudioEngine {
 
         const chordsValid =
             completePlacementCount === 0 ||
-            (Boolean(timelineData.audio_ready) && !hasMissingAudioUrl && failedUrls.length === 0);
+            Boolean(timelineData.audio_ready);
         const backingValid =
             !backingTrackUrl || Boolean(this.backingTrackBuffer || this.rawBackingTrackBuffer);
-        const success = chordsValid && backingValid && failedUrls.length === 0;
+        const success = chordsValid && backingValid;
 
         return {
             loaded: loadedItems,
             total: totalItems,
             failedUrls,
+            failedChordUrls,
             hasMissingAudioUrl,
             completePlacementCount,
             success,
@@ -435,17 +485,11 @@ export class AudioEngine {
             }
         }
 
-        // Jika terdapat chord lengkap, pastikan seluruh audio chord telah siap & ter-preload di memori (§5.6)
+        // Jika terdapat chord lengkap, timeline audio harus sudah siap.
+        // Aset TTS per-chord bersifat opsional: yang gagal dimuat akan dilewati saat scheduling.
         if (completePlacements.length > 0) {
             if (!this.timelineData.audio_ready) {
                 return false;
-            }
-
-            for (const p of completePlacements) {
-                const url = p.chord?.audio_url;
-                if (!url || (!this.chordBuffers.has(url) && !this.rawChordBuffers.has(url))) {
-                    return false;
-                }
             }
         }
 
@@ -657,21 +701,6 @@ export class AudioEngine {
 
         const B = this.timeSignatureNumerator;
         const anchors = this.getCurrentAnchors();
-        const {
-            spb,
-            leadTime,
-            mulaiLagu,
-            mulaiCountIn,
-            offsetStartTime,
-            backingStartAudioTime,
-            backingBufferOffset,
-            adaBacking,
-        } = anchors;
-
-        this.leadTime = leadTime;
-        this.mulaiLagu = mulaiLagu;
-        this.mulaiCountIn = mulaiCountIn;
-        this.offsetStartTime = offsetStartTime;
 
         // Persiapkan daftar semua placement lengkap
         const allPlacements = [];
@@ -693,6 +722,40 @@ export class AudioEngine {
 
         // Urutkan placement berdasarkan nomor beat global
         allPlacements.sort((a, b) => a.start_beat - b.start_beat);
+
+        const cueMarginSec = Math.max(0, Number(this.cueMarginMs ?? 1000) / 1000.0);
+
+        // Persiapan awal chord pertama terpisah dari computeAnchors():
+        // T_persiapan = max(B, D1 + M), tanpa mengubah relasi offset backing terhadap Beat 1.
+        const firstPlacement = allPlacements.length > 0 ? allPlacements[0] : null;
+        const firstUrl = firstPlacement?.chord?.audio_url || null;
+        const firstBuffer = firstUrl ? this.chordBuffers.get(firstUrl) : null;
+        const firstDuration = firstPlacement
+            ? this.getEffectiveCueDuration(firstUrl, firstBuffer)
+            : 0;
+        const firstCuePreparationSec = firstDuration + cueMarginSec;
+
+        const adjustedAnchors = adjustAnchorsForInitialPreparation({
+            anchors,
+            countInDuration: anchors.countInDuration,
+            firstCuePreparationSec,
+        });
+
+        const {
+            spb,
+            leadTime,
+            mulaiLagu,
+            mulaiCountIn,
+            offsetStartTime,
+            backingStartAudioTime,
+            backingBufferOffset,
+            adaBacking,
+        } = adjustedAnchors;
+
+        this.leadTime = leadTime;
+        this.mulaiLagu = mulaiLagu;
+        this.mulaiCountIn = mulaiCountIn;
+        this.offsetStartTime = offsetStartTime;
 
         // Hitung akhir lagu (§7.4):
         // - Jika ada placement chord: akhir bar yang memuat start_beat tertinggi
@@ -759,7 +822,6 @@ export class AudioEngine {
         // 3. Jadwalkan seluruh suara chord TTS: Tstart = Tbeat - D_speech - Mcue
         this.endBeat = endBeat;
         this.scheduledChords = [];
-        const cueMarginSec = Math.max(0, Number(this.cueMarginMs ?? 1000) / 1000.0);
         let prevBeatTime = this.t0;
 
         for (let i = 0; i < allPlacements.length; i++) {

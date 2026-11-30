@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AudioEngine, computeAnchors, computeChordScheduleTime, measureSpeechEnd } from '../../resources/js/audio/audio-engine.js';
+import {
+    AudioEngine,
+    adjustAnchorsForInitialPreparation,
+    computeAnchors,
+    computeChordScheduleTime,
+    measureSpeechEnd,
+} from '../../resources/js/audio/audio-engine.js';
 
 function assertClose(actual, expected, tolerance = 1e-6, msg = '') {
     assert.ok(
@@ -205,4 +211,271 @@ test('AudioEngine.recalibrateScheduledEvents memakai computeChordScheduleTime se
     assertClose(engine.scheduledChords[1].waktuMulai, 11.0);
     assertClose(engine.scheduledBeats[0].time, 11.0);
 });
+
+test('adjustAnchorsForInitialPreparation menambah persiapan awal tanpa mengubah relasi offset backing terhadap Beat 1', () => {
+    const anchors = computeAnchors({
+        t0: 10,
+        bpm: 60,
+        beatsPerBar: 4,
+        offset: 2,
+        hasBacking: true,
+    });
+
+    const beforeDelta = anchors.mulaiLagu - anchors.backingStartAudioTime;
+    const adjusted = adjustAnchorsForInitialPreparation({
+        anchors,
+        countInDuration: anchors.countInDuration,
+        firstCuePreparationSec: 6, // D1 + M
+    });
+
+    assertClose(adjusted.preparationShift, 2.0);
+    assertClose(adjusted.mulaiLagu, anchors.mulaiLagu + 2.0);
+    assertClose(adjusted.mulaiCountIn, anchors.mulaiCountIn + 2.0);
+    assertClose(adjusted.offsetStartTime, anchors.offsetStartTime + 2.0);
+    assertClose(adjusted.backingStartAudioTime, anchors.backingStartAudioTime + 2.0);
+
+    const afterDelta = adjusted.mulaiLagu - adjusted.backingStartAudioTime;
+    assertClose(afterDelta, beforeDelta, 1e-6, 'relasi backing terhadap Beat 1 harus tetap sama');
+});
+
+test('adjustAnchorsForInitialPreparation tidak menggeser anchor bila persiapan awal sudah cukup', () => {
+    const anchors = computeAnchors({
+        t0: 10,
+        bpm: 60,
+        beatsPerBar: 4,
+        offset: 8,
+        hasBacking: true,
+    });
+
+    const adjusted = adjustAnchorsForInitialPreparation({
+        anchors,
+        countInDuration: anchors.countInDuration,
+        firstCuePreparationSec: 6,
+    });
+
+    assertClose(adjusted.preparationShift, 0);
+    assertClose(adjusted.mulaiLagu, anchors.mulaiLagu);
+    assertClose(adjusted.mulaiCountIn, anchors.mulaiCountIn);
+    assertClose(adjusted.backingStartAudioTime, anchors.backingStartAudioTime);
+});
+
+test('AudioEngine.canPlay tetap true saat audio TTS chord gagal dimuat, selama timeline siap', () => {
+    const engine = new AudioEngine();
+    engine.timelineData = {
+        audio_ready: true,
+        song: {},
+        sections: [
+            {
+                lines: [
+                    {
+                        placements: [
+                            {
+                                position: 0,
+                                start_beat: 1,
+                                chord: { audio_url: 'https://example.test/chord-1.mp3' },
+                            },
+                            {
+                                position: 4,
+                                start_beat: 3,
+                                chord: { audio_url: 'https://example.test/chord-2.mp3' },
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+
+    // Tidak ada chord buffer yang siap: chord audio dianggap opsional dan akan dilewati saat play.
+    assert.equal(engine.canPlay(), true);
+});
+
+test('AudioEngine.canPlay tetap memblokir bila timeline chord belum audio_ready', () => {
+    const engine = new AudioEngine();
+    engine.timelineData = {
+        audio_ready: false,
+        song: {},
+        sections: [
+            {
+                lines: [
+                    {
+                        placements: [
+                            {
+                                position: 0,
+                                start_beat: 1,
+                                chord: { audio_url: 'https://example.test/chord-1.mp3' },
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+
+    assert.equal(engine.canPlay(), false);
+});
+
+test('preloadTimelineAssets tetap success saat sebagian audio TTS chord gagal dimuat', async () => {
+    class StubEngine extends AudioEngine {
+        constructor(failingUrls = []) {
+            super();
+            this.failing = new Set(failingUrls);
+        }
+
+        async fetchAudioArrayBuffer(url) {
+            if (this.failing.has(url)) {
+                throw new Error(`stub fail: ${url}`);
+            }
+            return new Uint8Array([1, 2, 3, 4]).buffer;
+        }
+    }
+
+    const okUrl = 'https://example.test/chord-ok.mp3';
+    const failUrl = 'https://example.test/chord-fail.mp3';
+    const engine = new StubEngine([failUrl]);
+
+    const timelineData = {
+        audio_ready: true,
+        song: {},
+        sections: [
+            {
+                lines: [
+                    {
+                        placements: [
+                            { position: 0, start_beat: 1, chord: { audio_url: okUrl } },
+                            { position: 3, start_beat: 3, chord: { audio_url: failUrl } },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+
+    const result = await engine.preloadTimelineAssets(timelineData);
+    assert.equal(result.success, true);
+    assert.deepEqual(result.failedChordUrls, [failUrl]);
+    assert.equal(engine.rawChordBuffers.has(okUrl), true);
+    assert.equal(engine.rawChordBuffers.has(failUrl), false);
+});
+
+test('preloadTimelineAssets tetap success saat semua audio TTS chord gagal dimuat', async () => {
+    class StubEngine extends AudioEngine {
+        constructor(failingUrls = []) {
+            super();
+            this.failing = new Set(failingUrls);
+        }
+
+        async fetchAudioArrayBuffer(url) {
+            if (this.failing.has(url)) {
+                throw new Error(`stub fail: ${url}`);
+            }
+            return new Uint8Array([1, 2, 3, 4]).buffer;
+        }
+    }
+
+    const failA = 'https://example.test/chord-a.mp3';
+    const failB = 'https://example.test/chord-b.mp3';
+    const engine = new StubEngine([failA, failB]);
+
+    const timelineData = {
+        audio_ready: true,
+        song: {},
+        sections: [
+            {
+                lines: [
+                    {
+                        placements: [
+                            { position: 0, start_beat: 1, chord: { audio_url: failA } },
+                            { position: 3, start_beat: 3, chord: { audio_url: failB } },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+
+    const result = await engine.preloadTimelineAssets(timelineData);
+    assert.equal(result.success, true);
+    assert.deepEqual(result.failedChordUrls.sort(), [failA, failB].sort());
+});
+
+test('preloadTimelineAssets gagal jika backing track yang dibutuhkan tidak bisa dimuat', async () => {
+    class StubEngine extends AudioEngine {
+        constructor(failingUrls = []) {
+            super();
+            this.failing = new Set(failingUrls);
+        }
+
+        async fetchAudioArrayBuffer(url) {
+            if (this.failing.has(url)) {
+                throw new Error(`stub fail: ${url}`);
+            }
+            return new Uint8Array([1, 2, 3, 4]).buffer;
+        }
+    }
+
+    const chordUrl = 'https://example.test/chord-a.mp3';
+    const backingUrl = 'https://example.test/backing.mp3';
+    const engine = new StubEngine([backingUrl]);
+
+    const timelineData = {
+        audio_ready: true,
+        song: {
+            backing_track: {
+                url: backingUrl,
+            },
+        },
+        sections: [
+            {
+                lines: [
+                    {
+                        placements: [
+                            { position: 0, start_beat: 1, chord: { audio_url: chordUrl } },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+
+    const result = await engine.preloadTimelineAssets(timelineData);
+    assert.equal(result.success, false);
+    assert.equal(result.failedUrls.includes(backingUrl), true);
+});
+
+test('ensureBuffersDecoded melewati audio TTS chord yang gagal didekode tanpa memblokir aset lain', async () => {
+    const engine = new AudioEngine();
+    const okUrl = 'https://example.test/chord-ok.mp3';
+    const corruptUrl = 'https://example.test/chord-corrupt.mp3';
+    const okRaw = new Uint8Array([1, 2, 3, 4]).buffer;
+    const corruptRaw = new Uint8Array([9, 9, 9, 9]).buffer;
+    const backingRaw = new Uint8Array([5, 6, 7, 8]).buffer;
+
+    engine.rawChordBuffers.set(corruptUrl, corruptRaw);
+    engine.rawChordBuffers.set(okUrl, okRaw);
+    engine.rawBackingTrackBuffer = backingRaw;
+    engine.audioContext = {
+        state: 'running',
+        currentTime: 0,
+        async resume() {},
+        async decodeAudioData(buf) {
+            const bytes = new Uint8Array(buf);
+            if (bytes[0] === 9) {
+                throw new Error('EncodingError: corrupt mp3');
+            }
+            return {
+                duration: 0.8,
+                sampleRate: 44100,
+                getChannelData: () => new Float32Array(4410),
+            };
+        },
+    };
+
+    await engine.ensureBuffersDecoded();
+
+    assert.equal(engine.chordBuffers.has(corruptUrl), false);
+    assert.equal(engine.chordBuffers.has(okUrl), true);
+    assert.ok(engine.backingTrackBuffer);
+});
+
 

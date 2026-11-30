@@ -90,14 +90,14 @@ Penyedia hosting belum ditentukan, sehingga sistem tidak mengikat diri pada satu
 
 ### 3.3 Konfigurasi Aplikasi
 
-Pengaturan khas aplikasi berada di `config/chordcue.php` dengan nilai bawaan tertulis langsung di file, sehingga **tidak memerlukan variabel `.env` khusus**. Kode memakai `config('chordcue.…')`.
+Pengaturan aplikasi berada di `config/chordcue.php` dan pengaturan TTS berada di `config/tts.php`, dengan nilai bawaan tertulis langsung serta dapat disesuaikan melalui variabel lingkungan `.env` (`CHORDCUE_*` dan `TTS_*`).
 
 | Kunci config | Nilai bawaan | Fungsi |
 |---|---|---|
-| `chordcue.tts_voice` | `en-US-AriaNeural` | Voice tunggal untuk seluruh audio chord |
+| `tts.voice` (`TTS_VOICE`) | `id-ID-ArdiNeural` | Voice default berbahasa Indonesia untuk audio chord (`edge-tts`) |
 | `chordcue.backing_track_max_mb` | `15` | Batas ukuran file backing track |
 | `chordcue.chord_diagram_max_mb` | `2` | Batas ukuran satu gambar diagram chord |
-| `chordcue.cue_margin_ms` | `50` | Jeda aman antara akhir suara chord dan beat chord (lihat §7.4) |
+| `chordcue.cue_margin_ms` | `1000` | Jeda aman (1,0 detik) antara akhir suara chord dan beat chord (lihat §7.4) |
 
 Aturan pengucapan chord berada di `config/pronunciation.php` (lihat §7.6). Pengaturan khas lingkungan (koneksi database, driver antrian, disk penyimpanan) memakai konfigurasi bawaan Laravel dan diatur per lingkungan; dokumen ini tidak mengikatnya ke satu penyedia. Kuota lagu awal untuk user baru (5) ditentukan oleh nilai bawaan kolom `users.song_limit`.
 
@@ -268,8 +268,9 @@ Saat lagu selesai atau Stop ditekan, semua chord kembali ke keadaan Normal.
 **Kesiapan audio**
 
 - Audio sebuah chord dianggap **siap** jika `chords.file_path` terisi. Kesiapan dihitung server setiap kali data Player diminta.
-- Tombol Play nonaktif sampai seluruh audio chord yang dipakai lagu siap dan terunduh (preload), dan selama lagu belum punya satu pun placement lengkap.
-- Bila ada audio yang belum siap, Player menampilkan progres dan memeriksa ulang setiap 3 detik, maksimal 60 detik. Setelah batas itu Player menampilkan pesan bahwa audio belum tersedia (Play tetap nonaktif); admin dapat men-generate ulang audio dari menu Kelola Chord.
+- Tombol Play nonaktif selama lagu belum punya satu pun placement lengkap (kecuali mode metronom/backing track bila diizinkan), selama server masih melaporkan `audio_ready = false` (masih menunggu worker TTS), atau apabila **aset penting (*backing track* yang dibutuhkan lagu)** gagal diunduh/didekode.
+- Pada tahap *preload* maupun *decode* di sisi klien, **kegagalan memuat sebagian atau seluruh berkas audio TTS chord tidak memblokir tombol Play, metronom, maupun backing track** (suara aba-aba chord terkait cukup dilewati tanpa menggeser jadwal chord lainnya).
+- Bila ada audio yang belum siap di server (`audio_ready = false`), Player menampilkan progres dan memeriksa ulang setiap 3 detik, maksimal 60 detik. Setelah batas itu Player menampilkan pesan bahwa audio belum tersedia (Play tetap nonaktif); admin dapat men-generate ulang audio dari menu Kelola Chord.
 
 Mekanisme waktu (count-in, offset, penjadwalan) dijelaskan di §7.4.
 
@@ -549,18 +550,32 @@ countIn     = B × spb                       // durasi 1 birama
 adaBacking  = lagu punya backing track DAN bpmSesi == songs.bpm
 ```
 
-**Garis waktu** (`t0` = waktu `AudioContext` saat Play ditekan ditambah buffer kecil, mis. 0,1 detik):
+**Garis waktu dasar** (`t0` = waktu `AudioContext` saat Play ditekan ditambah buffer kecil, mis. 0,1 detik):
 
 ```
 Jika adaBacking:
-    backingTrack.start(t0, 0)               // file diputar dari awal
-    mulaiCountIn = t0 + offset − countIn    // count-in mulai saat sisa offset = 1 birama
-    mulaiLagu    = t0 + offset              // beat 1 lagu
-Jika tidak adaBacking:                      // tanpa backing track, atau tempo diubah
+    leadTime_dasar        = max(offset, countIn)
+    mulaiLagu_dasar       = t0 + leadTime_dasar
+    mulaiCountIn_dasar    = mulaiLagu_dasar − countIn
+    offsetStartTime_dasar = mulaiLagu_dasar − offset
+    backingStart_dasar    = offsetStartTime_dasar       // file diputar dari awal
+Jika tidak adaBacking:                                  // tanpa backing track, atau tempo diubah
+    leadTime_dasar        = max(offset, countIn)        // bila offset >= 0; atau countIn bila < 0
+    mulaiLagu_dasar       = t0 + leadTime_dasar
+    mulaiCountIn_dasar    = mulaiLagu_dasar − countIn
     backing track di-mute, tidak ikut dijadwalkan
-    mulaiCountIn = t0                       // count-in langsung
-    mulaiLagu    = t0 + countIn
 ```
+
+**Persiapan awal chord pertama (`T_persiapan`):**
+
+Apabila lagu memiliki placement lengkap, sistem menghitung kebutuhan persiapan awal chord pertama:
+
+```
+T_persiapan = max(countIn, D1 + Mcue)
+delta       = max(0, T_persiapan − leadTime_dasar)
+```
+
+dengan `D1` adalah durasi ucapan efektif TTS chord pertama dan `Mcue` adalah `chordcue.cue_margin_ms`. Jika `delta > 0`, seluruh anchor awal (`leadTime`, `mulaiLagu`, `mulaiCountIn`, `offsetStartTime`, dan `backingStartAudioTime`) digeser seragam sebesar `delta`, sehingga relasi waktu `(mulaiLagu − backingStartAudioTime)` tetap sama persis dengan mekanisme offset dasar.
 
 Validasi offset ≥ 1 birama (pada BPM lagu) menjamin `offset − countIn ≥ 0`.
 
@@ -572,15 +587,15 @@ Validasi offset ≥ 1 birama (pada BPM lagu) menjamin `offset − countIn ≥ 0`
 | 2,333 detik | Count-in (metronom) mulai |
 | 5,000 detik | Beat 1 lagu: suara chord dan highlight berjalan |
 
-Tanpa backing track: count-in mulai di 0 detik, beat 1 lagu di 2,667 detik.
+Tanpa backing track: count-in mulai di 0 detik, beat 1 lagu di 2,667 detik (atau bertambah `delta` bila `D1 + Mcue > countIn`).
 
 **Penjadwalan tiap sumber**
 
 | Sumber | Jadwal |
 |---|---|
 | Metronom | Klik pada `mulaiLagu + n × spb` untuk `n` dari `−B` sampai beat terakhir lagu. Beat pertama tiap bar diberi aksen |
-| Suara chord | Untuk tiap placement lengkap dengan `start_beat = b`: `waktuBeat = mulaiLagu + (b − 1) × spb`; klip dimulai pada `waktuBeat − durasiKlip − chordcue.cue_margin_ms`, sehingga **selesai tepat sebelum beat pergantian chord**. Klip yang waktu mulainya lebih awal dari `t0` tidak diputar. Durasi klip tidak mengikuti tempo sesi |
-| Backing track | Seperti di atas |
+| Suara chord | Untuk tiap placement lengkap berurutan dengan `start_beat = b`: `waktuBeat = mulaiLagu + (b − 1) × spb`, `idealStart = waktuBeat − D_speech − Mcue`, dan `startTime = max(idealStart, minStartTime)` dengan `minStartTime = t0` (chord pertama) atau `max(t0, waktuBeatSebelumnya)` (chord berikutnya). Jika audio TTS chord gagal dimuat/kosong, suara chord dilewati tanpa menggeser target beat chord lain. Durasi klip tidak mengikuti tempo sesi |
+| Backing track | Dimulai pada `backingStartAudioTime` |
 
 **Akhir lagu**: beat terakhir lagu adalah akhir bar yang memuat `start_beat` tertinggi dari placement lengkap, yaitu `ceil(startBeatTertinggi / B) × B`. Pada waktu itu semua sumber dihentikan dan tampilan direset.
 
@@ -627,8 +642,8 @@ return [
     'suffix_accidental_style' => 'indonesian', // 'indonesian' (kres/mol), 'is_es', atau 'english'
     'numbers_as_words'        => true,         // 7 -> tujuh, 11 -> sebelas, 13 -> tiga belas
     'split_numbers'           => ['6/9' => ['6', '9'], '69' => ['6', '9']],
-    'tts_respelling_enabled'  => false,        // opsional khusus audio TTS, tidak disimpan ke DB
-    'tts_respelling'          => [],
+    'tts_respelling_enabled'  => true,         // opsional khusus audio TTS, tidak disimpan ke DB
+    'tts_respelling'          => ['aug' => 'augg'],
 ];
 ```
 
@@ -807,7 +822,7 @@ Seluruhnya memakai session dan token CSRF.
 | POST | `/placements/{placement}/release` | Lepas koordinat: `coordinate` = `position` atau `start_beat` | Pemilik, Admin |
 | DELETE | `/placements/{placement}` | Hapus placement | Pemilik, Admin |
 | POST | `/songs/{song}/backing-track` | Upload file (multipart) dan `offset` | Pemilik, Admin |
-| PATCH | `/songs/{song}/backing-track` | Ubah `offset` | Pemilik, Admin |
+| PATCH | `/songs/{song}/backing-track/offset` | Ubah `offset` | Pemilik, Admin |
 | DELETE | `/songs/{song}/backing-track` | Hapus backing track dan offset | Pemilik, Admin |
 
 **Kode respons**: `200/201` berhasil; `403` tidak berhak; `409` tabrakan koordinat (berisi id placement yang bertabrakan); `422` validasi gagal.
@@ -865,7 +880,7 @@ Seluruhnya memakai session dan token CSRF.
 
 - Semua bunyi dijadwalkan lewat `AudioContext.currentTime` / `source.start()`. Dilarang memicu bunyi langsung dari `setTimeout` atau `setInterval`; timer hanya dipakai untuk mekanisme lookahead yang menjadwalkan bunyi ke depan.
 - Toleransi penyimpangan metronom: kurang dari 1 ms per beat pada sesi 5 menit.
-- Seluruh audio (chord dan backing track) di-preload sebelum Play diaktifkan.
+- Aset audio yang dibutuhkan (backing track bila ada) wajib ter-preload sebelum Play diaktifkan; audio TTS per-chord di-preload secara asinkron dan bersifat opsional sehingga kegagalan mengunduh/mendekode satu atau beberapa TTS chord tidak memblokir Play, metronom, maupun backing track.
 - `AudioContext` dilanjutkan (`resume`) dari aksi klik Play, sesuai kebijakan autoplay browser.
 - Durasi count-in dihitung ulang pada setiap Play dari `time_signature_numerator` dan tempo sesi saat itu.
 

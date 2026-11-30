@@ -479,3 +479,16 @@ test('user can create songs without artist, without default key, or without both
     expect(Artist::where('name', '')->exists())->toBeFalse();
 });
 
+test('song creation rejects titles longer than the 120-character database limit', function () {
+    $user = User::factory()->create(['role' => 'user']);
+
+    $response = $this->actingAs($user)->post('/songs', [
+        'title' => str_repeat('A', 121),
+        'bpm' => 80,
+        'time_signature' => '4/4',
+        'visibility' => 'public',
+    ]);
+
+    $response->assertSessionHasErrors(['title']);
+});
+

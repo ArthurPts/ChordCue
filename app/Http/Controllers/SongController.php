@@ -63,7 +63,7 @@ class SongController extends Controller
     {
         // 1. Otorisasi & Validasi Input
         $validated = $request->validate([
-            'title' => 'required|string|max:255',
+            'title' => 'required|string|max:120',
             'artist' => ['nullable', 'string', 'max:255'],
             'default_key' => ['nullable', 'string', 'max:45'],
             'bpm' => 'required|integer|min:40|max:240',

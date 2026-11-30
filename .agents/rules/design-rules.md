@@ -65,7 +65,7 @@ ChordCue beroperasi **eksklusif dalam tema gelap (Dark Theme Only)**. Dilarang m
 ### B. Formulir & Field Input
 - **Input & Select**: `h-[40px] px-14 rounded-sm bg-surface-2 border border-subtle text-ink placeholder:text-ink-tertiary focus:border-accent focus:ring-1 focus:ring-accent text-xs sm:text-sm`.
 - **Input Pencarian**: Tambahkan `pl-[38px]` untuk menampung ikon search di sebelah kiri tanpa menabrak teks.
-- **BPM Input**: Terapkan batas `min="60" max="140"` pada atribut input dan validasi controller.
+- **BPM Input**: Terapkan batas `min="40" max="240"` pada atribut input dan validasi controller (`min:40|max:240`).
 
 ### C. Radio Button & Pilihan Visibilitas
 - Gunakan lingkaran radio standar `w-[18px] h-[18px] rounded-full border` dengan dot tengah `w-[8px] h-[8px] rounded-full` saat aktif.

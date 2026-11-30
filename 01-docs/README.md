@@ -51,3 +51,9 @@ Direktori `01-docs/` menyimpan seluruh dokumen spesifikasi, panduan desain, setu
   - [dark_blue_palette_music_companion.html](arsip/mockups/dark_blue_palette_music_companion.html)
   - [player-option-a.html](arsip/mockups/player-option-a.html)
   - [player-option-b.html](arsip/mockups/player-option-b.html)
+
+---
+
+## Panduan Belajar Source Code
+
+Untuk materi pembelajaran terstruktur *line-by-line* beserta audit implementasi, persiapan sidang, dan navigasi HTML *standalone*, buka folder [docs/panduan-belajar/](../docs/panduan-belajar/README.md) atau [index.html](../docs/panduan-belajar/index.html).

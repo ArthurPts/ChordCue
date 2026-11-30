@@ -275,7 +275,7 @@ export function chordsheetPlayer(config = {}) {
             }
 
             if (this.preloadFailed) {
-                this.statusMessage = 'Gagal mengunduh file audio chord. Pemutaran dinonaktifkan.';
+                this.statusMessage = 'Gagal menyiapkan aset audio penting. Pemutaran dinonaktifkan.';
                 return;
             }
 

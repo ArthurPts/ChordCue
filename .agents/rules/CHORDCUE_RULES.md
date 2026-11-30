@@ -143,7 +143,7 @@ Keunikan `start_beat` (per lagu) dan `position` (per baris) ditegakkan aplikasi,
 
 ## 7. Konfigurasi & Penyimpanan File
 
-- Baca pengaturan lewat `config('chordcue.…')`; nilai bawaan ditulis di `config/chordcue.php`, tanpa variabel `.env` kustom. Aturan pengucapan ada di `config/pronunciation.php` (dibaca `PronunciationGenerator`).
+- Baca pengaturan lewat `config('chordcue.…')` (`config/chordcue.php`) dan `config('tts.…')` (`config/tts.php`), dengan nilai default fallback yang dapat di-override lewat variabel `.env` (`CHORDCUE_*`, `TTS_*`). Aturan pengucapan ada di `config/pronunciation.php` (dibaca `PronunciationGenerator`).
 - Akses file lewat `Storage` facade dan simpan **path relatif**. URL dibentuk dengan `Storage::url()` / `temporaryUrl()`; jangan memakai `public_path()`, `asset('storage/...')`, atau path absolut.
 - Nama file diacak (`hashName()`); validasi MIME dan ekstensi di server (backing track MP3/WAV/OGG, diagram PNG/JPG/JPEG).
 
@@ -160,7 +160,7 @@ Keunikan `start_beat` (per lagu) dan `position` (per baris) ditegakkan aplikasi,
   (mis. `bg-surface-1`). Dilarang nilai arbitrer (`bg-[#...]`, `text-[13px]`) dan palet bawaan Tailwind (`bg-gray-800`).
 - Tema dark saja: hapus varian `dark:` dari komponen Breeze.
 - Komponen Blade Breeze (button, input, modal, dropdown, nav) BOLEH diubah class-nya agar mengikuti
-  resep `DESIGN_SYSTEM.md` §6. Hanya class, bukan logika (pengecualian dari §10 no. 10).
+  panduan `01-docs/design-system/DESIGN_GUIDE.md` dan `.agents/rules/design-rules.md`. Hanya class, bukan logika (pengecualian dari §10 no. 10).
 - Progress dan slider: pakai `<progress>` / `<input type="range">` yang di-style di `app.css`. Dilarang `style="width:..%"`.
 - Ikon: komponen Blade `<x-icon>` berisi SVG Tabler yang disalin. Tanpa package baru.
 - Font: file `.woff2` lokal di `resources/fonts/` lewat `@font-face`. Tanpa package baru.
@@ -203,7 +203,7 @@ AI Agent **DILARANG KERAS**:
 3. **Model**: `$fillable`, `$timestamps`, relasi jelas.
 4. **Policy dan Service** bila perlu (otorisasi, algoritma §7).
 5. **Controller & Route**: logika linear, komentar alur, PHPDoc.
-6. View (Blade + Alpine.js): cocokkan setiap elemen dengan resep `DESIGN_SYSTEM.md` §6, lalu jalankan checklist §12-nya.
+6. View (Blade + Alpine.js): cocokkan setiap elemen dengan `01-docs/design-system/DESIGN_GUIDE.md` dan `.agents/rules/design-rules.md`.
 7. **Pest**: buat/perbarui tes, jalankan `php artisan test`, pastikan lulus sebelum menyatakan selesai.
 8. **Ringkas perubahan** ke pengguna: file yang dibuat/diubah dan hal yang perlu diputuskan.
 

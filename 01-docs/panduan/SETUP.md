@@ -40,9 +40,9 @@ DB_DATABASE=chordcue
 DB_USERNAME=root
 DB_PASSWORD=
 
-# Bawaan .env.example adalah 'sync' (job TTS dieksekusi langsung tanpa worker).
-# Ubah ke 'database' jika ingin memproses TTS secara asynchronous di background worker.
-QUEUE_CONNECTION=sync
+# Bawaan .env.example & .env saat ini adalah 'database' (job TTS diproses background oleh worker).
+# Ubah ke 'sync' hanya jika ingin eksekusi langsung tanpa worker.
+QUEUE_CONNECTION=database
 
 # Perintah Python edge-tts (dipecah spasi di config/tts.php):
 #   Windows (py launcher) : TTS_COMMAND="py -m edge_tts"
@@ -122,8 +122,8 @@ npm run build        # build aset produksi; gunakan "npm run dev" saat developme
 
 ## 4. Menjalankan Aplikasi & Queue Worker
 
-- Jika `QUEUE_CONNECTION=sync` (bawaan `.env.example`), cukup jalankan `php artisan serve` (plus `npm run dev` jika sedang mengembangkan tampilan).
-- Jika `QUEUE_CONNECTION=database`, web server dan queue worker harus sama-sama berjalan agar job `GenerateChordAudio` diproses:
+- Dengan pengaturan bawaan saat ini (`QUEUE_CONNECTION=database`), web server dan queue worker harus sama-sama berjalan agar job `GenerateChordAudio` diproses di latar belakang:
+- *(Alternatif bila Anda mengubah `.env` ke `QUEUE_CONNECTION=sync`, cukup jalankan `php artisan serve` tanpa worker.)*
 
 ```powershell
 # Opsi 1 (Rekomendasi ChordCue): web server + queue:listen sekaligus

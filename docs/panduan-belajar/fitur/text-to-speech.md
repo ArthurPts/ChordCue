@@ -1,0 +1,178 @@
+# Fitur 7 — Text-to-Speech (`PronunciationGenerator` & `edge-tts`)
+
+## Tujuan Pembelajaran
+
+Setelah mempelajari modul ini, kamu mampu:
+
+- Menelusuri seluruh kamus dan aturan pelafalan chord Bahasa Indonesia di `config/pronunciation.php` dan algoritma `PronunciationGenerator`.
+- Memahami bagaimana `GenerateChordAudio` menjalankan Python `edge-tts` lewat Laravel Queue, menamai berkas MP3 dengan aman, menangani retry/timeout, dan memperbarui `chords.file_path`.
+- Menggunakan tiga perintah Artisan operasional (`serve:all`, `chords:generate-audio`, `chords:regenerate-pronunciation`) serta `php artisan queue:retry`.
+
+## Prasyarat
+
+- Memahami model `Chord` ([Bab 05](../05-database-dan-relasi.md)) dan arsitektur Queue ([Bab 04](../04-arsitektur-dan-struktur-proyek.md)).
+
+---
+
+## 1. Pengenalan Konsep: Dari Simbol `"F#m7b5"` Menjadi Berkas `fkresm7b5.mp3`
+
+> **Analogi Penerjemah & Penyiar Studio:**
+> Mesin suara Microsoft (`edge-tts` dengan suara `id-ID-ArdiNeural`) tidak mengerti notasi musik seperti `"F#m7b5"` atau `"E/G#"` — jika dikirim langsung, ia bisa membacanya *"ef pagar em tujuh be lima"*. Oleh karena itu, **`PronunciationGenerator`** bertindak sebagai penerjemah naskah yang mengubah simbol musik menjadi teks Bahasa Indonesia alami (*"Fis minor tujuh mol lima"*, *"E on Gis"*), lalu **`GenerateChordAudio`** mengirim naskah tersebut ke penyiar `edge-tts` di ruang rekaman latar belakang (*queue worker*) dan menyimpan hasil suaranya sebagai file MP3 permanen.
+
+---
+
+## 2. Peta Lokasi File
+
+| Path | Baris Kunci | Fungsi |
+|---|---|---|
+| `config/pronunciation.php` | L11–185 | Kamus lengkap nada, aksidental, simbol kualitas, angka, split numbers, dan `tts_respelling` |
+| `app/Services/PronunciationGenerator.php` | L48–506 | Mesin pembuat teks pelafalan (*greedy longest-match*) + lapisan opsional `applyTtsRespelling()` |
+| `config/tts.php` | L11–75 | Pengaturan `TTS_ENABLED`, `TTS_COMMAND`, `TTS_VOICE`, `TTS_RATE`, `TTS_TRIES`, `TTS_TIMEOUT`, `TTS_DISK` |
+| `app/Jobs/GenerateChordAudio.php` | L20–164 | Job `ShouldQueue`: penamaan file aman (`fileName`), eksekusi CLI `edge-tts`, simpan ke DB |
+| `app/Console/Commands/ServeAllCommand.php` | L17–127 | Menjalankan `serve` + `queue:listen` dengan `.env` segar |
+| `app/Console/Commands/GenerateChordAudioCommand.php` | L11–42 | `php artisan chords:generate-audio [--force] [--sync]` |
+| `app/Console/Commands/RegenerateChordPronunciationCommand.php` | L15–115 | `php artisan chords:regenerate-pronunciation [--dry-run|--apply]` |
+
+---
+
+## 3. Diagram Alur Queue TTS (Dengan `QUEUE_CONNECTION=database`)
+
+```mermaid
+flowchart TD
+    Trigger["Pemicu: Admin Tambah/Edit Chord,<br/>Transpose Player, ChordSeeder, atau chords:generate-audio"] --> Dispatch["GenerateChordAudio::dispatch($chordId, $force)"]
+    Dispatch --> JobsTable[("Tabel jobs (MySQL)")]
+    JobsTable --> Worker["Queue Worker (php artisan serve:all / queue:work)"]
+    Worker --> CheckFile{"file_path ada & file fisik ada<br/>(kecuali force=true)?"}
+    CheckFile -->|"Ya"| Skip["Selesai tanpa memanggil edge-tts"]
+    CheckFile -->|"Tidak"| Fmt["Ambil chords.pronunciation -> formatTextForTts() (aug -> augg)"]
+    Fmt --> CLI["Jalankan Process: edge-tts --voice --rate --text --write-media"]
+    CLI --> Verify{"Sukses & ukuran > 0 byte?"}
+    Verify -->|"Ya"| SaveDB["Update chords.file_path + hapus file lama jika berubah"]
+    Verify -->|"Tidak (maks 3x, backoff 5s, 20s)"| Failed[("Tabel failed_jobs -> bisa php artisan queue:retry all")]
+```
+
+---
+
+## 4. Bedah Kode Line-by-Line
+
+### A. Pembentukan Teks Pelafalan (`PronunciationGenerator::generate()`, L48–110)
+
+```php
+    public function generate(string $chordName): string
+    {
+        $trimmed = trim($chordName);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        $resolvedConfig = $this->loadConfig();
+
+        // 1. Cek pemisahan slash bass chord (contoh: 'C#/D', 'G/Bb', 'F#m7/C#')
+        // Catatan: '6/9' bukan slash bass chord karena setelah '/' berupa angka, bukan nada [A-G]
+        $mainChord = $trimmed;
+        $bassPart = null;
+
+        if (preg_match('/^(.*?)\/([A-G][#b♯♭]?)$/u', $trimmed, $slashMatches)) {
+            $mainChord = $slashMatches[1];
+            $bassPart = $slashMatches[2];
+        }
+
+        $tokens = [];
+
+        // 2. Parse nada akar (root note) dan aksidental pada main chord
+        if (preg_match('/^([A-G])([#b♯♭]?)(.*)$/u', $mainChord, $rootMatches)) {
+            $rootLetter = $rootMatches[1];
+            $rootAccidental = $rootMatches[2];
+            $suffix = $rootMatches[3];
+
+            $tokens[] = $this->buildNoteToken($rootLetter, $rootAccidental, $resolvedConfig);
+
+            // 3. Parse bagian suffix (kualitas, ekstensi, alterasi, angka)
+            if (trim($suffix) !== '') {
+                $suffixTokens = $this->tokenizeSuffix($suffix, $resolvedConfig);
+                foreach ($suffixTokens as $token) {
+                    $tokens[] = $token;
+                }
+            }
+        }
+```
+
+- **Aturan penting dari `config/pronunciation.php`:**
+  1. **Nada Akar & Bass:** Konsonan (`B, C, D, F, G`) digabung (`C#` → `Cis`, `Bb` → `Bes`); vokal (`A, E`) dipisah spasi via `spaced_accidental_notes` (`A#` → `A is`, `Eb` → `E es`, `Ab` → `A es`).
+  2. **Suffix *Greedy Longest-Match*:** `major`/`maj` dicocokkan lebih dulu daripada `m`; angka `6/9` dan `69` dipecah menjadi `'enam sembilan'`; `-` setelah angka (mis. `C7-5`) dibaca `'mol'`, sedangkan `-` setelah nada akar (mis. `C-7`) dibaca `'minor'`; aksidental di tengah suffix memakai `'kres'` dan `'mol'` (mis. `F#m7b5` → `'Fis minor tujuh mol lima'`).
+  3. **Lapisan Fonetik TTS (`applyTtsRespelling`, L123–157):** `config/pronunciation.php` mengaktifkan `'aug' => 'augg'` **hanya saat audio disintesis**, sehingga tampilan teks `"aug"` di tabel database dan Pustaka Chord tetap bersih.
+
+### B. Penamaan File Aman & Eksekusi Subprocess (`GenerateChordAudio.php` L45–129)
+
+```php
+    public static function fileName(string $chordName): string
+    {
+        // "F#m" -> "fkresm", "Bb" -> "bb", "D/F#" -> "donfkres", "G/B" -> "gonb" (cegah bentrok "Gb")
+        return Str::of($chordName)
+            ->replace(['#', '♯'], 'kres')
+            ->replace('/', 'on')
+            ->lower()
+            ->replaceMatches('/[^a-z0-9]+/', '')
+            ->toString();
+    }
+```
+
+- **Mengapa tidak langsung memakai `Str::slug($chordName)`?**
+  Jika `#` dihapus begitu saja oleh slug, `C` dan `C#` akan sama-sama menghasilkan `c.mp3`! Dan jika `/` dihapus begitu saja, slash chord `G/B` akan menghasilkan `gb.mp3` yang bentrok dengan chord **Gb** (`Gb`)! Mengganti `#` → `kres` dan `/` → `on` menjamin setiap chord punya nama berkas `.mp3` yang unik dan aman di Windows/Linux (`g/b` → `gonb.mp3`, `gb` → `gb.mp3`).
+- **Catatan perilaku `sync` vs `database` (L97–99):** Di `database` queue, Laravel Worker yang mengulang hingga 3 kali (`backoff() = [5, 20]` detik) lalu mencatat kegagalan ke `failed_jobs`. Jika env diset ke `sync`, baris 97–99 menjalankan loop retry internal di dalam satu proses agar tetap mencoba `tts.tries` kali.
+
+---
+
+## 5. Perintah Artisan Terkait Audio & Pelafalan
+
+```powershell
+# Menjalankan web server + worker antrean TTS sekaligus (membaca ulang .env)
+php artisan serve:all
+
+# Mengisi audio MP3 untuk semua chord yang kolom file_path-nya masih NULL
+php artisan chords:generate-audio
+
+# Membuat ulang semua audio (termasuk yang sudah punya file) secara langsung tanpa queue
+php artisan chords:generate-audio --force --sync
+
+# Melihat pratinjau pembaruan teks pelafalan jika config/pronunciation.php diubah
+php artisan chords:regenerate-pronunciation
+php artisan chords:regenerate-pronunciation --apply
+
+# Menjalankan ulang job TTS yang gagal dari tabel failed_jobs
+php artisan queue:retry all
+```
+
+---
+
+## 6. Error & Debugging
+
+- **`edge-tts` gagal dengan error SSL/Asyncio di Windows:** `GenerateChordAudio::processEnv()` (L150–163) menyuntikkan variabel `SystemRoot`, `SYSTEMROOT`, dan `WINDIR` ke subprocess Python agar modul SSL/asyncio Windows berjalan stabil. Pastikan juga `TTS_COMMAND` di `.env` sesuai (`"py -m edge_tts"` di Windows).
+- **Audio chord tidak kunjung terisi saat tambah chord:** Pastikan `TTS_ENABLED=true` di `.env` dan `php artisan serve:all` (worker) berjalan jika `QUEUE_CONNECTION=database`.
+
+---
+
+## 7. Latihan & Kuis
+
+### Latihan
+1. Jalankan `php artisan chords:regenerate-pronunciation` (tanpa `--apply`) di terminal dan amati tabel pratinjau *dry-run* yang ditampilkan.
+2. Uji `PronunciationGenerator` lewat unit test: `php artisan test tests/Unit/PronunciationGeneratorTest.php`.
+
+### Kuis
+1. Mengapa fungsi `applyTtsRespelling()` (`aug -> augg`) tidak dipanggil di dalam `PronunciationGenerator::generate()`?
+2. Mengapa `GenerateChordAudio::fileName('E/G#')` menghasilkan `eongkres`?
+
+#### Kunci Jawaban
+1. Agar teks yang disimpan ke kolom `chords.pronunciation` dan ditampilkan ke pengguna di Pustaka Chord tetap ejaan wajar (`aug`), sementara ejaan `augg` hanya dikirim ke mesin suara `edge-tts` agar pengucapannya terdengar tepat.
+2. `#` diganti `kres` (`E/Gkres`), `/` diganti `on` (`EonGkres`), lalu `lower()` mengubahnya menjadi `eongkres` → `chords/audio/eongkres.mp3`.
+
+---
+
+## Rangkuman & Checklist
+
+- `PronunciationGenerator` menerjemahkan notasi chord ke Bahasa Indonesia murni dari `config/pronunciation.php`, disertai lapisan `tts_respelling` khusus suara TTS.
+- `GenerateChordAudio` menyintesis MP3 via `edge-tts` secara aman, anti-bentrok nama file, dan dapat dipantau/dipulihkan lewat Artisan CLI.
+
+- [ ] Saya dapat menjelaskan mengapa `A#` dibaca `"A is"` sedangkan `C#` dibaca `"Cis"`.
+- [ ] Saya memahami tujuan `fileName()` mengganti `#` → `kres` dan `/` → `on`.
+- [ ] Saya mengerti cara kerja antrean `jobs`, `failed_jobs`, `serve:all`, dan `chords:generate-audio`.

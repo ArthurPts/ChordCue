@@ -263,6 +263,7 @@ export function createSharedEditorState(initialConfig) {
                     }
                     if (data.song.backing_track_offset !== undefined && data.song.backing_track_offset !== null) {
                         this.offsetInput = Math.max(0, Number(data.song.backing_track_offset)).toFixed(3);
+                        this.savedInitialOffset = Math.max(0, Number(data.song.backing_track_offset));
                     }
                 }
 
@@ -290,12 +291,17 @@ export function createSharedEditorState(initialConfig) {
             this.audioDuration = 0;
         },
 
-        togglePreviewAudio() {
+        async togglePreviewAudio() {
             const el = this.$refs.backingAudioEl;
             if (!el || !this.backingTrackUrl) return;
             if (el.paused) {
-                el.play();
-                this.audioIsPlaying = true;
+                try {
+                    await el.play();
+                    this.audioIsPlaying = true;
+                } catch (error) {
+                    this.audioIsPlaying = false;
+                    this.audioError = 'Pratinjau audio tidak dapat diputar. Periksa format atau izin browser.';
+                }
             } else {
                 el.pause();
                 this.audioIsPlaying = false;
@@ -438,6 +444,7 @@ export function createSharedEditorState(initialConfig) {
 
                 const persisted = Math.max(0, Number(data.backing_track_offset ?? payloadValue));
                 this.offsetInput = persisted.toFixed(3);
+                this.savedInitialOffset = persisted;
                 this.offsetStatus = 'Tersimpan';
             } catch (error) {
                 this.offsetStatus = '';

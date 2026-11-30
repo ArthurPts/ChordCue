@@ -213,7 +213,7 @@
 
 7. ### **Fitur Sesi Latihan, Player Audio, dan Transpose Chord**
 
-   [Isi: jelaskan implementasi algoritma pergeseran nada kromatik 12 semitone pada layanan ChordTransposer, penyediaan endpoint JSON timeline lagu yang turut menangani pembuatan chord hasil transpose secara on-demand pada SongTimelineController, serta implementasi modul Web Audio API pada AudioEngine untuk pemangkasan keheningan akhir audio dengan RMS, sinkronisasi count-in dan offset backing track, serta penjadwalan aba-aba suara chord (anticipatory cue scheduling)]
+   [Isi: jelaskan implementasi algoritma pergeseran nada kromatik 12 semitone pada layanan ChordTransposer, penyediaan endpoint JSON timeline lagu yang turut menangani pembuatan chord hasil transpose secara on-demand pada SongTimelineController, serta implementasi modul Web Audio API pada AudioEngine untuk pemangkasan keheningan akhir audio dengan RMS, sinkronisasi count-in dan offset backing track, persiapan awal chord pertama ($T_{\text{persiapan}} = \max(B, D_1 + M)$) dengan pergeseran seragam $\Delta$, kebijakan toleransi kegagalan audio TTS per-chord agar tidak memblokir pemutaran, serta penjadwalan aba-aba suara chord (anticipatory cue scheduling)]
 
 ###### **Listing 5.24** Fungsi show() pada SongController
 
@@ -235,12 +235,12 @@
 \[Tabel kode\]
 <!-- sumber: resources/js/audio/audio-engine.js::measureSpeechEnd -->
 
-###### **Listing 5.28** Fungsi computeAnchors() dan computeChordScheduleTime() pada modul AudioEngine
+###### **Listing 5.28** Fungsi computeAnchors(), adjustAnchorsForInitialPreparation(), dan computeChordScheduleTime() pada modul AudioEngine
 
 \[Tabel kode\]
 <!-- sumber: resources/js/audio/audio-engine.js::computeChordScheduleTime -->
 
-###### **Listing 5.29** Fungsi preloadTimelineAssets() dan play() pada kelas AudioEngine
+###### **Listing 5.29** Fungsi preloadTimelineAssets(), ensureBuffersDecoded(), canPlay(), dan play() pada kelas AudioEngine
 
 \[Tabel kode\]
 <!-- sumber: resources/js/audio/audio-engine.js::play -->
