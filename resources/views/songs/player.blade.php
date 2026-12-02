@@ -136,7 +136,7 @@
                 <!-- Kontrol Tempo Sesi (BPM 40 - 240) -->
                 <div class="lg:col-span-6 space-y-6">
                     <div class="flex items-center justify-between text-caption">
-                        <label class="font-medium text-ink-secondary">Tempo Sesi (BPM)</label>
+                        <label for="player-session-bpm-range" class="font-medium text-ink-secondary">Tempo Sesi (BPM)</label>
                         <span class="font-mono text-ink-tertiary">40 - 240 · Bawaan: {{ $song->bpm ?? 80 }} BPM</span>
                     </div>
 
@@ -172,6 +172,8 @@
                                 :value="Math.max(0, sessionBpm - 40)"
                             ></progress>
                             <input
+                                id="player-session-bpm-range"
+                                name="session_bpm_range"
                                 type="range"
                                 min="40"
                                 max="240"
@@ -206,6 +208,8 @@
                             </button>
 
                             <input
+                                id="player-session-bpm-input"
+                                name="session_bpm"
                                 type="number"
                                 min="40"
                                 max="240"
@@ -233,7 +237,7 @@
                 <!-- Kontrol Transpose Sesi (-11 s/d +11) -->
                 <div class="lg:col-span-3 space-y-6">
                     <div class="flex items-center justify-between text-caption">
-                        <label class="font-medium text-ink-secondary">Transpose Sesi</label>
+                        <span class="font-medium text-ink-secondary">Transpose Sesi</span>
                         <span class="font-mono text-ink-tertiary">-11 s/d +11</span>
                     </div>
 
@@ -278,7 +282,7 @@
             
             <!-- Baris 3: Kontrol Mute Toggles & Gulir Otomatis -->
             <div class="lg:col-span-3 space-y-6 pt-16 border-t border-subtle">
-                <label class="block text-caption font-medium text-ink-secondary">Jalur Audio &amp; Gulir</label>
+                <span class="block text-caption font-medium text-ink-secondary">Jalur Audio &amp; Gulir</span>
 
                 <div class="flex items-center gap-8 flex-wrap">
                     <!-- Mute Metronom -->

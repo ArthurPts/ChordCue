@@ -61,6 +61,9 @@ export function chordsheetPlayer(config = {}) {
         pollingTimer: null,
         pollingSeconds: 0,
         pollingTimeoutReached: false,
+        isPollingInFlight: false,
+        timelineFetchController: null,
+        timelineRequestSeq: 0,
 
         // Status Visual Penempatan Chord { [placementId]: 'normal' | 'active' | 'played' }
         chordStates: {},
@@ -299,8 +302,18 @@ export function chordsheetPlayer(config = {}) {
 
         /**
          * Mengambil data timeline lagu dari server via AJAX.
+         * Menggunakan AbortController dan nomor urut request agar rapid transpose
+         * tidak tertimpa oleh respons jaringan lama.
          */
         async fetchTimeline() {
+            const requestId = ++this.timelineRequestSeq;
+
+            if (this.timelineFetchController) {
+                this.timelineFetchController.abort();
+            }
+            const controller = new AbortController();
+            this.timelineFetchController = controller;
+
             this.isLoading = true;
             this.isPreloaded = false;
             this.preloadFailed = false;
@@ -308,12 +321,18 @@ export function chordsheetPlayer(config = {}) {
             this.updateStatusMessage();
 
             try {
-                const response = await fetch(`/songs/${this.songId}/timeline?transpose=${this.currentTranspose}`);
+                const response = await fetch(`/songs/${this.songId}/timeline?transpose=${this.currentTranspose}`, {
+                    signal: controller.signal,
+                });
                 if (!response.ok) {
                     throw new Error(`Gagal memuat timeline (Status: ${response.status})`);
                 }
 
                 const data = await response.json();
+                if (requestId !== this.timelineRequestSeq) {
+                    return;
+                }
+
                 this.timelineData = data;
                 this.displayKey = (data.song?.key && String(data.song.key).trim() !== '') ? data.song.key : '-';
                 this.audioReady = Boolean(data.audio_ready);
@@ -335,11 +354,19 @@ export function chordsheetPlayer(config = {}) {
                     await this.preloadAssets();
                 }
             } catch (err) {
+                if (err && err.name === 'AbortError') {
+                    return;
+                }
                 console.error(err);
-                this.statusMessage = 'Gagal memuat data lagu.';
+                if (requestId === this.timelineRequestSeq) {
+                    this.statusMessage = 'Gagal memuat data lagu.';
+                }
             } finally {
-                this.isLoading = false;
-                this.updateStatusMessage();
+                if (requestId === this.timelineRequestSeq) {
+                    this.timelineFetchController = null;
+                    this.isLoading = false;
+                    this.updateStatusMessage();
+                }
             }
         },
 
@@ -351,6 +378,7 @@ export function chordsheetPlayer(config = {}) {
 
             this.pollingSeconds = 0;
             this.pollingTimeoutReached = false;
+            this.isPollingInFlight = false;
             this.updateStatusMessage();
 
             const intervalSec = Math.max(1, Number(this.pollIntervalSeconds || 3));
@@ -366,11 +394,27 @@ export function chordsheetPlayer(config = {}) {
                     return;
                 }
 
+                if (this.isPollingInFlight) {
+                    return;
+                }
+
+                const pollTranspose = this.currentTranspose;
+                const pollRequestSeq = this.timelineRequestSeq;
+                this.isPollingInFlight = true;
+
                 try {
-                    const response = await fetch(`/songs/${this.songId}/timeline?transpose=${this.currentTranspose}`);
+                    const response = await fetch(`/songs/${this.songId}/timeline?transpose=${pollTranspose}`);
                     if (!response.ok) return;
 
                     const data = await response.json();
+                    if (
+                        !this.pollingTimer
+                        || pollTranspose !== this.currentTranspose
+                        || pollRequestSeq !== this.timelineRequestSeq
+                    ) {
+                        return;
+                    }
+
                     this.timelineData = data;
                     this.audioReady = Boolean(data.audio_ready);
                     this.pendingChords = Number(data.pending_chords || 0);
@@ -383,6 +427,8 @@ export function chordsheetPlayer(config = {}) {
                     }
                 } catch (e) {
                     console.error('Error saat polling audio:', e);
+                } finally {
+                    this.isPollingInFlight = false;
                 }
             }, intervalSec * 1000);
         },
@@ -395,6 +441,7 @@ export function chordsheetPlayer(config = {}) {
                 clearInterval(this.pollingTimer);
                 this.pollingTimer = null;
             }
+            this.isPollingInFlight = false;
         },
 
         /**

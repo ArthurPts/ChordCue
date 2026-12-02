@@ -43,7 +43,7 @@ Setelah mempelajari bab ini, kamu mampu:
 ### C. Rute Khusus Admin (`middleware(['auth', 'admin'])`) — `routes/web.php` L120–201
 - **Mutasi Chord** (`ChordController`, L120–124): `POST /chords`, `PUT /chords/{chord}`, `DELETE /chords/{chord}`.
 - **Prefix `/admin`** (`admin.*`, L149–201):
-  - `/admin/users` (`UserController`: `index` paginasi 7, `destroy`).
+  - `/admin/users` (`UserController`: `index` paginasi 7, `update` role & `song_limit`, `destroy`).
   - `/admin/songs` (closure L155–188: semua lagu publik/privat, filter `q`, `owner`, `visibility`, paginasi 7).
   - `/admin/categories` (`CategoryController`: CRUD tab `genre`, `mood`, `location`, paginasi per halaman).
   - `/admin/artists` (`ArtistController`: CRUD artis, paginasi 10).

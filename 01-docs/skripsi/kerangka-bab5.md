@@ -46,7 +46,7 @@
 
 7. ### **Tabel Lyric\_Lines**
 
-   [Isi: jelaskan implementasi tabel lyric_lines untuk menyimpan urutan baris (line_number) dan teks lirik (content) pada setiap bagian lagu beserta relasi foreign key section_id ke tabel song_sections dan relasi one-to-many ke tabel chord_placements]
+   [Isi: jelaskan implementasi tabel lyric_lines untuk menyimpan urutan baris (line_number) dan teks lirik (content) pada setiap bagian lagu beserta relasi foreign key song_section_id ke tabel song_sections dan relasi one-to-many ke tabel chord_placements]
 
 ##### **Gambar 5.7** Struktur tabel lyric\_lines
 
@@ -423,6 +423,6 @@
 
 1. Pada Subbab 5.1, ejaan dua tabel pada kerangka lama telah disesuaikan dengan skema migrasi di codebase, yaitu `Tabel Artist` diperbaiki menjadi `Tabel Artists` (`artists`) dan `Tabel Song_Section` diperbaiki menjadi `Tabel Song_Sections` (`song_sections`), dengan urutan kesepuluh tabel domain disamakan persis dengan urutan entitas 4.1.1 hingga 4.1.10 pada Bab 4.
 2. Selain 10 tabel domain utama pada Subbab 5.1, di folder `database/migrations/` terdapat 7 tabel infrastruktur bawaan Laravel (`password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, dan `failed_jobs`) yang tidak dibuatkan subbab terpisah karena Bab 4 Subbab 4.2 telah menyatakan bahwa tabel bawaan Laravel tidak dimasukkan sebagai entitas pada ERD.
-3. Terdapat perbedaan kecil antara penamaan di Bab 4 dan implementasi antarmuka di codebase yang perlu dijelaskan saat menulis narasi Subbab 5.3, yaitu fitur *Create New Song* (Subbab 5.3.4) dan *Add/Edit Chord* (Subbab 5.3.13) diimplementasikan sebagai komponen modal dialog di dalam halaman *My Songs* dan *Pustaka Chord* (bukan halaman dengan URL tersendiri), serta pada halaman *Admin Kelola User* (Subbab 5.3.9) administrator hanya dapat mencari, memfilter peran, dan menghapus pengguna (tidak terdapat fitur ubah peran atau ubah `song_limit` di `UserController`).
+3. Terdapat perbedaan kecil antara penamaan di Bab 4 dan implementasi antarmuka di codebase yang perlu dijelaskan saat menulis narasi Subbab 5.3, yaitu fitur *Create New Song* (Subbab 5.3.4) dan *Add/Edit Chord* (Subbab 5.3.13) diimplementasikan sebagai komponen modal dialog di dalam halaman *My Songs* dan *Pustaka Chord* (bukan halaman dengan URL tersendiri), sedangkan pada halaman *Admin Kelola User* (Subbab 5.3.9) administrator dapat mencari, memfilter peran, memperbarui `role` dan `song_limit` melalui modal edit (`PATCH /admin/users/{user}`), serta menghapus pengguna (dengan proteksi agar tidak dapat menghapus atau menurunkan role akun sendiri).
 4. Pada Subbab 5.3 telah ditambahkan satu subbab halaman yang benar-benar ada di codebase (`routes/web.php` dan `resources/views/profile/edit.blade.php`) namun belum tercantum di Bab 4 Subbab 4.5, yaitu **Halaman Pengaturan Profil** (Subbab 5.3.8), dengan urutan seluruh halaman dikelompokkan mulai dari halaman pengguna umum/member (5.3.1–5.3.8) diikuti halaman khusus administrator (5.3.9–5.3.13).
 5. Secara keseluruhan, kerangka Bab 5 ini memuat **40 placeholder gambar** (`Gambar 5.1` s/d `Gambar 5.40`, terdiri atas 10 gambar struktur tabel basis data dan 30 gambar tampilan antarmuka sistem) serta **37 placeholder listing kode program** (`Listing 5.1` s/d `Listing 5.37` yang tersebar pada 11 subbab fitur).

@@ -584,3 +584,133 @@ test('simple editor dan beat editor mengizinkan artist dan default_key dikosongk
     $topPanel = file_get_contents(resource_path('views/songs/partials/editor-top-panel.blade.php'));
     expect($topPanel)->not->toMatch('/<input[^>]*id="editor_song_artist"[^>]*\brequired\b/s');
 });
+
+test('tabrakan dua koordinat sekaligus (position dan start_beat berbeda placement) terdeteksi dan terhapus atomik saat force', function () {
+    // Placement A menempati position=2 (beat null)
+    $placementA = ChordPlacement::create([
+        'lyric_line_id' => $this->line->id,
+        'chord_id'      => $this->chordC->id,
+        'position'      => 2,
+        'start_beat'    => null,
+    ]);
+
+    // Placement B menempati start_beat=5 (position null)
+    $placementB = ChordPlacement::create([
+        'lyric_line_id' => $this->line->id,
+        'chord_id'      => $this->chordG->id,
+        'position'      => null,
+        'start_beat'    => 5,
+    ]);
+
+    // Tanpa force -> 409 dan memuat kedua konflik sekaligus
+    $conflictRes = $this->actingAs($this->owner)
+        ->postJson(route('lines.placements.store', $this->line), [
+            'chord_id'   => $this->chordAm->id,
+            'position'   => 2,
+            'start_beat' => 5,
+        ]);
+
+    $conflictRes->assertStatus(409);
+    expect($conflictRes->json('conflicts'))->toHaveCount(2);
+    expect(collect($conflictRes->json('conflicts'))->pluck('id')->all())
+        ->toContain($placementA->id, $placementB->id);
+
+    // Dengan force=true -> keduanya terhapus atomik dan placement baru menempati (position=2, start_beat=5)
+    $forceRes = $this->actingAs($this->owner)
+        ->postJson(route('lines.placements.store', $this->line), [
+            'chord_id'   => $this->chordAm->id,
+            'position'   => 2,
+            'start_beat' => 5,
+            'force'      => true,
+        ]);
+
+    $forceRes->assertCreated();
+    expect(ChordPlacement::find($placementA->id))->toBeNull();
+    expect(ChordPlacement::find($placementB->id))->toBeNull();
+    expect(ChordPlacement::where('start_beat', 5)->count())->toBe(1);
+    expect(ChordPlacement::where('lyric_line_id', $this->line->id)->where('position', 2)->count())->toBe(1);
+});
+
+test('penambahan dan pemindahan section serta baris lirik menormalkan urutan tanpa duplikat', function () {
+    // Awal sudah ada 1 section ($this->section, sequence=1) dengan 1 line ($this->line, line_number=1)
+    $sec2Res = $this->actingAs($this->owner)
+        ->postJson(route('songs.sections.store', $this->song), [
+            'name' => 'Chorus',
+        ])
+        ->assertCreated();
+    $sec2Id = $sec2Res->json('section.id');
+
+    // Sisipkan section baru di sequence=1 -> harus bergeser rapi menjadi 1, 2, 3 tanpa duplikat
+    $secIntroRes = $this->actingAs($this->owner)
+        ->postJson(route('songs.sections.store', $this->song), [
+            'name'     => 'Intro',
+            'sequence' => 1,
+        ])
+        ->assertCreated();
+    $secIntroId = $secIntroRes->json('section.id');
+
+    $sequencesAfterInsert = SongSection::where('song_id', $this->song->id)
+        ->orderBy('sequence')
+        ->pluck('sequence', 'id')
+        ->all();
+
+    expect($sequencesAfterInsert)->toBe([
+        $secIntroId        => 1,
+        $this->section->id => 2,
+        $sec2Id            => 3,
+    ]);
+
+    // Pindahkan Chorus (seq 3) ke sequence=1 -> urutan baru: Chorus(1), Intro(2), Verse 1(3)
+    $this->actingAs($this->owner)
+        ->patchJson(route('sections.update', $sec2Id), [
+            'sequence' => 1,
+        ])
+        ->assertOk();
+
+    $sequencesAfterMove = SongSection::where('song_id', $this->song->id)
+        ->orderBy('sequence')
+        ->pluck('sequence', 'id')
+        ->all();
+
+    expect($sequencesAfterMove)->toBe([
+        $sec2Id            => 1,
+        $secIntroId        => 2,
+        $this->section->id => 3,
+    ]);
+
+    // Uji normalisasi line_number dalam satu section
+    $line2Res = $this->actingAs($this->owner)
+        ->postJson(route('sections.lines.store', $this->section), [
+            'content'     => 'Baris sisipan di awal',
+            'line_number' => 1,
+        ])
+        ->assertCreated();
+    $line2Id = $line2Res->json('line.id');
+
+    $lineNumbersAfterInsert = LyricLine::where('song_section_id', $this->section->id)
+        ->orderBy('line_number')
+        ->pluck('line_number', 'id')
+        ->all();
+
+    expect($lineNumbersAfterInsert)->toBe([
+        $line2Id        => 1,
+        $this->line->id => 2,
+    ]);
+
+    // Pindahkan baris lama ($this->line, no 2) ke line_number=1
+    $this->actingAs($this->owner)
+        ->patchJson(route('lines.update', $this->line->id), [
+            'line_number' => 1,
+        ])
+        ->assertOk();
+
+    $lineNumbersAfterMove = LyricLine::where('song_section_id', $this->section->id)
+        ->orderBy('line_number')
+        ->pluck('line_number', 'id')
+        ->all();
+
+    expect($lineNumbersAfterMove)->toBe([
+        $this->line->id => 1,
+        $line2Id        => 2,
+    ]);
+});

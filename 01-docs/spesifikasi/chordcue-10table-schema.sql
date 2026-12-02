@@ -79,11 +79,13 @@ CREATE TABLE IF NOT EXISTS `chordcue`.`songs` (
   CONSTRAINT `songs_artist_id_foreign`
     FOREIGN KEY (`artist_id`)
     REFERENCES `chordcue`.`artists` (`id`)
-    ON DELETE SET NULL,
+    ON DELETE RESTRICT
+    ON UPDATE CASCADE,
   CONSTRAINT `songs_user_id_foreign`
     FOREIGN KEY (`user_id`)
     REFERENCES `chordcue`.`users` (`id`)
-    ON DELETE CASCADE)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
@@ -173,7 +175,7 @@ CREATE TABLE IF NOT EXISTS `chordcue`.`chord_placements` (
   CONSTRAINT `chord_placements_chord_id_foreign`
     FOREIGN KEY (`chord_id`)
     REFERENCES `chordcue`.`chords` (`id`)
-    ON DELETE CASCADE,
+    ON DELETE RESTRICT,
   CONSTRAINT `chord_placements_lyric_line_id_foreign`
     FOREIGN KEY (`lyric_line_id`)
     REFERENCES `chordcue`.`lyric_lines` (`id`)

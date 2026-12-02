@@ -6,10 +6,12 @@ use App\Models\Artist;
 use App\Models\Category;
 use App\Models\Chord;
 use App\Models\Song;
+use App\Models\User;
 use App\Services\BeatGridBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -80,38 +82,56 @@ class SongController extends Controller
             'visibility.required' => 'Visibilitas lagu wajib dipilih.',
         ]);
 
-        // Kuota lagu: pengguna biasa dibatasi oleh song_limit, admin tanpa batas
-        if (auth()->user()->role !== 'admin') {
-            $currentSongCount = Song::where('user_id', auth()->id())->count();
-            if ($currentSongCount >= auth()->user()->song_limit) {
-                return back()->with('error', 'Batas kuota lagu (' . auth()->user()->song_limit . ' lagu) telah tercapai. Hapus lagu lama untuk membuat lagu baru.');
-            }
-        }
-
-        // 2. Query Database
+        // 2. Query Database (Transaksi + lockForUpdate pada baris user untuk mencegah race condition kuota)
         $trimmedArtist = isset($validated['artist']) ? trim($validated['artist']) : '';
-        $artistId = null;
-        if ($trimmedArtist !== '') {
-            $artist = Artist::firstOrCreate([
-                'name' => $trimmedArtist,
-            ]);
-            $artistId = $artist->id;
-        }
-
-        // Pecah time signature (misal 4/4) menjadi numerator dan denominator
         [$numerator, $denominator] = explode('/', $validated['time_signature']);
         $trimmedKey = isset($validated['default_key']) ? trim($validated['default_key']) : '';
 
-        $song = Song::create([
-            'user_id' => auth()->id(),
-            'title' => $validated['title'],
-            'artist_id' => $artistId,
-            'default_key' => $trimmedKey !== '' ? $trimmedKey : null,
-            'bpm' => (int) $validated['bpm'],
-            'time_signature_numerator' => (int) $numerator,
-            'time_signature_denominator' => (int) $denominator,
-            'visibility' => $validated['visibility'],
-        ]);
+        $creationResult = DB::transaction(function () use ($validated, $trimmedArtist, $numerator, $denominator, $trimmedKey) {
+            $lockedUser = User::where('id', auth()->id())->lockForUpdate()->firstOrFail();
+
+            if ($lockedUser->role !== 'admin') {
+                $currentSongCount = Song::where('user_id', $lockedUser->id)->count();
+                if ($currentSongCount >= $lockedUser->song_limit) {
+                    return [
+                        'quota_exceeded' => true,
+                        'song_limit'     => $lockedUser->song_limit,
+                        'song'           => null,
+                    ];
+                }
+            }
+
+            $artistId = null;
+            if ($trimmedArtist !== '') {
+                $artist = Artist::firstOrCreate([
+                    'name' => $trimmedArtist,
+                ]);
+                $artistId = $artist->id;
+            }
+
+            $song = Song::create([
+                'user_id'                    => $lockedUser->id,
+                'title'                      => $validated['title'],
+                'artist_id'                  => $artistId,
+                'default_key'                => $trimmedKey !== '' ? $trimmedKey : null,
+                'bpm'                        => (int) $validated['bpm'],
+                'time_signature_numerator'   => (int) $numerator,
+                'time_signature_denominator' => (int) $denominator,
+                'visibility'                 => $validated['visibility'],
+            ]);
+
+            return [
+                'quota_exceeded' => false,
+                'song_limit'     => $lockedUser->song_limit,
+                'song'           => $song,
+            ];
+        });
+
+        if ($creationResult['quota_exceeded']) {
+            return back()->with('error', 'Batas kuota lagu (' . $creationResult['song_limit'] . ' lagu) telah tercapai. Hapus lagu lama untuk membuat lagu baru.');
+        }
+
+        $song = $creationResult['song'];
 
         // 3. Response / Render View
         return redirect()->route('my.songs')->with('status', 'Lagu "' . $song->title . '" berhasil dibuat.');

@@ -72,33 +72,45 @@ class ChordPlacementController extends Controller
         $result = DB::transaction(function () use ($song, $line, $validatedInput, $position, $startBeat, $force) {
             Song::where('id', $song->id)->lockForUpdate()->first();
 
-            $conflict = null;
+            $conflicts = [];
 
             if ($position !== null) {
-                $conflict = ChordPlacement::where('lyric_line_id', $line->id)
+                $positionConflict = ChordPlacement::where('lyric_line_id', $line->id)
                     ->where('position', $position)
                     ->with('chord')
                     ->first();
+
+                if ($positionConflict !== null) {
+                    $conflicts[$positionConflict->id] = $positionConflict;
+                }
             }
 
-            if ($conflict === null && $startBeat !== null) {
-                $conflict = ChordPlacement::where('start_beat', $startBeat)
+            if ($startBeat !== null) {
+                $beatConflict = ChordPlacement::where('start_beat', $startBeat)
                     ->whereHas('lyricLine.section', function ($sectionQuery) use ($song) {
                         $sectionQuery->where('song_id', $song->id);
                     })
                     ->with('chord')
                     ->first();
+
+                if ($beatConflict !== null) {
+                    $conflicts[$beatConflict->id] = $beatConflict;
+                }
             }
 
-            if ($conflict !== null && !$force) {
+            $conflictList = array_values($conflicts);
+
+            if ($conflictList !== [] && !$force) {
                 return [
-                    'status'   => 409,
-                    'conflict' => $conflict,
+                    'status'    => 409,
+                    'conflicts' => $conflictList,
                 ];
             }
 
-            if ($conflict !== null && $force) {
-                $conflict->delete();
+            if ($conflictList !== [] && $force) {
+                foreach ($conflictList as $conflictingPlacement) {
+                    $conflictingPlacement->delete();
+                }
             }
 
             $placement = ChordPlacement::create([
@@ -117,17 +129,23 @@ class ChordPlacementController extends Controller
 
         // 3. Response / Render View
         if ($result['status'] === 409) {
-            $conflict = $result['conflict'];
+            $conflictList = $result['conflicts'];
+
+            $conflictsPayload = [];
+            foreach ($conflictList as $item) {
+                $conflictsPayload[] = [
+                    'id'         => $item->id,
+                    'chord_id'   => $item->chord_id,
+                    'chord_name' => $item->chord ? $item->chord->name : '',
+                    'position'   => $item->position,
+                    'start_beat' => $item->start_beat,
+                ];
+            }
 
             return response()->json([
-                'message'  => 'Koordinat target sudah digunakan oleh chord lain.',
-                'conflict' => [
-                    'id'         => $conflict->id,
-                    'chord_id'   => $conflict->chord_id,
-                    'chord_name' => $conflict->chord ? $conflict->chord->name : '',
-                    'position'   => $conflict->position,
-                    'start_beat' => $conflict->start_beat,
-                ],
+                'message'   => 'Koordinat target sudah digunakan oleh chord lain.',
+                'conflict'  => $conflictsPayload[0],
+                'conflicts' => $conflictsPayload,
             ], 409);
         }
 
@@ -202,37 +220,49 @@ class ChordPlacementController extends Controller
         $result = DB::transaction(function () use ($song, $line, $placement, $validatedInput, $hasPosition, $hasStartBeat, $force) {
             Song::where('id', $song->id)->lockForUpdate()->first();
 
-            $conflict = null;
+            $conflicts = [];
 
             if ($hasPosition) {
                 $newPosition = (int) $validatedInput['position'];
-                $conflict = ChordPlacement::where('lyric_line_id', $line->id)
+                $positionConflict = ChordPlacement::where('lyric_line_id', $line->id)
                     ->where('position', $newPosition)
                     ->where('id', '!=', $placement->id)
                     ->with('chord')
                     ->first();
+
+                if ($positionConflict !== null) {
+                    $conflicts[$positionConflict->id] = $positionConflict;
+                }
             }
 
-            if ($conflict === null && $hasStartBeat) {
+            if ($hasStartBeat) {
                 $newStartBeat = (int) $validatedInput['start_beat'];
-                $conflict = ChordPlacement::where('start_beat', $newStartBeat)
+                $beatConflict = ChordPlacement::where('start_beat', $newStartBeat)
                     ->where('id', '!=', $placement->id)
                     ->whereHas('lyricLine.section', function ($sectionQuery) use ($song) {
                         $sectionQuery->where('song_id', $song->id);
                     })
                     ->with('chord')
                     ->first();
+
+                if ($beatConflict !== null) {
+                    $conflicts[$beatConflict->id] = $beatConflict;
+                }
             }
 
-            if ($conflict !== null && !$force) {
+            $conflictList = array_values($conflicts);
+
+            if ($conflictList !== [] && !$force) {
                 return [
-                    'status'   => 409,
-                    'conflict' => $conflict,
+                    'status'    => 409,
+                    'conflicts' => $conflictList,
                 ];
             }
 
-            if ($conflict !== null && $force) {
-                $conflict->delete();
+            if ($conflictList !== [] && $force) {
+                foreach ($conflictList as $conflictingPlacement) {
+                    $conflictingPlacement->delete();
+                }
             }
 
             if ($hasPosition) {
@@ -252,17 +282,23 @@ class ChordPlacementController extends Controller
 
         // 3. Response / Render View
         if ($result['status'] === 409) {
-            $conflict = $result['conflict'];
+            $conflictList = $result['conflicts'];
+
+            $conflictsPayload = [];
+            foreach ($conflictList as $item) {
+                $conflictsPayload[] = [
+                    'id'         => $item->id,
+                    'chord_id'   => $item->chord_id,
+                    'chord_name' => $item->chord ? $item->chord->name : '',
+                    'position'   => $item->position,
+                    'start_beat' => $item->start_beat,
+                ];
+            }
 
             return response()->json([
-                'message'  => 'Koordinat target sudah digunakan oleh chord lain.',
-                'conflict' => [
-                    'id'         => $conflict->id,
-                    'chord_id'   => $conflict->chord_id,
-                    'chord_name' => $conflict->chord ? $conflict->chord->name : '',
-                    'position'   => $conflict->position,
-                    'start_beat' => $conflict->start_beat,
-                ],
+                'message'   => 'Koordinat target sudah digunakan oleh chord lain.',
+                'conflict'  => $conflictsPayload[0],
+                'conflicts' => $conflictsPayload,
             ], 409);
         }
 

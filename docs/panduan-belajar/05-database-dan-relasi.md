@@ -7,7 +7,7 @@ Setelah mempelajari bab ini, kamu mampu:
 - Menjelaskan 10 tabel inti ChordCue dan 3 berkas migrasi bawaan Laravel beserta seluruh kolom, tipe data, *nullability*, nilai bawaan, *index*, dan *foreign key*.
 - Membaca diagram ERD aktual proyek dan menjelaskan alasan setiap relasi (`one-to-many` dan `many-to-many`).
 - Membedah isi Model Eloquent (`$fillable`, `casts()`, `$timestamps`, relasi, dan `deleteWithFiles()`/`deleteWithSongs()`) baris demi baris.
-- Membedakan aturan penghapusan di level database (`ON DELETE CASCADE` / `SET NULL`) dengan pembersihan file di level aplikasi.
+- Membedakan aturan penghapusan di level database (`ON DELETE CASCADE` / `RESTRICT`) dengan pembersihan file di level aplikasi.
 
 ## Prasyarat
 
@@ -29,7 +29,7 @@ Diagram berikut disusun langsung dari 12 file migrasi di `database/migrations/` 
 ```mermaid
 erDiagram
     USERS ||--o{ SONGS : "memiliki (cascade)"
-    ARTISTS ||--o{ SONGS : "membawakan (set null)"
+    ARTISTS ||--o{ SONGS : "membawakan (restrict)"
     SONGS }o--o{ CATEGORIES : "category_song (cascade)"
     CATEGORIES }o--o{ SONGS : "category_song (cascade)"
     SONGS ||--o{ SONG_SECTIONS : "memuat (cascade)"
@@ -120,7 +120,7 @@ erDiagram
 | `users`<br>`0001_01_01_000000_create_users_table.php` (L14–23) | `id`<br>`username`<br>`email`<br>`password`<br>`role`<br>`song_limit`<br>`created_at`, `updated_at`<br>`remember_token` | `BIGINT UNSIGNED` AI PK<br>`VARCHAR(120)` NOT NULL, `UNIQUE`<br>`VARCHAR(255)` NOT NULL, `UNIQUE`<br>`VARCHAR(255)` NOT NULL<br>`ENUM('user','admin')` DEFAULT `'user'`<br>`TINYINT UNSIGNED` DEFAULT `5`<br>`TIMESTAMP` NULL<br>`VARCHAR(100)` NULL | Menyimpan akun pengguna, peran akses, serta batas maksimal jumlah lagu (`song_limit`). |
 | `artists`<br>`2026_10_14_000001_create_artists_table.php` (L14–17) | `id`<br>`name` | `BIGINT UNSIGNED` AI PK<br>`VARCHAR(120)` NOT NULL, `UNIQUE` | Normalisasi nama artis/band agar unik dan memudahkan filter katalog tanpa duplikasi teks di `songs`. |
 | `categories`<br>`2026_10_14_000002_create_categories_table.php` (L14–18) | `id`<br>`name`<br>`type` | `BIGINT UNSIGNED` AI PK<br>`VARCHAR(120)` NOT NULL, `UNIQUE`<br>`ENUM('mood','location','genre')` NOT NULL | Menyimpan tag pengelompokan lagu yang dibagi menjadi 3 tipe. |
-| `songs`<br>`2026_10_14_000003_create_songs_table.php` (L14–27) | `id`<br>`user_id`<br>`title`<br>`artist_id`<br>`default_key`<br>`bpm`<br>`time_signature_numerator`<br>`time_signature_denominator`<br>`backing_track_path`<br>`backing_track_offset`<br>`visibility`<br>`created_at`, `updated_at` | `BIGINT UNSIGNED` AI PK<br>FK → `users.id` `ON DELETE CASCADE`<br>`VARCHAR(120)` NOT NULL<br>FK → `artists.id` NULL, `ON DELETE SET NULL`<br>`VARCHAR(45)` NULL<br>`SMALLINT UNSIGNED` DEFAULT `80`<br>`TINYINT UNSIGNED` DEFAULT `4`<br>`TINYINT UNSIGNED` DEFAULT `4`<br>`VARCHAR(255)` NULL<br>`DECIMAL(6,3)` NULL<br>`ENUM('public','private')` DEFAULT `'private'`<br>`TIMESTAMP` NULL | Entitas utama lagu. `artist_id` boleh `NULL` (lagu tetap bisa dibuat tanpa artis), dan bila artis dihapus nilainya jadi `NULL` (`nullOnDelete`). |
+| `songs`<br>`2026_10_14_000003_create_songs_table.php` (L14–27) | `id`<br>`user_id`<br>`title`<br>`artist_id`<br>`default_key`<br>`bpm`<br>`time_signature_numerator`<br>`time_signature_denominator`<br>`backing_track_path`<br>`backing_track_offset`<br>`visibility`<br>`created_at`, `updated_at` | `BIGINT UNSIGNED` AI PK<br>FK → `users.id` `ON DELETE CASCADE, ON UPDATE CASCADE`<br>`VARCHAR(120)` NOT NULL<br>FK → `artists.id` NULL, `ON DELETE RESTRICT, ON UPDATE CASCADE`<br>`VARCHAR(45)` NULL<br>`SMALLINT UNSIGNED` DEFAULT `80`<br>`TINYINT UNSIGNED` DEFAULT `4`<br>`TINYINT UNSIGNED` DEFAULT `4`<br>`VARCHAR(255)` NULL<br>`DECIMAL(6,3)` NULL<br>`ENUM('public','private')` DEFAULT `'private'`<br>`TIMESTAMP` NULL | Entitas utama lagu. `artist_id` boleh `NULL` (opsional seperti `default_key`), namun bila sudah merujuk ke suatu artis, penghapusan artis ditolak oleh `restrictOnDelete()`. |
 | `category_song`<br>`2026_10_14_000004_create_category_song_table.php` (L14–18) | `category_id`<br>`song_id` | FK → `categories.id` `ON DELETE CASCADE`<br>FK → `songs.id` `ON DELETE CASCADE`<br>Composite PK (`category_id`, `song_id`) | Tabel pivot *many-to-many*: 1 lagu dapat punya banyak kategori, 1 kategori dipakai banyak lagu. |
 | `chords`<br>`2026_10_14_000005_create_chords_table.php` (L14–19) | `id`<br>`name`<br>`pronunciation`<br>`file_path` | `BIGINT UNSIGNED` AI PK<br>`VARCHAR(120)` NOT NULL, `UNIQUE`<br>`VARCHAR(120)` NOT NULL<br>`VARCHAR(255)` NULL | Master chord unik (`Am`, `Cmaj7`), teks pelafalan TTS, dan path MP3 relatif (`NULL` bila belum tersedia). |
 | `song_sections`<br>`2026_10_14_000006_create_song_sections_table.php` (L14–19) | `id`<br>`song_id`<br>`name`<br>`sequence` | `BIGINT UNSIGNED` AI PK<br>FK → `songs.id` `ON DELETE CASCADE`<br>`VARCHAR(120)` NOT NULL<br>`INT` NOT NULL | Menyimpan urutan bagian lagu (*Verse, Chorus*) dengan angka urut `sequence`. |
@@ -225,7 +225,7 @@ class Song extends Model
 ```
 
 - **Penjelasan `getAudioUrlAttribute()` (L47–61):** Ini adalah *Accessor* Eloquent. Saat kamu memanggil `$chord->audio_url`, Laravel otomatis mengecek apakah `file_path` terisi **DAN** file fisiknya benar-benar ada di disk `public`. Jika file fisiknya terhapus dari disk meski DB terisi, accessor ini mengembalikan `null` sehingga Player tahu audio belum siap!
-- **`deleteWithFiles()` di `Chord.php` (L86–103):** Berbeda dari constraint migrasi `chord_placements` (`cascadeOnDelete`), aplikasi melindungi data lagu dengan melempar `DomainException` di baris 89 (`if ($this->placements()->exists())`) agar chord yang sedang dipakai pada lagu tidak terhapus oleh admin.
+- **`deleteWithFiles()` di `Chord.php` (L86–103):** Selaras dengan constraint migrasi `chord_placements` (`restrictOnDelete`), aplikasi melindungi data lagu dengan melempar `DomainException` di baris 89 (`if ($this->placements()->exists())`) agar chord yang sedang dipakai pada lagu tidak terhapus oleh admin.
 
 ---
 

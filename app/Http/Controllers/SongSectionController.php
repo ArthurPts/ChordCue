@@ -41,16 +41,27 @@ class SongSectionController extends Controller
         $section = DB::transaction(function () use ($song, $validatedInput) {
             Song::where('id', $song->id)->lockForUpdate()->first();
 
-            $maxSequence = (int) SongSection::where('song_id', $song->id)->max('sequence');
-            $sequence = isset($validatedInput['sequence'])
-                ? (int) $validatedInput['sequence']
-                : $maxSequence + 1;
+            $existingSections = SongSection::where('song_id', $song->id)
+                ->orderBy('sequence')
+                ->orderBy('id')
+                ->get()
+                ->all();
 
-            return SongSection::create([
+            $requestedSequence = isset($validatedInput['sequence'])
+                ? (int) $validatedInput['sequence']
+                : count($existingSections) + 1;
+            $targetSequence = max(1, min($requestedSequence, count($existingSections) + 1));
+
+            $createdSection = SongSection::create([
                 'song_id'  => $song->id,
                 'name'     => trim($validatedInput['name']),
-                'sequence' => $sequence,
+                'sequence' => $targetSequence,
             ]);
+
+            array_splice($existingSections, $targetSequence - 1, 0, [$createdSection]);
+            $this->normalizeSectionSequences($existingSections);
+
+            return $createdSection->fresh();
         });
 
         // 3. Response / Render View
@@ -91,27 +102,38 @@ class SongSectionController extends Controller
         ]);
 
         // 2. Query Database
-        $updateData = [];
-        if (array_key_exists('name', $validatedInput)) {
-            $updateData['name'] = trim($validatedInput['name']);
-        }
-        if (array_key_exists('sequence', $validatedInput)) {
-            $updateData['sequence'] = (int) $validatedInput['sequence'];
-        }
+        $updatedSection = DB::transaction(function () use ($section, $validatedInput) {
+            Song::where('id', $section->song_id)->lockForUpdate()->first();
 
-        if ($updateData !== []) {
-            $section->update($updateData);
-        }
+            if (array_key_exists('name', $validatedInput)) {
+                $section->update(['name' => trim($validatedInput['name'])]);
+            }
+
+            if (array_key_exists('sequence', $validatedInput)) {
+                $siblings = SongSection::where('song_id', $section->song_id)
+                    ->where('id', '!=', $section->id)
+                    ->orderBy('sequence')
+                    ->orderBy('id')
+                    ->get()
+                    ->all();
+
+                $targetSequence = max(1, min((int) $validatedInput['sequence'], count($siblings) + 1));
+                array_splice($siblings, $targetSequence - 1, 0, [$section]);
+                $this->normalizeSectionSequences($siblings);
+            }
+
+            return $section->fresh();
+        });
 
         // 3. Response / Render View
         return response()->json([
             'success' => true,
             'message' => 'Section berhasil diperbarui.',
             'section' => [
-                'id'       => $section->id,
-                'song_id'  => $section->song_id,
-                'name'     => $section->name,
-                'sequence' => $section->sequence,
+                'id'       => $updatedSection->id,
+                'song_id'  => $updatedSection->song_id,
+                'name'     => $updatedSection->name,
+                'sequence' => $updatedSection->sequence,
             ],
         ]);
     }
@@ -139,15 +161,10 @@ class SongSectionController extends Controller
             $remaining = SongSection::where('song_id', $songId)
                 ->orderBy('sequence')
                 ->orderBy('id')
-                ->get();
+                ->get()
+                ->all();
 
-            $order = 1;
-            foreach ($remaining as $item) {
-                if ((int) $item->sequence !== $order) {
-                    $item->update(['sequence' => $order]);
-                }
-                $order++;
-            }
+            $this->normalizeSectionSequences($remaining);
         });
 
         // 3. Response / Render View
@@ -155,5 +172,26 @@ class SongSectionController extends Controller
             'success' => true,
             'message' => 'Section berhasil dihapus.',
         ]);
+    }
+
+    /**
+     * Menormalkan kolom sequence section secara berurutan mulai dari 1 tanpa duplikat.
+     *
+     * Fungsi ini digunakan pada:
+     * - SongSectionController::store()
+     * - SongSectionController::update()
+     * - SongSectionController::destroy()
+     *
+     * @param  array<int, SongSection>  $orderedSections
+     */
+    private function normalizeSectionSequences(array $orderedSections): void
+    {
+        $order = 1;
+        foreach ($orderedSections as $item) {
+            if ((int) $item->sequence !== $order) {
+                $item->update(['sequence' => $order]);
+            }
+            $order++;
+        }
     }
 }

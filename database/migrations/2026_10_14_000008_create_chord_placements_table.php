@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('chord_placements', function (Blueprint $table) {
             $table->id();
             $table->foreignId('lyric_line_id')->constrained('lyric_lines')->cascadeOnDelete();
-            $table->foreignId('chord_id')->constrained('chords')->cascadeOnDelete();
+            $table->foreignId('chord_id')->constrained('chords')->restrictOnDelete();
             $table->integer('position')->nullable();
             $table->integer('start_beat')->nullable();
         });

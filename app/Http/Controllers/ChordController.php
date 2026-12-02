@@ -7,6 +7,7 @@ use App\Models\Chord;
 use App\Models\ChordDiagram;
 use DomainException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -57,26 +58,37 @@ class ChordController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:120|unique:chords,name',
             'pronunciation' => ['required', 'string', 'max:120', 'regex:/^[A-Za-z0-9 ]+$/'],
-            'diagram' => ['nullable', 'image', 'mimes:jpeg,png,jpg,svg', 'max:' . $maxDiagramKb],
+            'diagram' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:' . $maxDiagramKb],
         ], $this->chordValidationMessages($maxDiagramMb));
 
         // 2. Query Database & Simpan File
-        $chord = Chord::create([
-            'name' => trim($validated['name']),
-            'pronunciation' => trim($validated['pronunciation']),
-        ]);
-
+        $uploadedDiagramPath = null;
         if ($request->hasFile('diagram')) {
-            $path = $request->file('diagram')->store('chords/diagrams', 'public');
-            ChordDiagram::create([
-                'chord_id' => $chord->id,
-                'file_path' => $path,
-            ]);
-        } else {
-            ChordDiagram::create([
-                'chord_id' => $chord->id,
-                'file_path' => 'diagrams/No_Image_Available.jpg',
-            ]);
+            $uploadedDiagramPath = $request->file('diagram')->store('chords/diagrams', 'public');
+        }
+
+        try {
+            $chord = DB::transaction(function () use ($validated, $uploadedDiagramPath) {
+                $createdChord = Chord::create([
+                    'name' => trim($validated['name']),
+                    'pronunciation' => trim($validated['pronunciation']),
+                ]);
+
+                if ($uploadedDiagramPath !== null) {
+                    ChordDiagram::create([
+                        'chord_id' => $createdChord->id,
+                        'file_path' => $uploadedDiagramPath,
+                    ]);
+                }
+
+                return $createdChord;
+            });
+        } catch (\Throwable $exception) {
+            if ($uploadedDiagramPath !== null && Storage::disk('public')->exists($uploadedDiagramPath)) {
+                Storage::disk('public')->delete($uploadedDiagramPath);
+            }
+
+            throw $exception;
         }
 
         if (config('tts.enabled')) {
@@ -104,7 +116,7 @@ class ChordController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('chords', 'name')->ignore($chord->id)],
             'pronunciation' => ['required', 'string', 'max:120', 'regex:/^[A-Za-z0-9 ]+$/'],
-            'diagram' => ['nullable', 'image', 'mimes:jpeg,png,jpg,svg', 'max:' . $maxDiagramKb],
+            'diagram' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:' . $maxDiagramKb],
         ], $this->chordValidationMessages($maxDiagramMb));
 
         // 2. Query Database & Perbarui File Audio/Diagram
@@ -122,7 +134,45 @@ class ChordController extends Controller
             $updatePayload['file_path'] = null;
         }
 
-        $chord->update($updatePayload);
+        $uploadedDiagramPath = null;
+        if ($request->hasFile('diagram')) {
+            $uploadedDiagramPath = $request->file('diagram')->store('chords/diagrams', 'public');
+        }
+
+        $oldDiagramPathsToDelete = [];
+
+        try {
+            DB::transaction(function () use ($chord, $updatePayload, $uploadedDiagramPath, &$oldDiagramPathsToDelete) {
+                $chord->update($updatePayload);
+
+                if ($uploadedDiagramPath !== null) {
+                    $existingDiagrams = $chord->diagrams()->get();
+                    foreach ($existingDiagrams as $oldDiagram) {
+                        if ($oldDiagram->file_path && $oldDiagram->file_path !== ChordDiagram::DEFAULT_PLACEHOLDER_PATH) {
+                            $oldDiagramPathsToDelete[] = $oldDiagram->file_path;
+                        }
+                        $oldDiagram->delete();
+                    }
+
+                    ChordDiagram::create([
+                        'chord_id' => $chord->id,
+                        'file_path' => $uploadedDiagramPath,
+                    ]);
+                }
+            });
+        } catch (\Throwable $exception) {
+            if ($uploadedDiagramPath !== null && Storage::disk('public')->exists($uploadedDiagramPath)) {
+                Storage::disk('public')->delete($uploadedDiagramPath);
+            }
+
+            throw $exception;
+        }
+
+        foreach ($oldDiagramPathsToDelete as $oldDiagramPath) {
+            if (Storage::disk('public')->exists($oldDiagramPath)) {
+                Storage::disk('public')->delete($oldDiagramPath);
+            }
+        }
 
         if ($needsAudioRegeneration) {
             $ttsDiskName = config('tts.disk', 'public');
@@ -133,17 +183,6 @@ class ChordController extends Controller
             if (config('tts.enabled')) {
                 GenerateChordAudio::dispatch($chord->id, true);
             }
-        }
-
-        if ($request->hasFile('diagram')) {
-            $path = $request->file('diagram')->store('chords/diagrams', 'public');
-            foreach ($chord->diagrams as $oldDiagram) {
-                $oldDiagram->deleteWithFiles();
-            }
-            ChordDiagram::create([
-                'chord_id' => $chord->id,
-                'file_path' => $path,
-            ]);
         }
 
         // 3. Response / Redirect
@@ -185,7 +224,7 @@ class ChordController extends Controller
             'pronunciation.required' => 'Cara baca chord wajib diisi.',
             'pronunciation.regex' => 'Cara baca hanya boleh berisi huruf, angka, dan spasi (tanpa simbol).',
             'diagram.image' => 'File diagram harus berupa gambar.',
-            'diagram.mimes' => 'Format gambar diagram harus JPEG, PNG, JPG, atau SVG.',
+            'diagram.mimes' => 'Format gambar diagram harus JPEG, PNG, atau JPG.',
             'diagram.max' => 'Ukuran gambar diagram maksimal ' . $maxDiagramMb . ' MB.',
         ];
     }

@@ -34,10 +34,10 @@ Setelah membaca bab ini, kamu mampu:
 | **Backing Track & Offset** | `SongAudioController`, `editor-shared.js` | `PARTIALLY IMPLEMENTED` | Mendukung **MP3** (`15 MB`) dan offset desimal `>= 0` (3 desimal). Format `WAV/OGG` & validasi offset minimum **1 birama** belum diterapkan. |
 | **Beat Grid Global** | `BeatGridBuilder.php`, `beat-editor.js` | `IMPLEMENTED` | Sinkron PHP & JS, mendukung `4/4`, `3/4`, `2/4`, `6/8` (dibatasi ke 4 pilihan, spec menyebut pembilang 1–32). |
 | **Transpose Sesi** | `ChordTransposer.php`, `SongTimelineController.php` | `IMPLEMENTED` | Pergeseran `-11..+11` semitone *read-only*, pembuatan chord *on-demand*, teruji di `TimelineTest` & live Chrome. |
-| **Pustaka Chord & Diagram** | `ChordController`, `chords/index.blade.php`, `ChordDiagram` | `PARTIALLY IMPLEMENTED` | Grid 25/hal, CRUD admin, validasi `chord_diagram_max_mb`, hapus bersih. Filter nada dasar `?root=` baru ada di helper `extractRoot()` (`ChordTransposer`), belum di controller. |
+| **Pustaka Chord & Diagram** | `ChordController`, `chords/index.blade.php`, `ChordDiagram` | `IMPLEMENTED` | Grid 25/hal, panel pratinjau sticky, pencarian `?q=`, CRUD admin via modal, validasi diagram PNG/JPG (`chord_diagram_max_mb`), hapus bersih tanpa baris DB placeholder. |
 | **Text-to-Speech (`edge-tts`)** | `PronunciationGenerator`, `GenerateChordAudio`, `config/pronunciation.php`, `config/tts.php` | `IMPLEMENTED` | Voice default `id-ID-ArdiNeural` + kamus Indonesia + `tts_respelling` (`aug -> augg`), selaras dengan §3.3 & §7.6 spesifikasi. Teruji live via `serve:all`. |
 | **Audio Player & Auto-Scroll** | `audio-engine.js`, `player.js`, `auto-scroll.js`, `player.blade.php` | `IMPLEMENTED` | Web Audio `GainNode`, `measureSpeechEnd`, $T_{\text{persiapan}} = \max(B, D_1 + M)$, TTS opsional saat gagal unduh/dekode, *auto-scroll* `rAF`. |
-| **Panel Admin** | `UserController`, `ArtistController`, `CategoryController`, `/admin/songs` | `PARTIALLY IMPLEMENTED` | Kelola Lagu, Artis, Kategori, dan Hapus User berjalan; **ubah `role` & ubah `song_limit` user dari UI** belum diimplementasikan di `UserController`. |
+| **Panel Admin** | `UserController`, `ArtistController`, `CategoryController`, `/admin/songs` | `IMPLEMENTED` | Kelola Lagu, Artis, Kategori, serta Kelola User lengkap (cari, filter, ubah `role` & `song_limit` via modal + `PATCH /admin/users/{user}`, dan hapus user dengan proteksi akun sendiri). |
 
 ---
 
@@ -48,7 +48,7 @@ Perubahan di bawah **tidak diubah sepihak** karena menyangkut aturan bisnis, ske
 2. **Quota race condition** pada `SongController::store()` jika 1 user mengirim beberapa `POST /songs` secara paralel persis bersamaan (memerlukan `User::lockForUpdate()`).
 3. **Konflik ganda (*dual conflict*) dengan `force=true`** di `ChordPlacementController::store()/update()`: pengecekan berhenti setelah menemukan konflik pertama (`position`); jika `start_beat` juga bentrok dengan placement berbeda, SQL atau duplikasi bisa terjadi.
 4. **Ketiadaan unique constraint database** pada `(lyric_line_id, position)` dan `(song_id, start_beat)` — keunikan saat ini ditegakkan penuh oleh transaksi aplikasi.
-5. **Pengelolaan `role` & `song_limit` oleh Admin** di `UserController.php` belum tersedia (hanya lihat & hapus user).
+5. **Pengelolaan `role` & `song_limit` oleh Admin** kini sudah diimplementasikan penuh di `UserController::update()` (`PATCH /admin/users/{user}`) beserta modal edit pada `admin/users/index.blade.php`.
 6. **Live offset adjustment selama lagu berjalan (`setBackingTrackOffset`)** belum men-stop/reschedule node Web Audio yang sudah terlanjur dijadwalkan di `AudioBufferSourceNode`. *(Saat ini UI Editor terpisah dari Player.)*
 7. **Rapid transpose race di `player.js`:** Jika user menekan `+1` berkali-kali super cepat saat jaringan lambat, request lama yang selesai belakangan berpotensi menimpa `timelineData` terbaru (belum memakai `AbortController` / request sequence token).
 

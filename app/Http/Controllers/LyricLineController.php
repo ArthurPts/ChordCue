@@ -43,16 +43,27 @@ class LyricLineController extends Controller
         $line = DB::transaction(function () use ($section, $validatedInput) {
             Song::where('id', $section->song_id)->lockForUpdate()->first();
 
-            $maxLineNumber = (int) LyricLine::where('song_section_id', $section->id)->max('line_number');
-            $lineNumber = isset($validatedInput['line_number'])
-                ? (int) $validatedInput['line_number']
-                : $maxLineNumber + 1;
+            $existingLines = LyricLine::where('song_section_id', $section->id)
+                ->orderBy('line_number')
+                ->orderBy('id')
+                ->get()
+                ->all();
 
-            return LyricLine::create([
+            $requestedLineNumber = isset($validatedInput['line_number'])
+                ? (int) $validatedInput['line_number']
+                : count($existingLines) + 1;
+            $targetLineNumber = max(1, min($requestedLineNumber, count($existingLines) + 1));
+
+            $createdLine = LyricLine::create([
                 'song_section_id' => $section->id,
-                'line_number'     => $lineNumber,
+                'line_number'     => $targetLineNumber,
                 'content'         => $validatedInput['content'],
             ]);
+
+            array_splice($existingLines, $targetLineNumber - 1, 0, [$createdLine]);
+            $this->normalizeLineNumbers($existingLines);
+
+            return $createdLine->fresh();
         });
 
         // 3. Response / Render View
@@ -98,16 +109,21 @@ class LyricLineController extends Controller
         $updatedLine = DB::transaction(function () use ($line, $validatedInput) {
             Song::where('id', $line->section->song_id)->lockForUpdate()->first();
 
-            $updateData = [];
             if (array_key_exists('content', $validatedInput)) {
-                $updateData['content'] = $validatedInput['content'];
-            }
-            if (array_key_exists('line_number', $validatedInput)) {
-                $updateData['line_number'] = (int) $validatedInput['line_number'];
+                $line->update(['content' => $validatedInput['content']]);
             }
 
-            if ($updateData !== []) {
-                $line->update($updateData);
+            if (array_key_exists('line_number', $validatedInput)) {
+                $siblings = LyricLine::where('song_section_id', $line->song_section_id)
+                    ->where('id', '!=', $line->id)
+                    ->orderBy('line_number')
+                    ->orderBy('id')
+                    ->get()
+                    ->all();
+
+                $targetLineNumber = max(1, min((int) $validatedInput['line_number'], count($siblings) + 1));
+                array_splice($siblings, $targetLineNumber - 1, 0, [$line]);
+                $this->normalizeLineNumbers($siblings);
             }
 
             if (array_key_exists('content', $validatedInput)) {
@@ -183,15 +199,10 @@ class LyricLineController extends Controller
             $remaining = LyricLine::where('song_section_id', $sectionId)
                 ->orderBy('line_number')
                 ->orderBy('id')
-                ->get();
+                ->get()
+                ->all();
 
-            $order = 1;
-            foreach ($remaining as $item) {
-                if ((int) $item->line_number !== $order) {
-                    $item->update(['line_number' => $order]);
-                }
-                $order++;
-            }
+            $this->normalizeLineNumbers($remaining);
         });
 
         // 3. Response / Render View
@@ -199,5 +210,26 @@ class LyricLineController extends Controller
             'success' => true,
             'message' => 'Baris lirik berhasil dihapus.',
         ]);
+    }
+
+    /**
+     * Menormalkan kolom line_number pada satu section secara berurutan mulai dari 1 tanpa duplikat.
+     *
+     * Fungsi ini digunakan pada:
+     * - LyricLineController::store()
+     * - LyricLineController::update()
+     * - LyricLineController::destroy()
+     *
+     * @param  array<int, LyricLine>  $orderedLines
+     */
+    private function normalizeLineNumbers(array $orderedLines): void
+    {
+        $order = 1;
+        foreach ($orderedLines as $item) {
+            if ((int) $item->line_number !== $order) {
+                $item->update(['line_number' => $order]);
+            }
+            $order++;
+        }
     }
 }

@@ -20,7 +20,7 @@ Referensi cepat lokasi file, signature function/method aktual, parameter, tipe k
 | `app/Http/Controllers/SongSectionController.php` | CRUD section lagu + re-numbering `sequence` | [Editor Lagu](fitur/editor-lagu.md) |
 | `app/Http/Controllers/LyricLineController.php` | CRUD baris lirik + penanganan placement terpotong saat teks memendek | [Editor Lagu](fitur/editor-lagu.md) |
 | `app/Http/Controllers/ChordController.php` | Pustaka chord `/chords` (25/hal), CRUD chord & diagram Admin, re-generate audio | [Chord & Transpose](fitur/chord-dan-transpose.md) |
-| `app/Http/Controllers/UserController.php` | Kelola pengguna Admin (`index`, `destroy` dengan proteksi hapus diri sendiri) | [Panel Admin](fitur/fitur-lainnya.md) |
+| `app/Http/Controllers/UserController.php` | Kelola pengguna Admin (`index`, `update` role & `song_limit`, `destroy` dengan proteksi akun sendiri) | [Panel Admin](fitur/fitur-lainnya.md) |
 | `app/Http/Controllers/ArtistController.php` | CRUD artis Admin (tolak hapus jika masih punya lagu) | [Panel Admin](fitur/fitur-lainnya.md) |
 | `app/Http/Controllers/CategoryController.php` | CRUD kategori Admin 3 tab (`genre`, `mood`, `location`) + `detach()` | [Panel Admin](fitur/fitur-lainnya.md) |
 | `app/Http/Controllers/ProfileController.php` | Edit profil dan hapus akun sendiri (`deleteWithSongs`) | [Autentikasi](fitur/authentication.md) |

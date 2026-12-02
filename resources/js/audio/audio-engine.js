@@ -590,7 +590,19 @@ export class AudioEngine {
         this.backingTrackOffset = Number(newOffset);
 
         if (this.isPlaying && this.timelineData) {
-            const anchors = this.getCurrentAnchors();
+            const baseAnchors = this.getCurrentAnchors();
+            const cueMarginSec = Math.max(0, Number(this.cueMarginMs ?? 1000) / 1000.0);
+            const firstScheduled = this.scheduledChords.length > 0 ? this.scheduledChords[0] : null;
+            const firstCuePreparationSec = firstScheduled
+                ? (firstScheduled.duration + cueMarginSec)
+                : 0;
+
+            const anchors = adjustAnchorsForInitialPreparation({
+                anchors: baseAnchors,
+                countInDuration: baseAnchors.countInDuration,
+                firstCuePreparationSec,
+            });
+
             this.mulaiLagu = anchors.mulaiLagu;
             this.mulaiCountIn = anchors.mulaiCountIn;
             this.offsetStartTime = anchors.offsetStartTime;

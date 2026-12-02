@@ -111,7 +111,7 @@
                             x-ref="fileInput"
                             type="file"
                             name="diagram"
-                            accept=".png,.jpg,.jpeg,.svg"
+                            accept=".png,.jpg,.jpeg"
                             class="hidden"
                             @change="handleFileSelect($event)"
                         >
@@ -123,7 +123,7 @@
                         <template x-if="!fileName">
                             <div>
                                 <span class="text-xs sm:text-sm font-semibold text-accent hover:underline">Pilih file diagram</span>
-                                <p class="text-[11px] text-ink-secondary mt-2">Format didukung: JPG, PNG, SVG</p>
+                                <p class="text-[11px] text-ink-secondary mt-2">Format didukung: JPG, PNG</p>
                             </div>
                         </template>
 

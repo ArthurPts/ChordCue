@@ -1,12 +1,22 @@
 <x-app-layout>
-    <div class="max-w-content mx-auto w-full px-16 md:px-24 py-24 sm:py-32 pb-[88px] sm:pb-[88px] mb-24">
+    <div
+        x-data="{
+            showEditModal: false,
+            editUser: { id: null, username: '', email: '', role: 'user', song_limit: 5, isSelf: false },
+            openEditModal(userData) {
+                this.editUser = { ...userData };
+                this.showEditModal = true;
+            }
+        }"
+        class="max-w-content mx-auto w-full px-16 md:px-24 py-24 sm:py-32 pb-[88px] sm:pb-[88px] mb-24"
+    >
         <!-- Header -->
         <div>
             <h1 class="text-display font-medium text-ink leading-heading">
                 Kelola Pengguna
             </h1>
             <p class="text-body text-ink-secondary mt-4">
-                Kelola akun pengguna dan hak akses di aplikasi ChordCue.
+                Kelola akun pengguna, role, dan kuota lagu di aplikasi ChordCue.
             </p>
         </div>
 
@@ -21,6 +31,15 @@
             <div role="alert" class="mt-16 p-14 rounded-md bg-error-tint border border-error/30 text-error text-body flex items-center gap-10">
                 <x-icon name="alert-circle" class="w-icon-control h-icon-control shrink-0" />
                 <span>{{ session('error') }}</span>
+            </div>
+        @endif
+        @if ($errors->any())
+            <div role="alert" class="mt-16 p-14 rounded-md bg-error-tint border border-error/30 text-error text-body">
+                <ul class="list-disc list-inside space-y-1">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
             </div>
         @endif
 
@@ -104,12 +123,22 @@
                             <th scope="col" class="py-12 px-16 sm:px-20">Username</th>
                             <th scope="col" class="py-12 px-16 sm:px-20">Email</th>
                             <th scope="col" class="py-12 px-16 sm:px-20">Role</th>
-                            <th scope="col" class="py-12 px-16 sm:px-20 font-mono">Jumlah Lagu</th>
+                            <th scope="col" class="py-12 px-16 sm:px-20 font-mono">Lagu / Kuota</th>
                             <th scope="col" class="py-12 px-16 sm:px-20 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-subtle/50">
                         @forelse ($users as $u)
+                            @php
+                                $userModalPayload = [
+                                    'id'         => $u->id,
+                                    'username'   => $u->username,
+                                    'email'      => $u->email,
+                                    'role'       => $u->role,
+                                    'song_limit' => (int) $u->song_limit,
+                                    'isSelf'     => $u->id === auth()->id(),
+                                ];
+                            @endphp
                             <tr class="hover:bg-surface-2/40 transition-colors">
                                 <!-- Username with Avatar -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap">
@@ -139,21 +168,36 @@
                                     @endif
                                 </td>
 
-                                <!-- Jumlah Lagu -->
+                                <!-- Jumlah Lagu & Kuota -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body font-mono text-ink-secondary">
-                                    {{ $u->songs_count }} songs
+                                    @if ($u->role === 'admin')
+                                        <span>{{ $u->songs_count }} lagu</span>
+                                        <span class="text-caption text-ink-tertiary ml-4">(Tanpa batas)</span>
+                                    @else
+                                        <span>{{ $u->songs_count }} / {{ $u->song_limit }} lagu</span>
+                                    @endif
                                 </td>
 
                                 <!-- Aksi -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-right">
                                     @if ($u->id !== auth()->id())
-                                        <form method="POST" action="{{ route('admin.users.destroy', $u) }}" class="inline-block" onsubmit="return confirm('Apakah Anda yakin ingin menghapus user ini beserta seluruh lagu miliknya?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="h-[32px] px-14 rounded-sm bg-error-tint/70 hover:bg-error-tint border border-error/30 text-error font-medium text-caption inline-flex items-center justify-center transition-colors cursor-pointer">
-                                                <span>Hapus</span>
+                                        <div class="inline-flex items-center justify-end gap-8">
+                                            <button
+                                                type="button"
+                                                @click="openEditModal(@js($userModalPayload))"
+                                                class="h-[32px] px-14 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-medium text-caption inline-flex items-center justify-center transition-colors cursor-pointer"
+                                            >
+                                                <span>Edit</span>
                                             </button>
-                                        </form>
+
+                                            <form method="POST" action="{{ route('admin.users.destroy', $u) }}" class="inline-block" onsubmit="return confirm('Apakah Anda yakin ingin menghapus user ini beserta seluruh lagu miliknya?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="h-[32px] px-14 rounded-sm bg-error-tint/70 hover:bg-error-tint border border-error/30 text-error font-medium text-caption inline-flex items-center justify-center transition-colors cursor-pointer">
+                                                    <span>Hapus</span>
+                                                </button>
+                                            </form>
+                                        </div>
                                     @else
                                         <span class="text-caption text-ink-tertiary italic">Akun Anda</span>
                                     @endif
@@ -168,6 +212,125 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- Modal Edit Role & Kuota Pengguna -->
+        <div
+            x-show="showEditModal"
+            x-cloak
+            class="fixed inset-0 z-modal overflow-y-auto"
+            aria-labelledby="edit-user-modal-title"
+            role="dialog"
+            aria-modal="true"
+            @keydown.escape.window="showEditModal = false"
+        >
+            <div
+                x-show="showEditModal"
+                x-transition:enter="ease-out duration-200"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="ease-in duration-150"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
+                class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity"
+                @click="showEditModal = false"
+            ></div>
+
+            <div class="flex min-h-full items-center justify-center p-16 sm:p-24 text-center">
+                <div
+                    x-show="showEditModal"
+                    x-transition:enter="ease-out duration-200"
+                    x-transition:enter-start="opacity-0 scale-95"
+                    x-transition:enter-end="opacity-100 scale-100"
+                    x-transition:leave="ease-in duration-150"
+                    x-transition:leave-start="opacity-100 scale-100"
+                    x-transition:leave-end="opacity-0 scale-95"
+                    class="relative w-full max-w-[460px] transform rounded-lg bg-surface-1 border border-subtle p-24 text-left shadow-2xl transition-all"
+                >
+                    <div class="flex items-start justify-between gap-12">
+                        <div>
+                            <h2 id="edit-user-modal-title" class="text-section font-medium text-ink leading-heading">
+                                Edit Role &amp; Kuota Pengguna
+                            </h2>
+                            <p class="text-caption text-ink-secondary mt-4">
+                                <span class="font-medium text-ink" x-text="editUser.username"></span>
+                                <span class="mx-4 text-ink-tertiary">&middot;</span>
+                                <span x-text="editUser.email"></span>
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            @click="showEditModal = false"
+                            class="text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+                            aria-label="Tutup modal"
+                        >
+                            <x-icon name="x" class="w-icon-control h-icon-control" />
+                        </button>
+                    </div>
+
+                    <form
+                        method="POST"
+                        :action="'/admin/users/' + editUser.id"
+                        class="mt-20 space-y-16"
+                    >
+                        @csrf
+                        @method('PATCH')
+
+                        <div class="space-y-6">
+                            <label for="edit_user_role" class="block text-caption font-medium text-ink-secondary">
+                                Role Pengguna
+                            </label>
+                            <select
+                                id="edit_user_role"
+                                name="role"
+                                x-model="editUser.role"
+                                class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink text-body focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors cursor-pointer"
+                            >
+                                <option value="user">Member (user)</option>
+                                <option value="admin">Admin (admin)</option>
+                            </select>
+                            <p class="text-caption text-ink-tertiary">
+                                Role Admin memiliki akses penuh ke panel admin dan tidak dibatasi kuota lagu.
+                            </p>
+                        </div>
+
+                        <div class="space-y-6">
+                            <label for="edit_user_song_limit" class="block text-caption font-medium text-ink-secondary">
+                                Kuota Maksimal Lagu (song_limit)
+                            </label>
+                            <input
+                                id="edit_user_song_limit"
+                                type="number"
+                                name="song_limit"
+                                min="0"
+                                max="9999"
+                                required
+                                x-model.number="editUser.song_limit"
+                                class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink font-mono text-body focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors"
+                            >
+                            <p class="text-caption text-ink-tertiary">
+                                Berlaku untuk akun Member (bawaan: 5 lagu).
+                            </p>
+                        </div>
+
+                        <div class="pt-16 border-t border-subtle flex items-center justify-end gap-10">
+                            <button
+                                type="button"
+                                @click="showEditModal = false"
+                                class="h-[38px] px-16 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium transition-colors cursor-pointer"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="submit"
+                                class="h-[38px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-caption font-medium transition-colors cursor-pointer"
+                            >
+                                Simpan Perubahan
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
 

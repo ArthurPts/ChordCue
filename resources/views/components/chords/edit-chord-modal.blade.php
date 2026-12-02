@@ -113,7 +113,7 @@
                             x-ref="editFileInput"
                             type="file"
                             name="diagram"
-                            accept=".png,.jpg,.jpeg,.svg"
+                            accept=".png,.jpg,.jpeg"
                             class="hidden"
                             @change="handleEditFile($event)"
                         >
@@ -125,7 +125,7 @@
                         <template x-if="!editFileName">
                             <div>
                                 <span class="text-xs sm:text-sm font-semibold text-accent hover:underline">Pilih file baru</span>
-                                <p class="text-[11px] text-ink-secondary mt-2">Format didukung: JPG, PNG, SVG (kosongkan jika tidak diubah)</p>
+                                <p class="text-[11px] text-ink-secondary mt-2">Format didukung: JPG, PNG (kosongkan jika tidak diubah)</p>
                             </div>
                         </template>
 

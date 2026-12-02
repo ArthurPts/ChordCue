@@ -441,3 +441,78 @@ test('updating a chord rejects symbols in pronunciation and only allows plain te
     $validResponse->assertSessionHasNoErrors();
     expect($chord->fresh()->pronunciation)->toBe('C sharp minor');
 });
+
+test('chord diagram upload rejects SVG files on create and update', function () {
+    Storage::fake('public');
+    Queue::fake();
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    $svgFile = UploadedFile::fake()->createWithContent(
+        'malicious.svg',
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    );
+
+    $createResponse = $this->actingAs($admin)->post('/chords', [
+        'name' => 'SvgBlockedCreate',
+        'pronunciation' => 'Svg Blocked Create',
+        'diagram' => $svgFile,
+    ]);
+
+    $createResponse->assertSessionHasErrors(['diagram']);
+    $this->assertDatabaseMissing('chords', ['name' => 'SvgBlockedCreate']);
+
+    $chord = Chord::create([
+        'name' => 'SvgBlockedUpdate',
+        'pronunciation' => 'Svg Blocked Update',
+    ]);
+
+    $updateResponse = $this->actingAs($admin)->put("/chords/{$chord->id}", [
+        'name' => 'SvgBlockedUpdate',
+        'pronunciation' => 'Svg Blocked Update',
+        'diagram' => $svgFile,
+    ]);
+
+    $updateResponse->assertSessionHasErrors(['diagram']);
+    expect($chord->fresh()->diagrams()->count())->toBe(0);
+});
+
+test('creating a chord without diagram does not insert a dummy placeholder row in chord_diagrams', function () {
+    Queue::fake();
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    $this->actingAs($admin)->post('/chords', [
+        'name' => 'NoDummyRowChord',
+        'pronunciation' => 'No Dummy Row Chord',
+    ])->assertRedirect();
+
+    $chord = Chord::where('name', 'NoDummyRowChord')->firstOrFail();
+    expect($chord->diagrams()->count())->toBe(0);
+    expect($chord->diagram_url)->toContain('No_Image_Available.jpg');
+});
+
+test('database foreign key restricts direct deletion of a chord still referenced by chord_placements', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $chord = Chord::create([
+        'name' => 'FkRestrictedChord',
+        'pronunciation' => 'Fk Restricted Chord',
+    ]);
+    $song = Song::create([
+        'user_id' => $admin->id,
+        'title' => 'Lagu Uji FK',
+        'bpm' => 100,
+        'time_signature_numerator' => 4,
+        'time_signature_denominator' => 4,
+        'visibility' => 'public',
+    ]);
+    $section = SongSection::create(['song_id' => $song->id, 'name' => 'Verse', 'sequence' => 1]);
+    $line = LyricLine::create(['song_section_id' => $section->id, 'line_number' => 1, 'content' => 'Baris uji FK']);
+    ChordPlacement::create([
+        'lyric_line_id' => $line->id,
+        'chord_id' => $chord->id,
+        'position' => 0,
+        'start_beat' => 1,
+    ]);
+
+    expect(fn () => $chord->delete())->toThrow(\Illuminate\Database\QueryException::class);
+    $this->assertDatabaseHas('chords', ['id' => $chord->id]);
+});

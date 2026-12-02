@@ -78,3 +78,40 @@ test('admin can view song management table with stats and action buttons', funct
     $response->assertSee('Edit');
     $response->assertSee('Hapus');
 });
+
+test('admin can update another user role and song_limit via PATCH /admin/users/{user}', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $member = User::factory()->create(['role' => 'user', 'song_limit' => 5]);
+
+    $response = $this->actingAs($admin)->patch("/admin/users/{$member->id}", [
+        'role' => 'admin',
+        'song_limit' => 25,
+    ]);
+
+    $response->assertRedirect();
+    $response->assertSessionHas('status');
+
+    $freshMember = $member->fresh();
+    expect($freshMember->role)->toBe('admin');
+    expect((int) $freshMember->song_limit)->toBe(25);
+});
+
+test('admin cannot downgrade their own role and regular user cannot update users', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'song_limit' => 10]);
+    $member = User::factory()->create(['role' => 'user', 'song_limit' => 5]);
+
+    $selfResponse = $this->actingAs($admin)->patch("/admin/users/{$admin->id}", [
+        'role' => 'user',
+        'song_limit' => 10,
+    ]);
+    $selfResponse->assertSessionHas('error');
+    expect($admin->fresh()->role)->toBe('admin');
+
+    $forbiddenResponse = $this->actingAs($member)->patch("/admin/users/{$member->id}", [
+        'role' => 'admin',
+        'song_limit' => 99,
+    ]);
+    $forbiddenResponse->assertStatus(403);
+    expect($member->fresh()->role)->toBe('user');
+    expect((int) $member->fresh()->song_limit)->toBe(5);
+});

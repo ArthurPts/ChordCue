@@ -7,6 +7,7 @@ use App\Models\Chord;
 use App\Models\Song;
 use App\Services\ChordTransposer;
 use App\Services\PronunciationGenerator;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -106,16 +107,18 @@ class SongTimelineController extends Controller
                         if ($targetChordName === ($originalChord ? $originalChord->name : '')) {
                             $chordModel = $originalChord;
                         } else {
-                            // Cari atau buat chord baru di database (§7.5 no. 6)
-                            $chordModel = Chord::where('name', $targetChordName)->first();
-
-                            if ($chordModel === null) {
-                                $pronunciation = $this->pronunciationGenerator->generate($targetChordName);
-                                $chordModel = Chord::create([
-                                    'name'          => $targetChordName,
-                                    'pronunciation' => $pronunciation,
-                                    'file_path'     => null,
-                                ]);
+                            // Cari atau buat chord baru secara aman terhadap race condition (§7.5 no. 6)
+                            $pronunciation = $this->pronunciationGenerator->generate($targetChordName);
+                            try {
+                                $chordModel = Chord::firstOrCreate(
+                                    ['name' => $targetChordName],
+                                    [
+                                        'pronunciation' => $pronunciation,
+                                        'file_path'     => null,
+                                    ]
+                                );
+                            } catch (UniqueConstraintViolationException) {
+                                $chordModel = Chord::where('name', $targetChordName)->firstOrFail();
                             }
                         }
 

@@ -140,8 +140,8 @@ Guest tidak dapat memiliki lagu pribadi. Admin dibuat lewat seeder (akun admin p
 - Menampilkan lagu dengan `visibility = public`.
 - Pencarian kata kunci pada **judul** dan **nama artis**.
 - Filter **artis** dan tiga filter kategori terpisah menurut tipe: **mood**, **lokasi**, dan **genre**. Semua filter dapat dikombinasikan.
-- Urutan terbaru lebih dulu, dengan pagination (12 lagu per halaman).
-- Kartu lagu menampilkan judul, artis, nada dasar, BPM, time signature, pemilik, dan penanda adanya backing track.
+- Urutan terbaru lebih dulu, dengan pagination (6 lagu per halaman pada katalog & My Songs; 7 baris per halaman pada tabel admin).
+- Kartu lagu menampilkan judul, artis (atau `"-"` bila kosong), nada dasar, BPM, time signature, pemilik, dan penanda adanya backing track.
 - Klik kartu membuka Player.
 
 ### 5.3 Manajemen Lagu
@@ -151,11 +151,11 @@ Guest tidak dapat memiliki lagu pribadi. Admin dibuat lewat seeder (akun admin p
 | Field | Aturan |
 |---|---|
 | Judul | Wajib |
-| Artis | Wajib, dipilih dari tabel master artis |
+| Artis | Opsional (`nullable`); teks nama artis yang otomatis dipetakan ke tabel master `artists` (`firstOrCreate`), ditampilkan sebagai `"-"` bila kosong |
 | Kategori | Opsional, boleh lebih dari satu dari tipe apa pun (mood, lokasi, genre), dipilih dari tabel master kategori |
 | Nada dasar (`default_key`) | Opsional, teks pendek (mis. `C`, `Am`, `F#m`) |
 | BPM | Wajib, bilangan bulat 40–240 (bawaan form: 80) |
-| Time signature | Wajib: pembilang dan penyebut, masing-masing bilangan bulat 1–32. Bawaan: 4/4. Jumlah beat per bar = **pembilang** |
+| Time signature | Wajib: pilih salah satu dari `4/4`, `3/4`, `2/4`, atau `6/8`. Bawaan: `4/4`. Jumlah beat per bar = **pembilang** |
 | Visibilitas | `public` atau `private` (bawaan: `private`) |
 
 **Struktur lagu**
@@ -169,13 +169,13 @@ Guest tidak dapat memiliki lagu pribadi. Admin dibuat lewat seeder (akun admin p
 
 - Kuota (`users.song_limit`) adalah batas **jumlah lagu yang dimiliki** user, publik maupun privat.
 - Nilai awal 5, dapat diubah admin per user. Admin tidak dibatasi kuota.
-- User hanya dapat membuat lagu baru jika jumlah lagunya masih di bawah kuota. Server menolak pembuatan lagu saat kuota penuh; UI menonaktifkan tombol dan menampilkan pesan.
+- User hanya dapat membuat lagu baru jika jumlah lagunya masih di bawah kuota. Server menolak pembuatan lagu saat kuota penuh (dengan penguncian transaksi per user untuk mencegah *race condition*); UI menonaktifkan tombol dan menampilkan pesan.
 - Menghapus lagu mengembalikan satu slot. Jika admin menurunkan kuota di bawah jumlah lagu yang sudah ada, lagu tidak dihapus; user hanya tidak bisa membuat lagu baru.
 
 **Perubahan BPM dan time signature**
 
 - Mengubah time signature mengubah pengelompokan bar di Editor Beat, tetapi **tidak mengubah nilai `start_beat` tersimpan**.
-- Pada lagu yang punya backing track, perubahan BPM atau time signature ditolak jika membuat offset tersimpan kurang dari 1 birama pada pengaturan baru (lihat §5.5).
+- Nilai `backing_track_offset` yang sudah tersimpan tetap dipertahankan saat BPM atau time signature diubah; penyelarasan count-in dengan backing track dihitung otomatis saat Play oleh `computeAnchors()` (lihat §5.5 dan §7.4).
 
 ### 5.4 Editor Chord
 
@@ -230,11 +230,10 @@ Daftar dilengkapi **kolom pencarian**: teks yang diketik dicocokkan dengan penul
 
 ### 5.5 Backing Track & Offset
 
-- Satu lagu boleh punya **satu** file backing track (`songs.backing_track_path`). Format: MP3, WAV, OGG. Ukuran maksimum 15 MB (`chordcue.backing_track_max_mb`).
+- Satu lagu boleh punya **satu** file backing track (`songs.backing_track_path`). Format: **MP3**. Ukuran maksimum 15 MB (`chordcue.backing_track_max_mb`).
 - File disimpan lewat Laravel Filesystem dengan nama acak; menghapus backing track atau lagu juga menghapus filenya.
-- **Offset** (`songs.backing_track_offset`, detik, boleh desimal) adalah waktu dari awal file hingga **beat pertama lagu**. Offset menentukan kapan metronom (count-in) dan lagu mulai berbunyi agar selaras dengan backing track. Offset terisi jika dan hanya jika backing track ada.
-- **Validasi offset**: minimal **1 birama**, yaitu `pembilang × 60 / BPM lagu` detik. Contoh: 4/4 pada 90 BPM → minimal 2,667 detik.
-- Pada form upload, tampilkan petunjuk: *"Offset adalah detik dari awal file sampai ketukan pertama lagu. Minimal satu birama, karena hitungan mundur (count-in) dimulai satu birama sebelum lagu."*
+- **Offset** (`songs.backing_track_offset`, detik, boleh desimal `>= 0`) adalah waktu dari awal file hingga **beat pertama lagu**. Offset menentukan kapan metronom (count-in) dan backing track mulai berbunyi agar keduanya bertemu tepat di Beat 1 lagu. Offset terisi jika dan hanya jika backing track ada.
+- **Penyelarasan offset**: `computeAnchors()` memakai `leadTime = max(offset, durasiCountIn)` sehingga baik offset `>= 1 birama` maupun offset `< 1 birama` (termasuk `0` detik) tetap tersinkronisasi tepat pada ketukan pertama lagu.
 
 ### 5.6 Player Latihan
 
@@ -255,7 +254,7 @@ Daftar dilengkapi **kolom pencarian**: teks yang diketik dicocokkan dengan penul
 
 **Chord sheet pada Player**
 
-Hanya placement berstatus **lengkap** yang ditampilkan dan diputar. Tiap chord punya tiga keadaan visual:
+Seluruh placement yang memiliki `position` dirender secara visual di atas lirik agar pengguna tetap dapat membaca referensi chord; namun **hanya placement berstatus lengkap** (`position` dan `start_beat` terisi) yang dijadwalkan oleh `AudioEngine`, diucapkan lewat TTS, dan mengalami perubahan keadaan visual berikut:
 
 | Keadaan | Kapan |
 |---|---|
@@ -307,16 +306,14 @@ Mekanisme waktu (count-in, offset, penjadwalan) dijelaskan di §7.4.
 - Diagram ditampilkan **hanya** di halaman Pustaka Chord (§5.11). Editor dan Player tidak menampilkan diagram.
 - Diagram tidak mempengaruhi jadwal Player.
 
-### 5.11 Pustaka Chord (Halaman Referensi)
+### 5.11 Pustaka Chord (Halaman Referensi & Kelola Chord)
 
-Halaman referensi untuk melihat chord beserta diagramnya. Terbuka untuk semua pengunjung (Guest, User, Admin) dan bersifat hanya-baca; pengelolaan chord dan diagram tetap di menu admin (§5.9).
+Halaman referensi untuk melihat chord beserta diagramnya. Terbuka untuk semua pengunjung (Guest, User, Admin); bagi Guest dan User bersifat hanya-baca, sedangkan bagi Admin halaman `/chords` juga menampilkan tombol **Tambah Chord** dan **Edit** (via modal) untuk mengelola data chord dan diagramnya (§5.9).
 
-- Menampilkan **semua chord** pada tabel `chords`, masing-masing dengan nama chord dan seluruh **gambar diagram**-nya.
-- Halaman berbentuk **katalog gambar**: bila satu chord punya lebih dari satu diagram, semua diagramnya langsung ditampilkan pada halaman yang sama di bawah nama chord itu, tanpa perlu membuka kartu atau menekan apa pun.
-- Chord yang belum punya diagram tetap ditampilkan, dengan penanda belum ada diagram.
-- **Filter chord dasar** (nada akar): Semua, C, C#/Db, D, D#/Eb, E, F, F#/Gb, G, G#/Ab, A, A#/Bb, B. Hanya chord dengan akar terpilih yang ditampilkan; nada yang setara (mis. C# dan Db) dikelompokkan bersama.
-- Akar diurai dengan parser yang sama dengan Transposer (§7.5). Nada bass pada slash chord diabaikan (`G/B` termasuk akar G), dan chord yang tidak dapat diurai hanya muncul pada pilihan Semua.
-- Halaman ini berbeda dari daftar chord di editor (§5.4), yang hanya menampilkan nama chord dan kolom pencarian.
+- Menampilkan daftar chord dari tabel `chords` dalam tata letak **2 kolom**: grid **25 kartu chord per halaman** di sisi kiri dan **panel pratinjau sticky** di sisi kanan yang menampilkan nama chord, cara baca, dan gambar diagram chord terpilih.
+- Chord yang belum punya diagram tetap ditampilkan dengan gambar *fallback* standar (`diagrams/No_Image_Available.jpg`) dari accessor model tanpa menyimpan baris dummy di tabel `chord_diagrams`.
+- Dilengkapi **kolom pencarian teks** (`?q=`) yang mencocokkan nama chord.
+- Halaman ini berbeda dari daftar chord di editor (§5.4), yang hanya menampilkan nama chord dan kolom pencarian cepat.
 
 ---
 
@@ -433,13 +430,13 @@ Tabel standar Laravel/Breeze (`sessions`, `password_reset_tokens`, `jobs`, `fail
 | Kolom | Keterangan |
 |---|---|
 | `user_id` | Pemilik lagu |
-| `artist_id` | Wajib |
+| `artist_id` | Opsional (`NULL`), FK → `artists.id` (`ON DELETE RESTRICT, ON UPDATE CASCADE`) |
 | `title` | varchar(120), wajib |
 | `default_key` | Nada dasar asli lagu, opsional |
 | `bpm` | smallint unsigned, 40–240, bawaan 80 |
-| `time_signature_numerator` / `_denominator` | tinyint unsigned, wajib, bawaan 4, rentang 1–32; pembilang = jumlah beat per bar |
-| `backing_track_path` | Path file backing track; `null` jika tidak ada |
-| `backing_track_offset` | decimal(6,3) detik; terisi jika `backing_track_path` terisi; minimal 1 birama |
+| `time_signature_numerator` / `_denominator` | tinyint unsigned, wajib, bawaan 4/4; nilai diizinkan `4/4`, `3/4`, `2/4`, `6/8`; pembilang = jumlah beat per bar |
+| `backing_track_path` | Path file backing track MP3; `null` jika tidak ada |
+| `backing_track_offset` | decimal(6,3) detik (`>= 0`); terisi jika `backing_track_path` terisi |
 | `visibility` | Bawaan `private` |
 
 **`song_sections`** — `sequence` menentukan urutan section dalam lagu.
@@ -482,7 +479,7 @@ Tabel standar Laravel/Breeze (`sessions`, `password_reset_tokens`, `jobs`, `fail
 | `songs` → `category_song` | CASCADE |
 | `categories` → `category_song` | CASCADE |
 | `chords` → `chord_diagrams` | CASCADE |
-| `chords` → `chord_placements` | RESTRICT (chord yang dipakai tidak dapat dihapus) |
+| `chords` → `chord_placements` | RESTRICT (chord yang dipakai tidak dapat dihapus baik di aplikasi maupun DB) |
 | `artists` → `songs` | RESTRICT (artis yang dipakai tidak dapat dihapus) |
 
 **Catatan data**
@@ -787,18 +784,15 @@ flowchart TD
 
 | URL | Halaman | Akses |
 |---|---|---|
-| `/`, `/songs` | Katalog dan pencarian lagu publik | Guest, User, Admin |
+| `/` | Katalog dan pencarian lagu publik | Guest, User, Admin |
 | `/songs/{song}` | Player | Lagu publik: semua; lagu privat: pemilik/admin |
-| `/chords` | Pustaka Chord (referensi chord dan diagram) | Guest, User, Admin |
+| `/chords` | Pustaka Chord (referensi chord & diagram; mode Admin menyertakan modal Kelola Chord) | Guest, User, Admin |
 | `/register`, `/login` | Registrasi dan login (Breeze) | Guest |
-| `/my/songs` | Lagu saya dan sisa kuota | User, Admin |
-| `/songs/create` | Form lagu baru | User (kuota), Admin |
-| `/songs/{song}/edit` | Metadata, section dan lirik, backing track | Pemilik, Admin |
-| `/songs/{song}/editor/simple` | Editor Simple | Pemilik, Admin |
-| `/songs/{song}/editor/beat` | Editor Beat | Pemilik, Admin |
+| `/my/songs` | Lagu saya, sisa kuota, dan modal Buat Lagu Baru | User, Admin |
+| `/songs/{song}/edit`, `/songs/{song}/editor/simple` | Editor Simple (metadata, section, lirik, posisi chord pada huruf, backing track) | Pemilik, Admin |
+| `/songs/{song}/editor/beat` | Editor Beat (grid ketukan global) | Pemilik, Admin |
 | `/admin/songs` | Kelola lagu | Admin |
-| `/admin/users` | Kelola user | Admin |
-| `/admin/chords` | Kelola chord (termasuk diagram) | Admin |
+| `/admin/users` | Kelola user (cari, filter role, edit role & kuota via `PATCH /admin/users/{user}`, hapus) | Admin |
 | `/admin/artists` | Kelola artis | Admin |
 | `/admin/categories` | Kelola kategori | Admin |
 
@@ -868,9 +862,9 @@ Seluruhnya memakai session dan token CSRF.
 - `backing_track` bernilai `null` jika lagu tidak punya backing track.
 - `backing_track.url` dan `chord.audio_url` dibentuk oleh lapisan penyimpanan (bukan path lokal tetap); host-nya bergantung pada disk yang dipakai.
 - `key` berasal dari `songs.default_key`.
-- `placements` hanya berisi placement **lengkap** (`position` dan `start_beat` terisi).
+- `placements` memuat placement yang memiliki `position` (untuk dirender di chord sheet Player); penjadwalan audio dan perhitungan `audio_ready` / `pending_chords` hanya menghitung placement **lengkap** (`position` dan `start_beat` keduanya terisi).
 - `key` dan `chord.name` sudah dalam bentuk tertranspose sesuai parameter.
-- `chord.audio_url` bernilai `null` jika `chords.file_path` kosong. `audio_ready` bernilai `true` jika semua `chord.audio_url` terisi; `pending_chords` adalah jumlah chord yang audionya belum siap.
+- `chord.audio_url` bernilai `null` jika `chords.file_path` kosong. `audio_ready` bernilai `true` jika semua `chord.audio_url` pada placement lengkap terisi; `pending_chords` adalah jumlah chord unik yang audionya belum siap.
 
 ---
 
@@ -886,9 +880,9 @@ Seluruhnya memakai session dan token CSRF.
 
 ### 10.2 File
 
-- Backing track: MP3, WAV, OGG; validasi MIME type dan ekstensi di server; maksimum `chordcue.backing_track_max_mb` (bawaan 15 MB); nama file diacak.
+- Backing track: **MP3**; validasi MIME type dan ekstensi di server; maksimum `chordcue.backing_track_max_mb` (bawaan 15 MB); nama file diacak.
 - Audio chord: MP3 hasil `edge-tts` (atau implementasi `ChordAudioGenerator` lain).
-- Diagram chord: gambar PNG atau JPG/JPEG; maksimum `chordcue.chord_diagram_max_mb` (bawaan 2 MB); nama file diacak.
+- Diagram chord: gambar PNG atau JPG/JPEG (SVG tidak diterima); maksimum `chordcue.chord_diagram_max_mb` (bawaan 2 MB); nama file diacak.
 - Semua file disimpan lewat Laravel Filesystem pada penyimpanan yang persisten; kode tidak mengasumsikan path atau URL lokal tertentu. Penghapusan file ditangani aplikasi (lihat §6.2).
 - Jika file dilayani dari domain yang berbeda dari aplikasi (mis. object storage atau CDN), domain tersebut harus mengirim header CORS agar mesin audio dapat memuat file lewat `fetch`.
 
@@ -918,14 +912,14 @@ Seluruhnya memakai session dan token CSRF.
 | **Belum ditempatkan** | Placement yang salah satu koordinatnya masih kosong; muncul pada daftar di editor yang koordinatnya kosong |
 | **Lepas** | Mengosongkan satu koordinat placement tanpa menghapus placement |
 | **Bar kosong** | Bar tambahan di akhir tiap baris pada Editor Beat sebagai area menaruh chord berikutnya; hanya jeda tampilan, tidak mempengaruhi beat global |
-| **Offset** | Detik dari awal file backing track sampai beat pertama lagu; minimal 1 birama |
+| **Offset** | Detik (`>= 0`) dari awal file backing track sampai beat pertama lagu; diselaraskan otomatis dengan count-in melalui `computeAnchors()` |
 | **Count-in** | Hitungan metronom selama 1 birama tepat sebelum beat pertama lagu |
 | **Tempo sesi** | BPM sementara untuk satu sesi di Player; tidak disimpan |
 | **Transpose sesi** | Pergeseran nada sementara untuk satu sesi di Player; tidak mengubah data lagu |
-| **Backing track** | File audio pengiring (1 per lagu) yang diunggah pemilik lagu |
+| **Backing track** | File audio pengiring MP3 (1 per lagu) yang diunggah pemilik lagu |
 | **Aba-aba chord** | Suara TTS nama chord yang selesai tepat sebelum beat chord tersebut |
 | **Diagram chord** | Gambar posisi jari untuk sebuah chord; satu chord dapat memiliki beberapa |
-| **Pustaka Chord** | Halaman referensi yang menampilkan semua chord beserta diagramnya, dengan filter chord dasar |
+| **Pustaka Chord** | Halaman referensi chord (25 kartu/halaman + panel pratinjau diagram sticky) dengan kolom pencarian nama chord dan mode kelola khusus Admin |
 | **Daftar chord** | Daftar pilihan chord di Editor Simple dan Editor Beat; hanya menampilkan nama chord dan dapat dicari berdasarkan penulisan nama |
 | **Aturan pengucapan** | Pemetaan nada, aksidental, simbol, dan angka Bahasa Indonesia (mis. `C#` → `Cis`, `Bb` → `Bes`, `/` → `on`) di `config/pronunciation.php` untuk membentuk pengucapan chord otomatis |
 | **Kategori bertipe** | Kategori lagu dengan tipe `mood`, `location`, atau `genre` |
