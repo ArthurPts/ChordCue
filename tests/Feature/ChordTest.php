@@ -516,3 +516,108 @@ test('database foreign key restricts direct deletion of a chord still referenced
     expect(fn () => $chord->delete())->toThrow(\Illuminate\Database\QueryException::class);
     $this->assertDatabaseHas('chords', ['id' => $chord->id]);
 });
+
+test('GenerateChordAudio job with default php driver synthesizes via afaya/edge-tts and writes to configured disk', function () {
+    Storage::fake('public');
+    config([
+        'tts.driver' => 'php',
+        'tts.voice' => 'id-ID-ArdiNeural',
+        'tts.rate' => '+5%',
+        'tts.timeout' => 30,
+        'tts.disk' => 'public',
+        'tts.directory' => 'chords/audio',
+    ]);
+
+    $chord = Chord::create([
+        'name' => 'F#m7',
+        'pronunciation' => 'Fis minor tujuh',
+        'file_path' => null,
+    ]);
+
+    $captured = [];
+
+    $job = new class($chord->id, true, $captured) extends GenerateChordAudio {
+        /** @var array<string, mixed> */
+        public array $capturedRef;
+
+        public function __construct(int $chordId, bool $force, array &$captured)
+        {
+            parent::__construct($chordId, $force);
+            $this->capturedRef = &$captured;
+        }
+
+        protected function createEdgeTtsClient(array $options): \Afaya\EdgeTTS\Service\EdgeTTS
+        {
+            $captured = &$this->capturedRef;
+            $captured['client_options'] = $options;
+
+            return new class($options, $captured) extends \Afaya\EdgeTTS\Service\EdgeTTS {
+                /** @var array<string, mixed> */
+                private array $capturedRef;
+
+                public function __construct(array $options, array &$captured)
+                {
+                    parent::__construct($options);
+                    $this->capturedRef = &$captured;
+                }
+
+                public function synthesize(string $text, string $voice = \Afaya\EdgeTTS\Config\Constants::DEFAULT_VOICE, array $options = []): void
+                {
+                    $this->capturedRef['text'] = $text;
+                    $this->capturedRef['voice'] = $voice;
+                    $this->capturedRef['options'] = $options;
+                }
+
+                public function toRaw(): string
+                {
+                    return "ID3-FAKE-MP3-BYTES-FOR-TEST";
+                }
+            };
+        }
+    };
+
+    $job->handle();
+
+    expect($captured['text'])->toBe('Fis minor tujuh');
+    expect($captured['voice'])->toBe('id-ID-ArdiNeural');
+    expect($captured['options']['rate'])->toBe('+5%');
+    expect($captured['client_options']['timeout'])->toBe(30);
+
+    $expectedPath = 'chords/audio/fkresm7.mp3';
+    expect($chord->fresh()->file_path)->toBe($expectedPath);
+    Storage::disk('public')->assertExists($expectedPath);
+    expect(Storage::disk('public')->get($expectedPath))->toBe('ID3-FAKE-MP3-BYTES-FOR-TEST');
+});
+
+test('GenerateChordAudio job with php driver throws RuntimeException on EdgeTTS failure and keeps file_path null', function () {
+    Storage::fake('public');
+    config([
+        'tts.driver' => 'php',
+        'tts.tries' => 1,
+        'tts.disk' => 'public',
+        'tts.directory' => 'chords/audio',
+    ]);
+
+    $chord = Chord::create([
+        'name' => 'FailTtsChord',
+        'pronunciation' => 'Fail Tts Chord',
+        'file_path' => null,
+    ]);
+
+    $job = new class($chord->id, true) extends GenerateChordAudio {
+        protected function createEdgeTtsClient(array $options): \Afaya\EdgeTTS\Service\EdgeTTS
+        {
+            return new class($options) extends \Afaya\EdgeTTS\Service\EdgeTTS {
+                public function synthesize(string $text, string $voice = \Afaya\EdgeTTS\Config\Constants::DEFAULT_VOICE, array $options = []): void
+                {
+                    throw new \Afaya\EdgeTTS\Exception\EdgeTTSException('Simulasi gagal koneksi Edge TTS');
+                }
+            };
+        }
+    };
+
+    expect(fn () => $job->handle())
+        ->toThrow(\RuntimeException::class, 'edge-tts (php) gagal untuk chord FailTtsChord: Simulasi gagal koneksi Edge TTS');
+
+    expect($chord->fresh()->file_path)->toBeNull();
+});

@@ -246,7 +246,7 @@ test('lagu dengan lirik tetapi tanpa chord placements tetap menampilkan lirik ut
     expect($bladeView)->not->toContain('Chord belum lengkap');
 
     // 3. Kontrol Suara Chord dinonaktifkan dan Putar dimulai dalam keadaan disabled
-    $response->assertSee(':disabled="!hasCompletePlacements"', false);
+    $response->assertSee(':disabled="!hasCompletePlacements || chordAudioUnavailable"', false);
     $response->assertSee(':disabled="isPlayDisabled"', false);
 });
 
@@ -275,16 +275,17 @@ test('metronom tetap dapat diputar meski lagu belum memiliki penempatan chord, s
 
     // Pastikan mode metronom kontinyu tersedia saat tidak ada chord maupun backing track
     expect($audioEngineJs)->toContain('isContinuousMetronome');
-    expect($audioEngineJs)->toContain('completePlacementCount === 0');
+    expect($audioEngineJs)->toContain('completePlacementCount');
 
-    // Pastikan jika ada chord lengkap (completePlacements.length > 0), audio chord wajib ter-preload sebelum play
-    expect($audioEngineJs)->toContain('if (completePlacements.length > 0)');
+    // Pastikan kebijakan degradasi anggun: gagal audio chord / backing track menonaktifkan jalurnya tanpa memblokir tombol Putar
+    expect($audioEngineJs)->toContain('backingTrackFailed');
+    expect($audioEngineJs)->toContain('chordAudioUnavailable');
     expect($audioEngineJs)->toContain('failedUrls');
 
-    // Pastikan player.js tetap mengizinkan metronom tanpa chord via isPreloaded, dan mewajibkan audioReady bila chord ada
+    // Pastikan player.js mengelola kesiapan audio, polling timeout, dan degradasi anggun tanpa memblokir metronom/auto-scroll
     expect($playerJs)->toContain('!this.isPlayReady');
-    expect($playerJs)->toContain('this.preloadFailed');
-    expect($playerJs)->toContain('if (this.hasCompletePlacements)');
+    expect($playerJs)->toContain('this.backingTrackFailed');
+    expect($playerJs)->toContain('this.chordAudioUnavailable');
 
     // Pastikan metronom menggunakan sintesis Web Audio OscillatorNode secara offline tanpa ketergantungan file eksternal
     expect($audioEngineJs)->toContain('createOscillator()');

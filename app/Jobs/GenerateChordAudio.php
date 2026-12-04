@@ -2,11 +2,14 @@
 
 namespace App\Jobs;
 
+use Afaya\EdgeTTS\Service\EdgeTTS;
 use App\Services\PronunciationGenerator;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -14,20 +17,33 @@ use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
 /**
- * Membuat file audio (mp3) untuk satu chord memakai edge-tts,
- * lalu menyimpan path-nya ke kolom chords.file_path.
+ * Membuat file audio (mp3) untuk satu chord memakai layanan Microsoft Edge TTS
+ * melalui pustaka PHP native afaya/edge-tts (driver 'php', bawaan) atau fallback
+ * CLI Python edge-tts (driver 'python'), lalu menyimpan path-nya ke kolom chords.file_path.
  */
-class GenerateChordAudio implements ShouldQueue
+class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
     public int $timeout = 90;
+    public int $uniqueFor = 120;
 
     public function __construct(public int $chordId, public bool $force = false)
     {
         $this->tries = max(1, (int) config('tts.tries', 3));
         $this->timeout = max(10, (int) config('tts.job_timeout', 90));
+    }
+
+    /**
+     * Mencegah duplikasi job untuk chord yang sama saat player melakukan polling berkala,
+     * sambil tetap mengizinkan regenerasi paksa (--force / update admin).
+     */
+    public function uniqueId(): string
+    {
+        return $this->force
+            ? 'generate-chord-audio-' . $this->chordId . '-force-' . Str::uuid()->toString()
+            : 'generate-chord-audio-' . $this->chordId;
     }
 
     public function backoff(): array
@@ -67,11 +83,10 @@ class GenerateChordAudio implements ShouldQueue
         }
 
         $oldFilePath = $chord->file_path;
-        $relative = trim(config('tts.directory'), '/') . '/' . self::fileName($chord->name) . '.mp3';
+        $relative = trim((string) config('tts.directory', 'chords/audio'), '/') . '/' . self::fileName($chord->name) . '.mp3';
         $disk->makeDirectory(dirname($relative));
-        $absolute = $disk->path($relative);
 
-        if (!$this->force && is_file($absolute) && filesize($absolute) > 0) {
+        if (!$this->force && $disk->exists($relative) && $disk->size($relative) > 0) {
             if ($chord->file_path !== $relative) {
                 DB::table('chords')->where('id', $chord->id)->update(['file_path' => $relative]);
             }
@@ -86,38 +101,48 @@ class GenerateChordAudio implements ShouldQueue
         $rawText = trim($chord->pronunciation) !== '' ? $chord->pronunciation : $chord->name;
         $text = self::formatTextForTts($rawText);
 
-        $command = array_merge(config('tts.command'), [
-            '--voice', config('tts.voice'),
-            '--rate=' . config('tts.rate'),
-            '--text', $text,
-            '--write-media', $absolute,
-        ]);
+        $driver = strtolower((string) config('tts.driver', 'php'));
+        $voice = (string) config('tts.voice', 'id-ID-ArdiNeural');
+        $rate = (string) config('tts.rate', '+0%');
+        $requestTimeout = max(5, (int) config('tts.timeout', 60));
 
-        $processTimeout = max(5, (int) config('tts.timeout', 60));
-        $maxAttempts = config('queue.default') === 'sync'
-            ? max(1, (int) config('tts.tries', 3))
-            : 1;
+        $isRunningInQueueWorker = $this->job !== null && !($this->job instanceof SyncJob);
+        $maxAttempts = $isRunningInQueueWorker
+            ? 1
+            : max(1, (int) config('tts.tries', 3));
 
         $lastErrorOutput = '';
         $succeeded = false;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-            $process = new Process($command);
-            $process->setEnv($this->processEnv());
-            $process->setTimeout($processTimeout);
-            $process->run();
+            try {
+                if ($driver === 'python') {
+                    $this->synthesizeViaPythonCli($text, $voice, $rate, $disk->path($relative), $requestTimeout);
+                } else {
+                    $audioBinary = $this->synthesizeViaPhpPackage($text, $voice, $rate, $requestTimeout);
+                    $disk->put($relative, $audioBinary);
+                }
 
-            if ($process->isSuccessful() && is_file($absolute) && filesize($absolute) > 0) {
-                $succeeded = true;
-                break;
+                if ($disk->exists($relative) && $disk->size($relative) > 0) {
+                    $succeeded = true;
+                    break;
+                }
+
+                $lastErrorOutput = 'Berkas audio kosong setelah proses sintesis.';
+            } catch (\Throwable $exception) {
+                $lastErrorOutput = trim($exception->getMessage());
             }
 
-            $lastErrorOutput = trim($process->getErrorOutput() ?: $process->getOutput());
+            // Jeda singkat sebelum percobaan ulang internal (mis. mencegah HTTP 429 saat mode sync)
+            if ($attempt < $maxAttempts) {
+                $retryDelayMs = str_contains($lastErrorOutput, '429') ? ($attempt * 2000) : ($attempt * 500);
+                usleep($retryDelayMs * 1000);
+            }
         }
 
         if (!$succeeded) {
             throw new \RuntimeException(
-                "edge-tts gagal untuk chord {$chord->name}: " . $lastErrorOutput
+                "edge-tts ({$driver}) gagal untuk chord {$chord->name}: " . $lastErrorOutput
             );
         }
 
@@ -125,6 +150,82 @@ class GenerateChordAudio implements ShouldQueue
 
         if ($oldFilePath && $oldFilePath !== $relative && $disk->exists($oldFilePath)) {
             $disk->delete($oldFilePath);
+        }
+    }
+
+    /**
+     * Mensintesis biner audio MP3 menggunakan pustaka PHP native afaya/edge-tts.
+     *
+     * Fungsi ini digunakan pada:
+     * - GenerateChordAudio::handle (driver default 'php')
+     */
+    protected function synthesizeViaPhpPackage(string $text, string $voice, string $rate, int $timeout): string
+    {
+        $clientOptions = ['timeout' => $timeout];
+
+        $wssUrl = config('tts.wss_url');
+        if (is_string($wssUrl) && trim($wssUrl) !== '') {
+            $clientOptions['wssUrl'] = trim($wssUrl);
+        }
+
+        $secMsGecVersion = config('tts.sec_ms_gec_version');
+        if (is_string($secMsGecVersion) && trim($secMsGecVersion) !== '') {
+            $clientOptions['secMsGecVersion'] = trim($secMsGecVersion);
+        }
+
+        $tts = $this->createEdgeTtsClient($clientOptions);
+        $tts->synthesize($text, $voice, [
+            'rate' => $rate,
+            'timeout' => $timeout,
+        ]);
+
+        $audioBinary = $tts->toRaw();
+        if ($audioBinary === '') {
+            throw new \RuntimeException('Respons biner audio dari afaya/edge-tts kosong.');
+        }
+
+        return $audioBinary;
+    }
+
+    /**
+     * Membuat instance klien Afaya\EdgeTTS\Service\EdgeTTS.
+     * Dipisah ke method tersendiri agar mudah diganti (stub) pada pengujian unit.
+     *
+     * @param array<string, mixed> $options
+     */
+    protected function createEdgeTtsClient(array $options): EdgeTTS
+    {
+        return new EdgeTTS($options);
+    }
+
+    /**
+     * Fallback sintesis audio melalui CLI Python edge-tts (khusus TTS_DRIVER=python).
+     *
+     * Fungsi ini digunakan pada:
+     * - GenerateChordAudio::handle (saat TTS_DRIVER=python)
+     */
+    protected function synthesizeViaPythonCli(
+        string $text,
+        string $voice,
+        string $rate,
+        string $absolutePath,
+        int $timeout
+    ): void {
+        $command = array_merge((array) config('tts.command', ['edge-tts']), [
+            '--voice', $voice,
+            '--rate=' . $rate,
+            '--text', $text,
+            '--write-media', $absolutePath,
+        ]);
+
+        $process = new Process($command);
+        $process->setEnv($this->processEnv());
+        $process->setTimeout($timeout);
+        $process->run();
+
+        if (!$process->isSuccessful() || !is_file($absolutePath) || filesize($absolutePath) <= 0) {
+            $errorDetail = trim($process->getErrorOutput() ?: $process->getOutput());
+            throw new \RuntimeException($errorDetail !== '' ? $errorDetail : 'Subprocess Python edge-tts gagal.');
         }
     }
 
@@ -144,7 +245,7 @@ class GenerateChordAudio implements ShouldQueue
     }
 
     /**
-     * Environment variables untuk subprocess.
+     * Environment variables untuk subprocess fallback Python.
      * Di Windows, asyncio/SSL butuh SystemRoot agar tidak error.
      */
     private function processEnv(): array

@@ -25,7 +25,7 @@ Bayangkan kamu sedang berlatih bermain gitar sambil membaca lembaran lirik dan c
 
 Secara teknis, ChordCue adalah **aplikasi web full-stack berbasis Laravel 12** yang terbagi menjadi dua sisi kerja:
 
-- **Sisi Server (Backend — PHP & MySQL):** Menyimpan lagu, lirik, chord, penempatan chord, akun pengguna, dan menghasilkan berkas suara MP3 untuk setiap chord melalui Python `edge-tts`.
+- **Sisi Server (Backend — PHP & MySQL):** Menyimpan lagu, lirik, chord, penempatan chord, akun pengguna, dan menghasilkan berkas suara MP3 untuk setiap chord melalui pustaka PHP native `afaya/edge-tts`.
 - **Sisi Browser (Frontend — Blade, Alpine.js, Tailwind CSS, Web Audio API):** Menampilkan antarmuka penyusunan lagu (Simple Editor & Beat Editor) dan memutar metronom, suara aba-aba chord, serta *backing track* dengan ketepatan milidetik.
 
 ---
@@ -75,7 +75,7 @@ flowchart LR
     Laravel -->|"Render HTML + Data JSON"| BladeAlpine["Blade + Alpine.js"]
     BladeAlpine -->|"Jadwalkan Audio & Visual"| WebAudio["Web Audio API (audio-engine.js)"]
     Laravel -->|"Dispatch Job TTS"| Queue["Tabel jobs (QUEUE_CONNECTION=database)"]
-    Queue -->|"Diproses queue:listen / queue:work"| EdgeTTS["Python edge-tts CLI"]
+    Queue -->|"Diproses queue:listen / queue:work"| EdgeTTS["PHP afaya/edge-tts (Edge TTS)"]
     EdgeTTS -->|"Simpan .mp3"| PublicStorage["storage/app/public/chords/audio/"]
     PublicStorage -->|"Diakses browser /storage/..."| WebAudio
 ```
@@ -112,7 +112,7 @@ Di database lokal proyek, jika kamu menjalankan seeder (`DatabaseSeeder`), aplik
 3. Buka `composer.json` baris 11–26, lalu catat versi `php`, `laravel/framework`, dan `pestphp/pest` yang diminta proyek ini.
 
 ### Kuis Pemahaman
-1. **Pilihan Ganda:** File mana yang memanggil Python `edge-tts` untuk menghasilkan berkas audio MP3?
+1. **Pilihan Ganda:** File mana yang memanggil `afaya/edge-tts` untuk menghasilkan berkas audio MP3?
    - A. `resources/js/audio/audio-engine.js`
    - B. `app/Jobs/GenerateChordAudio.php`
    - C. `app/Services/ChordTransposer.php`

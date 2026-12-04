@@ -304,7 +304,7 @@
                                 type="number"
                                 name="song_limit"
                                 min="0"
-                                max="9999"
+                                max="255"
                                 required
                                 x-model.number="editUser.song_limit"
                                 class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink font-mono text-body focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors"

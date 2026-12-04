@@ -4,7 +4,7 @@
 
 Setelah mempelajari bab ini, kamu mampu:
 
-- Menjalankan dan membaca hasil pengujian otomatis Laravel (**Pest PHP**: 178 passed, 1 skipped) dan JavaScript (**Node Test**: 29 passed).
+- Menjalankan dan membaca hasil pengujian otomatis Laravel (**Pest PHP**: 187 passed, 1 skipped) dan JavaScript (**Node Test**: 29 passed).
 - Memahami bagaimana `phpunit.xml` melindungi database MySQL sungguhan agar tidak tertimpa saat test berjalan.
 - Melakukan *debugging* sistematis di backend (`laravel.log`, `failed_jobs`, `route:list`, `tinker`) dan frontend (Chrome DevTools: **Console**, **Network**, **Application/Storage**).
 

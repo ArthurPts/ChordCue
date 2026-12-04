@@ -81,7 +81,7 @@
                 <div class="space-y-4">
                     <div class="flex items-center justify-between gap-8">
                         <label for="edit_chord_pronunciation" class="block text-xs font-semibold text-ink-secondary">
-                            Cara Baca (contoh : C Sharp Minor)
+                            Cara Baca (contoh: Cis minor)
                         </label>
                         <span class="text-[11px] text-ink-tertiary font-mono">Tanpa simbol</span>
                     </div>

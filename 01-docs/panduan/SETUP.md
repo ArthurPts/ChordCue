@@ -2,17 +2,17 @@
 
 Dokumen ini disesuaikan dengan kondisi repositori **ChordCue** saat ini (Laravel 12.69+, MySQL 8, Blade + Alpine.js, Tailwind CSS, Vite, `edge-tts` via `config/tts.php` dan `App\Jobs\GenerateChordAudio`).
 
-> **Catatan migrasi dari catatan lama (`catatan.txt` / prototipe `test-tts`):**
-> Proyek ini sudah **tidak memakai** `PYTHON_BIN`, `scripts/edge_tts_stream.py`, maupun `App\Jobs\GenerateChordAudioJob`. Konfigurasi Python/TTS sekarang sepenuhnya melalui `TTS_*` di `.env` ([config/tts.php](../../config/tts.php)) dan `App\Jobs\GenerateChordAudio`.
+> **Catatan migrasi dari prototipe lama (`test-tts` / `catatan.txt` / `configenv.txt`):**
+> Proyek ini **tidak lagi memakai** `PYTHON_BIN`, `config/services.php`, `scripts/edge_tts_stream.py`, maupun `App\Jobs\GenerateChordAudioJob`. Seluruh sintesis TTS sekarang ditangani oleh **`App\Jobs\GenerateChordAudio`** menggunakan pustaka PHP native **`afaya/edge-tts`** (`andresayac/edge-tts-php`, driver bawaan `TTS_DRIVER=php`) di [config/tts.php](../../config/tts.php), sehingga **tidak memerlukan instalasi Python maupun `pip install edge-tts`**. Mode fallback CLI Python (`TTS_DRIVER=python` + `TTS_COMMAND`) tetap disediakan di `config/tts.php` hanya untuk kebutuhan rollback darurat.
 
 ---
 
 ## 1. Tech Stack
 
 - **Backend & Database:** Laravel 12 (`php ^8.2`), MySQL 8
-- **Autentikasi & UI:** Laravel Breeze (`blade` + Alpine.js), Tailwind CSS v3, Vite
+- **Autentikasi & UI:** Laravel Breeze (`blade` + Alpine.js), Tailwind CSS, Vite
 - **Pengujian:** Pest PHP v3 & Node test runner (`tests/js/*.test.mjs`)
-- **Text-to-Speech (TTS):** `edge-tts` (Python CLI), dipanggil oleh `App\Jobs\GenerateChordAudio`
+- **Text-to-Speech (TTS):** Pustaka PHP native `afaya/edge-tts` (`andresayac/edge-tts-php`), dijalankan oleh `App\Jobs\GenerateChordAudio` (fallback opsional CLI Python via `TTS_DRIVER=python`)
 
 ---
 
@@ -44,11 +44,9 @@ DB_PASSWORD=
 # Ubah ke 'sync' hanya jika ingin eksekusi langsung tanpa worker.
 QUEUE_CONNECTION=database
 
-# Perintah Python edge-tts (dipecah spasi di config/tts.php):
-#   Windows (py launcher) : TTS_COMMAND="py -m edge_tts"
-#   Python di PATH        : TTS_COMMAND="python -m edge_tts"
-#   Linux/macOS           : TTS_COMMAND="python3 -m edge_tts"
-#   Global pip            : TTS_COMMAND=edge-tts
+# Driver TTS bawaan: 'php' (afaya/edge-tts via Composer, tanpa Python)
+# Ubah ke 'python' hanya jika ingin memakai fallback CLI Python edge-tts.
+TTS_DRIVER=php
 TTS_COMMAND="py -m edge_tts"
 TTS_VOICE=id-ID-ArdiNeural
 TTS_RATE=+0%
@@ -67,7 +65,7 @@ CHORDCUE_PLAYER_POLL_INTERVAL_SECONDS=3
 CHORDCUE_PLAYER_POLL_TIMEOUT_SECONDS=60
 ```
 
-> **Catatan:** Jangan sisipkan tanda kutip di dalam nilai `TTS_COMMAND` jika executable Python tidak mengandung spasi (mis. `"C:/Python313/python.exe -m edge_tts"`), karena `config/tts.php` memecah `TTS_COMMAND` berdasarkan spasi.
+> **Catatan:** Pastikan ekstensi PHP `json` dan `openssl` aktif (keduanya aktif secara bawaan di XAMPP PHP 8.2+). Nilai `TTS_COMMAND` hanya dipakai apabila `TTS_DRIVER=python`.
 
 ### 3. Install Dependensi PHP & Generate App Key
 ```powershell
@@ -87,36 +85,24 @@ php artisan migrate --seed
 - **User biasa:** `budi@chordcue.test` (`song_limit: 5`), dan beberapa akun dummy lain termasuk `tamu@chordcue.test` (`song_limit: 1`)
 
 ### 5. Buat Symlink Storage (Wajib untuk Audio, Diagram & Backing Track)
-File audio TTS chord (`chords/audio`), gambar diagram chord (`diagrams/`), dan backing track disimpan di disk `public` (`storage/app/public/`). Jalankan perintah berikut agar dapat diakses oleh browser:
+File audio TTS chord (`chords/audio/`), gambar diagram chord (`chords/diagrams/` dan fallback `diagrams/No_Image_Available.jpg`), serta backing track MP3 (`backing-tracks/`) disimpan di disk `public` (`storage/app/public/`). Jalankan perintah berikut agar dapat diakses oleh browser:
 ```powershell
 php artisan storage:link
 ```
 
-### 6. Install & Uji `edge-tts` (Python)
-Pasang `edge-tts` melalui salah satu perintah berikut:
+### 6. Uji `afaya/edge-tts` (Sudah Terpasang Otomatis via Composer)
+Paket `afaya/edge-tts` otomatis terpasang saat menjalankan `composer install` pada langkah 3, sehingga tidak perlu instalasi Python. Untuk menguji koneksi dan suara langsung di terminal (hapus `tes-suara.mp3` setelah selesai):
 ```powershell
-pip install edge-tts
-# atau (disarankan di Windows dengan Python launcher)
-py -m pip install edge-tts
-# atau jika terjadi error / versi lama
-py -m pip install --upgrade edge-tts
+php vendor/bin/edge-tts synthesize --text "Halo, ini adalah tes suara." --voice id-ID-ArdiNeural -o tes-suara
 ```
-Jika menggunakan executable Python tertentu yang tidak terdaftar di `PATH`:
-```powershell
-"C:\Path\Ke\python.exe" -m pip install edge-tts
-```
-
-**Uji langsung `edge-tts` di terminal** untuk memastikan koneksi dan suara berfungsi (hapus `tes-suara.mp3` setelah selesai):
-```powershell
-py -m edge_tts --text "Halo, ini adalah tes suara." --voice id-ID-ArdiNeural --write-media tes-suara.mp3
-```
-*(Pilihan suara lain: `id-ID-GadisNeural`, `en-US-AriaNeural`, `en-US-GuyNeural`.)*
+*(Pilihan suara lain: `id-ID-GadisNeural`, `en-US-AriaNeural`, `en-US-GuyNeural`. Jika suatu saat ingin memakai fallback Python, set `TTS_DRIVER=python` di `.env` dan pasang `pip install edge-tts` / `py -m pip install edge-tts`.)*
 
 ### 7. Install Dependensi Frontend (Node / Vite)
 ```powershell
 npm install
 npm run build        # build aset produksi; gunakan "npm run dev" saat development
 ```
+*(Di Windows PowerShell, jika `npm` diblokir ExecutionPolicy, gunakan `npm.cmd install` dan `npm.cmd run build`.)*
 
 ---
 
@@ -170,14 +156,19 @@ php artisan chords:regenerate-pronunciation
 php artisan chords:regenerate-pronunciation --apply
 ```
 
-### Uji Manual Satu Chord via Tinker
-Untuk mengantrekan atau menjalankan ulang pembuatan audio untuk ID chord tertentu lewat `php artisan tinker` (ganti `1` dengan `chords.id` target):
+### Uji Manual Satu atau Banyak Chord via Tinker
+Untuk mengantrekan atau menjalankan ulang pembuatan audio lewat `php artisan tinker`:
 ```php
-// Antrekan (sesuai QUEUE_CONNECTION)
+// 1 chord berdasarkan ID (mengikuti QUEUE_CONNECTION)
 App\Jobs\GenerateChordAudio::dispatch(1);
 
-// Atau jalankan paksa secara sinkron sekarang juga (force = true)
+// 1 chord dipaksa eksekusi langsung secara sinkron (force = true)
 App\Jobs\GenerateChordAudio::dispatchSync(1, true);
+
+// Banyak chord sekaligus berdasarkan nama chord di tabel `chords`
+App\Models\Chord::whereIn('name', ['A', 'Am', 'C7', 'Cmaj7'])
+    ->pluck('id')
+    ->each(fn ($id) => App\Jobs\GenerateChordAudio::dispatch($id));
 ```
 
 ---

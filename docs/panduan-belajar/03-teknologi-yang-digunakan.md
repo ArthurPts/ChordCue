@@ -37,7 +37,7 @@ Seluruh daftar di bawah diverifikasi langsung dari `composer.json`, `package.jso
 | **Asset Bundler** | Vite `^7.0.7` + `laravel-vite-plugin` `^2.0.0` | `package.json` (L16, L19), `vite.config.js` | Menggabungkan `app.css` & `app.js` menjadi aset siap browser di `public/build/` |
 | **HTTP Client JS** | `fetch()` bawaan browser + Axios `^1.11.0` | `resources/js/alpine/player.js`, `editor-shared.js`, `bootstrap.js` | Seluruh AJAX Player/Editor memakai `fetch()`; Axios disiapkan di `bootstrap.js` dengan header `XMLHttpRequest` |
 | **Mesin Audio Browser** | Web Audio API (`AudioContext`, `GainNode`, `OscillatorNode`) | `resources/js/audio/audio-engine.js` | Menjadwalkan metronom sintetis, audio chord, dan *backing track* dengan presisi hardware audio |
-| **Text-to-Speech (TTS)** | `edge-tts` (Python CLI) | `app/Jobs/GenerateChordAudio.php`, `config/tts.php` | Mengubah teks pelafalan Bahasa Indonesia (mis. `"Fis minor"`) menjadi file MP3 |
+| **Text-to-Speech (TTS)** | `afaya/edge-tts` (PHP native, fallback opsional Python CLI) | `app/Jobs/GenerateChordAudio.php`, `config/tts.php` | Mengubah teks pelafalan Bahasa Indonesia (mis. `"Fis minor"`) menjadi file MP3 |
 | **Testing** | Pest PHP `^3.8` + Node.js `node:test` | `composer.json` (L24), `tests/Feature/`, `tests/Unit/`, `tests/js/*.test.mjs` | Menguji route/DB/service PHP (178 lulus) dan timing/scroll JS (29 lulus) |
 
 > **Penting untuk Sidang:** ChordCue **TIDAK** memakai `window.speechSynthesis` / `SpeechSynthesisUtterance` bawaan browser. Mengapa? Karena suara bawaan browser tidak memberi file audio yang bisa diukur akhir ucapannya (*RMS speech-end detection*) dan waktunya tidak bisa dijadwalkan presisi ke `AudioContext.currentTime`. Sebagai gantinya, audio TTS dibuat di server oleh `edge-tts` menjadi file `.mp3`, lalu diunduh dan dijadwalkan di browser oleh Web Audio API.
@@ -133,7 +133,7 @@ export default defineConfig({
 
 ## Rangkuman & Checklist
 
-- ChordCue berdiri di atas PHP 8.2+, Laravel 12, MySQL 8, Blade, Alpine.js, Tailwind CSS, Vite 7, Web Audio API, dan Python `edge-tts`.
+- ChordCue berdiri di atas PHP 8.2+, Laravel 12, MySQL 8, Blade, Alpine.js, Tailwind CSS, Vite 7, Web Audio API, dan `afaya/edge-tts` (PHP native).
 - Pemisahan sintesis TTS (server `.mp3`) dan pemutaran audio (browser Web Audio API) menjadi kunci presisi penjadwalan ChordCue.
 - **Lanjut ke:** [04 — Arsitektur dan Struktur Proyek](04-arsitektur-dan-struktur-proyek.md).
 

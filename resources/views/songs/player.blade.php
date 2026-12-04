@@ -296,14 +296,14 @@
                         <span>Metronom</span>
                     </button>
 
-                    <!-- Mute Suara Chord (TTS) - Hanya aktif jika lagu memiliki chord -->
+                    <!-- Mute Suara Chord (TTS) - Hanya aktif jika lagu memiliki chord dan audio tersedia -->
                     <button
                         type="button"
                         @click="toggleMuteChordVoice()"
-                        :disabled="!hasCompletePlacements"
+                        :disabled="!hasCompletePlacements || chordAudioUnavailable"
                         class="h-[32px] px-12 rounded-sm border text-caption font-medium inline-flex items-center gap-6 transition-colors"
-                        :class="!hasCompletePlacements ? 'bg-surface-2/60 border-subtle text-ink-tertiary opacity-40 cursor-not-allowed' : (isChordVoiceMuted ? 'bg-surface-2/60 border-subtle text-ink-tertiary line-through cursor-pointer' : 'bg-surface-2 hover:bg-surface-3 border-accent/40 text-accent cursor-pointer')"
-                        :title="!hasCompletePlacements ? 'Lagu tidak memiliki chord' : (isChordVoiceMuted ? 'Nyalakan Suara Chord' : 'Mute Suara Chord')"
+                        :class="(!hasCompletePlacements || chordAudioUnavailable) ? 'bg-surface-2/60 border-subtle text-ink-tertiary opacity-40 cursor-not-allowed line-through' : (isChordVoiceMuted ? 'bg-surface-2/60 border-subtle text-ink-tertiary line-through cursor-pointer' : 'bg-surface-2 hover:bg-surface-3 border-accent/40 text-accent cursor-pointer')"
+                        :title="!hasCompletePlacements ? 'Lagu tidak memiliki chord' : (chordAudioUnavailable ? 'Audio chord tidak tersedia; metronom dan gulir otomatis tetap aktif' : (isChordVoiceMuted ? 'Nyalakan Suara Chord' : 'Mute Suara Chord'))"
                     >
                         <x-icon name="volume" class="w-icon-chip h-icon-chip shrink-0" />
                         <span>Suara Chord</span>
@@ -313,10 +313,10 @@
                     <button
                         type="button"
                         @click="toggleMuteBackingTrack()"
-                        :disabled="!hasBackingTrack || sessionBpm !== songBpm"
+                        :disabled="!hasBackingTrack || backingTrackFailed || sessionBpm !== songBpm"
                         class="h-[32px] px-12 rounded-sm border text-caption font-medium inline-flex items-center gap-6 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                        :class="(!hasBackingTrack || sessionBpm !== songBpm || isBackingTrackMuted) ? 'bg-surface-2/60 border-subtle text-ink-tertiary line-through' : 'bg-surface-2 hover:bg-surface-3 border-accent/40 text-accent cursor-pointer'"
-                        :title="sessionBpm !== songBpm ? 'Backing track dinonaktifkan otomatis karena BPM sesi berbeda dari BPM lagu' : (!hasBackingTrack ? 'Lagu tidak memiliki backing track' : 'Mute/Unmute Musik Pengiring')"
+                        :class="(!hasBackingTrack || backingTrackFailed || sessionBpm !== songBpm || isBackingTrackMuted) ? 'bg-surface-2/60 border-subtle text-ink-tertiary line-through' : 'bg-surface-2 hover:bg-surface-3 border-accent/40 text-accent cursor-pointer'"
+                        :title="backingTrackFailed ? 'Musik pengiring gagal dimuat; metronom dan gulir otomatis tetap aktif' : (sessionBpm !== songBpm ? 'Backing track dinonaktifkan otomatis karena BPM sesi berbeda dari BPM lagu' : (!hasBackingTrack ? 'Lagu tidak memiliki backing track' : 'Mute/Unmute Musik Pengiring'))"
                     >
                         <x-icon name="disc" class="w-icon-chip h-icon-chip shrink-0" />
                         <span>Musik Pengiring</span>
@@ -401,7 +401,7 @@
                 <!-- Status Kesiapan Audio (Hanya ditampilkan jika lagu memiliki penempatan chord) -->
                 <template x-if="hasCompletePlacements">
                     <div>
-                        <template x-if="audioReady && isPreloaded && !preloadFailed">
+                        <template x-if="audioReady && isPreloaded && !chordAudioUnavailable && !preloadFailed">
                             <div class="bg-surface-2 border border-subtle rounded-sm px-12 py-6 text-caption text-success font-medium inline-flex items-center gap-6">
                                 <x-icon name="check" class="w-icon-chip h-icon-chip text-success shrink-0" />
                                 <span>Audio Siap</span>
@@ -422,12 +422,20 @@
                             </div>
                         </template>
 
-                        <template x-if="pollingTimeoutReached || preloadFailed">
-                            <div class="bg-error-tint border border-error/30 rounded-sm px-12 py-6 text-caption text-error font-medium inline-flex items-center gap-6">
-                                <x-icon name="alert-circle" class="w-icon-chip h-icon-chip text-error shrink-0" />
-                                <span>Audio Belum Tersedia</span>
+                        <template x-if="pollingTimeoutReached || chordAudioUnavailable">
+                            <div class="bg-warning-tint border border-warning/30 rounded-sm px-12 py-6 text-caption text-warning font-medium inline-flex items-center gap-6">
+                                <x-icon name="alert-circle" class="w-icon-chip h-icon-chip text-warning shrink-0" />
+                                <span>Audio Chord Nonaktif</span>
                             </div>
                         </template>
+                    </div>
+                </template>
+
+                <!-- Status Musik Pengiring Gagal Dimuat -->
+                <template x-if="backingTrackFailed">
+                    <div class="bg-warning-tint border border-warning/30 rounded-sm px-12 py-6 text-caption text-warning font-medium inline-flex items-center gap-6">
+                        <x-icon name="alert-circle" class="w-icon-chip h-icon-chip text-warning shrink-0" />
+                        <span>Musik Pengiring Nonaktif</span>
                     </div>
                 </template>
             </div>

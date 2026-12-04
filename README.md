@@ -20,7 +20,7 @@
 
 - **Backend:** PHP 8.2+, Laravel 12, MySQL 8
 - **Frontend:** Blade, Alpine.js, Tailwind CSS v4, Vite, Web Audio API
-- **TTS:** Python `edge-tts` (default voice: `id-ID-ArdiNeural`)
+- **TTS:** Pustaka PHP native `afaya/edge-tts` (`andresayac/edge-tts-php`, default voice: `id-ID-ArdiNeural`; tersedia fallback opsional CLI Python via `TTS_DRIVER=python`)
 - **Testing:** Pest (PHP Feature & Unit Tests), Node `node:test` (JS Timing, Beat Grid, & Auto-Scroll Tests)
 
 ## Instalasi & Menjalankan Lokal
@@ -30,7 +30,6 @@ Lihat panduan lengkap di [01-docs/panduan/SETUP.md](01-docs/panduan/SETUP.md). R
 ```bash
 composer install
 npm install
-pip install edge-tts
 cp .env.example .env
 php artisan key:generate
 php artisan storage:link

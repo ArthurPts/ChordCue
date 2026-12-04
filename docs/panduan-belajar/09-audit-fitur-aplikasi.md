@@ -15,7 +15,7 @@ Setelah membaca bab ini, kamu mampu:
 
 ## 1. Ringkasan Eksekusi & Verifikasi Terkini (30 November 2026)
 
-- **Laravel Test Suite (`php artisan test`):** **178 passed, 1 skipped** (`1123 assertions`) — `EmailVerificationTest` sengaja di-skip karena di luar cakupan ChordCue.
+- **Laravel Test Suite (`php artisan test`):** **187 passed, 1 skipped** (`1171 assertions`) — `EmailVerificationTest` sengaja di-skip karena di luar cakupan ChordCue.
 - **JavaScript Test Suite (`node --test tests/js/*.test.mjs`):** **29 passed, 0 failed** (`auto-scroll.test.mjs`, `beat-grid.test.mjs`, `timing.test.mjs`).
 - **Vite Production Build (`npm.cmd run build`):** Sukses, **65 modules transformed** (`public/build/assets/app-BZFSfz-z.js`).
 - **Uji Live End-to-End (MySQL lokal + `php artisan serve:all` + `edge-tts` + Chrome DevTools):** Terverifikasi pada `/songs/1` (`80 BPM`, `200 BPM`, Transpose `+1` dengan polling antrean TTS 16 chord) dan `/songs/21` (`104 BPM`), **0 console errors**, **0 failed requests**.

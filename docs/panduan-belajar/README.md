@@ -1,6 +1,6 @@
 # Panduan Belajar Source Code ChordCue
 
-Dokumentasi pembelajaran menyeluruh untuk **ChordCue** — Aplikasi Penyusun Komposisi Lagu Gitar Berbasis Chord dan Text-to-Speech (Laravel 12, MySQL 8, Blade + Alpine.js, Tailwind CSS, Web Audio API, dan Python `edge-tts`).
+Dokumentasi pembelajaran menyeluruh untuk **ChordCue** — Aplikasi Penyusun Komposisi Lagu Gitar Berbasis Chord dan Text-to-Speech (Laravel 12, MySQL 8, Blade + Alpine.js, Tailwind CSS, Web Audio API, dan PHP `afaya/edge-tts`).
 
 Panduan ini ditulis bertahap dari konsep pemrograman paling dasar hingga bedah source code *line-by-line*, audit kesesuaian spesifikasi, pengujian, dan persiapan sidang Tugas Akhir.
 
@@ -53,6 +53,6 @@ Buka [`index.html`](index.html) langsung di browser (tanpa memerlukan server PHP
 
 - [Laporan Audit Source Code](laporan/audit-source-code.md)
 - [Daftar Perbaikan](laporan/daftar-perbaikan.md)
-- [Hasil Pengujian](laporan/hasil-pengujian.md) — Status terakhir: **178 passed, 1 skipped** (Pest PHP), **29 passed, 0 failed** (Node JS test), Vite build sukses (`public/build/assets/app-BZFSfz-z.js`), dan uji *live* Chrome DevTools dengan `php artisan serve:all`.
+- [Hasil Pengujian](laporan/hasil-pengujian.md) — Status terakhir: **187 passed, 1 skipped** (Pest PHP, 1.171 assertions), **29 passed, 0 failed** (Node JS test), Vite build sukses, dan sintesis live `afaya/edge-tts` PHP native terverifikasi.
 
 > **Catatan Kredibilitas:** Source code aktual di repositori merupakan sumber kebenaran utama perilaku sistem. Tidak ada *credential* atau nilai rahasia `.env` yang disalin ke dokumentasi ini.

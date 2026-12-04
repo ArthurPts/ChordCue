@@ -56,14 +56,14 @@ class UserController extends Controller
         // 1. Otorisasi & Validasi Input (Otorisasi ditangani oleh middleware 'admin')
         $validated = $request->validate([
             'role'       => ['required', 'string', 'in:user,admin'],
-            'song_limit' => ['required', 'integer', 'min:0', 'max:9999'],
+            'song_limit' => ['required', 'integer', 'min:0', 'max:255'],
         ], [
             'role.required'      => 'Role pengguna wajib dipilih.',
             'role.in'            => 'Role pengguna hanya boleh bernilai Member (user) atau Admin (admin).',
             'song_limit.required'=> 'Kuota lagu wajib diisi.',
             'song_limit.integer' => 'Kuota lagu harus berupa angka bulat.',
             'song_limit.min'     => 'Kuota lagu minimal 0.',
-            'song_limit.max'     => 'Kuota lagu maksimal 9999.',
+            'song_limit.max'     => 'Kuota lagu maksimal 255.',
         ]);
 
         if ($user->id === auth()->id() && $validated['role'] !== $user->role) {

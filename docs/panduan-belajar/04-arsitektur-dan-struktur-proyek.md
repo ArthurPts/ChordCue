@@ -58,7 +58,7 @@ flowchart TB
     subgraph Infra["Penyimpanan & Worker"]
         DB[("Database MySQL<br/>(10 tabel inti + jobs/sessions/cache)")]
         Storage["Storage Disk public<br/>(chords/audio, chords/diagrams, backing-tracks)"]
-        Worker["Queue Worker (serve:all / queue:work) + Python edge-tts"]
+        Worker["Queue Worker (serve:all / queue:work) + afaya/edge-tts"]
         Model <--> DB
         Job <--> DB
         Job --> Worker --> Storage

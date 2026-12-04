@@ -75,7 +75,7 @@ Referensi cepat lokasi file, signature function/method aktual, parameter, tipe k
 | `PronunciationGenerator::generate` | `app/Services/PronunciationGenerator.php` L48–110 | `(string $chordName)` | `string` | Konversi notasi chord menjadi pelafalan Bahasa Indonesia |
 | `PronunciationGenerator::applyTtsRespelling` | `app/Services/PronunciationGenerator.php` L123–157 | `(string $pronunciationText)` | `string` | Terapkan peta fonetik opsional (`aug -> augg`) khusus `edge-tts` |
 | `GenerateChordAudio::fileName` | `app/Jobs/GenerateChordAudio.php` L45–54 | `(string $chordName)` | `string` | Sanitasi nama file MP3 aman (`#` → `kres`, `/` → `on`) |
-| `GenerateChordAudio::handle` | `app/Jobs/GenerateChordAudio.php` L56–129 | `()` | `void` | Panggil subprocess `edge-tts` dan simpan `chords.file_path` |
+| `GenerateChordAudio::handle` | `app/Jobs/GenerateChordAudio.php` L58–138 | `()` | `void` | Sintesis MP3 via `afaya/edge-tts` (fallback opsional Python CLI), simpan via `Storage::disk()` & `chords.file_path` |
 
 ### B. Frontend (JavaScript)
 

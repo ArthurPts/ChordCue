@@ -74,7 +74,7 @@ ChordCue membantu **gitaris yang sudah bisa membaca chord** mengiringi lagu deng
 | Autentikasi | Session (bawaan Breeze); login dengan email dan password |
 | Frontend | Blade + Alpine.js untuk antarmuka; modul Vanilla JS untuk mesin audio, dibundel dengan Vite |
 | Mesin audio | Web Audio API (`AudioContext`) |
-| Text-to-Speech | `edge-tts` (paket Python), dipanggil dari Laravel Queue job lewat antarmuka `ChordAudioGenerator` sehingga implementasinya dapat diganti |
+| Text-to-Speech | Pustaka PHP native `afaya/edge-tts` (`andresayac/edge-tts-php`, driver bawaan `php`) di dalam Laravel Queue job `GenerateChordAudio`, dengan fallback opsional CLI Python (`TTS_DRIVER=python`) |
 | Antrian | Laravel Queue, driver `database` (bawaan Laravel 12) |
 | Penyimpanan file | Laravel Filesystem; disk dapat dikonfigurasi (disk lokal atau object storage), tidak terikat satu lokasi |
 | Pengujian | Pest |
@@ -86,7 +86,7 @@ Penyedia hosting belum ditentukan, sehingga sistem tidak mengikat diri pada satu
 - **PHP 8.2+ dan MySQL** (kebutuhan Laravel 12), serta kemampuan membangun aset Vite saat deploy.
 - **Penyimpanan file yang persisten.** Backing track, audio chord, dan gambar diagram disimpan lewat Laravel Filesystem, dan database hanya menyimpan path relatif, sehingga disk dapat berpindah (disk lokal ↔ object storage) tanpa mengubah data. Hosting dengan disk sementara (ephemeral) wajib memakai object storage.
 - **Pemrosesan antrian.** Berupa worker yang berjalan terus (`queue:work`) atau, untuk hosting tanpa proses permanen, `queue:work --stop-when-empty` yang dipicu tiap menit oleh scheduler/cron.
-- **Python 3, paket `edge-tts`, dan akses internet keluar**, hanya jika pembuatan audio memakai implementasi `edge-tts`. Jika hosting tidak menyediakannya, implementasi `ChordAudioGenerator` diganti tanpa mengubah bagian sistem lain.
+- **Ekstensi PHP `json` & `openssl` serta akses internet keluar** untuk menjalankan pustaka PHP native `afaya/edge-tts` (`TTS_DRIVER=php`, bawaan — tidak memerlukan Python). Python 3 + `edge-tts` hanya diperlukan jika secara eksplisit memilih mode fallback `TTS_DRIVER=python`.
 
 ### 3.3 Konfigurasi Aplikasi
 
@@ -267,9 +267,8 @@ Saat lagu selesai atau Stop ditekan, semua chord kembali ke keadaan Normal.
 **Kesiapan audio**
 
 - Audio sebuah chord dianggap **siap** jika `chords.file_path` terisi. Kesiapan dihitung server setiap kali data Player diminta.
-- Tombol Play nonaktif selama lagu belum punya satu pun placement lengkap (kecuali mode metronom/backing track bila diizinkan), selama server masih melaporkan `audio_ready = false` (masih menunggu worker TTS), atau apabila **aset penting (*backing track* yang dibutuhkan lagu)** gagal diunduh/didekode.
-- Pada tahap *preload* maupun *decode* di sisi klien, **kegagalan memuat sebagian atau seluruh berkas audio TTS chord tidak memblokir tombol Play, metronom, maupun backing track** (suara aba-aba chord terkait cukup dilewati tanpa menggeser jadwal chord lainnya).
-- Bila ada audio yang belum siap di server (`audio_ready = false`), Player menampilkan progres dan memeriksa ulang setiap 3 detik, maksimal 60 detik. Setelah batas itu Player menampilkan pesan bahwa audio belum tersedia (Play tetap nonaktif); admin dapat men-generate ulang audio dari menu Kelola Chord.
+- Bila ada audio yang belum siap di server (`audio_ready = false`), Player menampilkan progres dan memeriksa ulang setiap 3 detik, maksimal 60 detik.
+- **Kebijakan degradasi anggun (*graceful degradation*):** Kegagalan pada audio chord TTS (baik karena *timeout* polling 60 detik maupun gagal unduh/dekode di peramban) **tidak menonaktifkan tombol Play**, melainkan hanya menonaktifkan fitur suara aba-aba chord. Demikian pula, kegagalan mengunduh atau mendekode berkas *backing track* hanya menonaktifkan fitur musik pengiring tanpa memblokir tombol Play. Dalam kondisi tersebut, **metronom, sorotan visual chord, dan gulir otomatis (*auto-scroll*) tetap dapat digunakan**. Admin tetap dapat men-generate ulang audio chord dari menu Kelola Chord.
 
 Mekanisme waktu (count-in, offset, penjadwalan) dijelaskan di §7.4.
 

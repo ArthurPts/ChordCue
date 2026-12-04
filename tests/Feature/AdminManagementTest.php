@@ -114,4 +114,11 @@ test('admin cannot downgrade their own role and regular user cannot update users
     $forbiddenResponse->assertStatus(403);
     expect($member->fresh()->role)->toBe('user');
     expect((int) $member->fresh()->song_limit)->toBe(5);
+
+    // Validasi batas atas TINYINT UNSIGNED (maks 255)
+    $overLimitResponse = $this->actingAs($admin)->patch("/admin/users/{$member->id}", [
+        'role' => 'user',
+        'song_limit' => 300,
+    ]);
+    $overLimitResponse->assertSessionHasErrors(['song_limit']);
 });

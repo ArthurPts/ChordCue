@@ -1,6 +1,6 @@
 # Laporan Hasil Pengujian
 
-**Pemutakhiran terakhir:** 2026-11-30  
+**Pemutakhiran terakhir:** 2026-12-02  
 
 ---
 
@@ -8,8 +8,9 @@
 
 - **Perintah:** `php artisan test`
 - **Lingkungan:** SQLite in-memory + `QUEUE_CONNECTION=sync` (sesuai `phpunit.xml`)
-- **Hasil:** **178 passed**, **1 skipped** (`Tests\Feature\Auth\EmailVerificationTest` — verifikasi email di luar cakupan ChordCue), **0 failed**
-- **Assertions:** **1123 assertions**
+- **Hasil:** **187 passed**, **1 skipped** (`Tests\Feature\Auth\EmailVerificationTest` — verifikasi email di luar cakupan ChordCue), **0 failed**
+- **Assertions:** **1171 assertions**
+- **Cakupan tambahan terbaru:** Penolakan SVG diagram, penghapusan dummy DB row placeholder, FK `restrictOnDelete` pada `chord_placements.chord_id`, Admin edit `role` & `song_limit`, *dual-coordinate conflict* placement, normalisasi `sequence`/`line_number`, serta sintesis & penanganan error driver PHP native `afaya/edge-tts` di `GenerateChordAudio`.
 - **Status:** **PASS**
 
 ---

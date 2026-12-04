@@ -175,7 +175,7 @@
 
 5. ### **Fitur Pembentukan Pelafalan dan Konversi Audio Text-to-Speech (TTS)**
 
-   [Isi: jelaskan implementasi konversi simbol notasi chord menjadi teks pelafalan Bahasa Indonesia dengan metode greedy longest-match pada layanan PronunciationGenerator, lapisan pra-pemrosesan respelling fonetik khusus TTS, sanitasi penamaan berkas MP3, serta eksekusi background job GenerateChordAudio yang memanggil CLI edge-tts melalui antrean Laravel Queue]
+   [Isi: jelaskan implementasi konversi simbol notasi chord menjadi teks pelafalan Bahasa Indonesia dengan metode greedy longest-match pada layanan PronunciationGenerator, lapisan pra-pemrosesan respelling fonetik khusus TTS, sanitasi penamaan berkas MP3, serta eksekusi background job GenerateChordAudio yang memanggil pustaka PHP native afaya/edge-tts melalui antrean Laravel Queue]
 
 ###### **Listing 5.18** Fungsi generate() pada PronunciationGenerator
 

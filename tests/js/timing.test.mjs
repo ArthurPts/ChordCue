@@ -290,7 +290,7 @@ test('AudioEngine.canPlay tetap true saat audio TTS chord gagal dimuat, selama t
     assert.equal(engine.canPlay(), true);
 });
 
-test('AudioEngine.canPlay tetap memblokir bila timeline chord belum audio_ready', () => {
+test('AudioEngine.canPlay tetap true meski timeline chord belum audio_ready (metronom & auto-scroll tetap aktif)', () => {
     const engine = new AudioEngine();
     engine.timelineData = {
         audio_ready: false,
@@ -312,6 +312,8 @@ test('AudioEngine.canPlay tetap memblokir bila timeline chord belum audio_ready'
         ],
     };
 
+    assert.equal(engine.canPlay(), true);
+    engine.timelineData = null;
     assert.equal(engine.canPlay(), false);
 });
 
@@ -399,7 +401,7 @@ test('preloadTimelineAssets tetap success saat semua audio TTS chord gagal dimua
     assert.deepEqual(result.failedChordUrls.sort(), [failA, failB].sort());
 });
 
-test('preloadTimelineAssets gagal jika backing track yang dibutuhkan tidak bisa dimuat', async () => {
+test('preloadTimelineAssets menonaktifkan backing track tanpa memblokir tombol Putar bila backing track gagal dimuat', async () => {
     class StubEngine extends AudioEngine {
         constructor(failingUrls = []) {
             super();
@@ -439,8 +441,42 @@ test('preloadTimelineAssets gagal jika backing track yang dibutuhkan tidak bisa 
     };
 
     const result = await engine.preloadTimelineAssets(timelineData);
-    assert.equal(result.success, false);
+    assert.equal(result.success, true);
+    assert.equal(result.backingTrackFailed, true);
+    assert.equal(engine.backingTrackFailed, true);
     assert.equal(result.failedUrls.includes(backingUrl), true);
+});
+
+test('computeAnchors tetap menjadwalkan backing track saat mute aktif sebelum Putar agar bisa di-unmute saat berjalan', () => {
+    const anchors = computeAnchors({
+        t0: 0,
+        bpm: 80,
+        beatsPerBar: 4,
+        offset: 5,
+        hasBacking: true,
+        isBackingTrackMuted: true,
+        songBpm: 80,
+    });
+    assert.equal(anchors.adaBacking, true);
+    assertClose(anchors.backingStartAudioTime, 0);
+});
+
+test('ensureBuffersDecoded melewati backing track korup dan menandai backingTrackFailed tanpa memblokir pemutaran', async () => {
+    const engine = new AudioEngine();
+    engine.rawBackingTrackBuffer = new Uint8Array([9, 9, 9, 9]).buffer;
+    engine.audioContext = {
+        state: 'running',
+        currentTime: 0,
+        async resume() {},
+        async decodeAudioData() {
+            throw new Error('EncodingError: corrupt backing mp3');
+        },
+    };
+
+    await engine.ensureBuffersDecoded();
+
+    assert.equal(engine.backingTrackFailed, true);
+    assert.equal(engine.backingTrackBuffer, null);
 });
 
 test('ensureBuffersDecoded melewati audio TTS chord yang gagal didekode tanpa memblokir aset lain', async () => {

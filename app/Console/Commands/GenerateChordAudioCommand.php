@@ -27,10 +27,20 @@ class GenerateChordAudioCommand extends Command
             return self::SUCCESS;
         }
 
-        foreach ($ids as $id) {
-            $this->option('sync')
-                ? GenerateChordAudio::dispatchSync($id, $force)
-                : GenerateChordAudio::dispatch($id, $force);
+        $isSync = (bool) $this->option('sync');
+        $total = $ids->count();
+
+        foreach ($ids as $index => $id) {
+            if ($isSync) {
+                GenerateChordAudio::dispatchSync($id, $force);
+
+                // Jeda singkat antar permintaan sync massal agar tidak memicu HTTP 429 pada Edge TTS
+                if ($index + 1 < $total) {
+                    usleep(600_000);
+                }
+            } else {
+                GenerateChordAudio::dispatch($id, $force);
+            }
         }
 
         $this->info($this->option('sync')

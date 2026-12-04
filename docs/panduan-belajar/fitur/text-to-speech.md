@@ -5,7 +5,7 @@
 Setelah mempelajari modul ini, kamu mampu:
 
 - Menelusuri seluruh kamus dan aturan pelafalan chord Bahasa Indonesia di `config/pronunciation.php` dan algoritma `PronunciationGenerator`.
-- Memahami bagaimana `GenerateChordAudio` menjalankan Python `edge-tts` lewat Laravel Queue, menamai berkas MP3 dengan aman, menangani retry/timeout, dan memperbarui `chords.file_path`.
+- Memahami bagaimana `GenerateChordAudio` menjalankan pustaka PHP native `afaya/edge-tts` (`andresayac/edge-tts-php`, driver bawaan `php`) serta fallback opsional CLI Python (`TTS_DRIVER=python`) lewat Laravel Queue, menamai berkas MP3 dengan aman, menangani retry/timeout, dan memperbarui `chords.file_path`.
 - Menggunakan tiga perintah Artisan operasional (`serve:all`, `chords:generate-audio`, `chords:regenerate-pronunciation`) serta `php artisan queue:retry`.
 
 ## Prasyarat
@@ -27,8 +27,8 @@ Setelah mempelajari modul ini, kamu mampu:
 |---|---|---|
 | `config/pronunciation.php` | L11–185 | Kamus lengkap nada, aksidental, simbol kualitas, angka, split numbers, dan `tts_respelling` |
 | `app/Services/PronunciationGenerator.php` | L48–506 | Mesin pembuat teks pelafalan (*greedy longest-match*) + lapisan opsional `applyTtsRespelling()` |
-| `config/tts.php` | L11–75 | Pengaturan `TTS_ENABLED`, `TTS_COMMAND`, `TTS_VOICE`, `TTS_RATE`, `TTS_TRIES`, `TTS_TIMEOUT`, `TTS_DISK` |
-| `app/Jobs/GenerateChordAudio.php` | L20–164 | Job `ShouldQueue`: penamaan file aman (`fileName`), eksekusi CLI `edge-tts`, simpan ke DB |
+| `config/tts.php` | L11–97 | Pengaturan `TTS_ENABLED`, `TTS_DRIVER` (`php`/`python`), `TTS_VOICE`, `TTS_RATE`, `TTS_TRIES`, `TTS_TIMEOUT`, `TTS_DISK`, serta override protokol opsional |
+| `app/Jobs/GenerateChordAudio.php` | L22–245 | Job `ShouldQueue`: penamaan file aman (`fileName`), sintesis PHP native `afaya/edge-tts` (`synthesizeViaPhpPackage`), fallback Python CLI (`synthesizeViaPythonCli`), simpan ke disk Laravel & DB |
 | `app/Console/Commands/ServeAllCommand.php` | L17–127 | Menjalankan `serve` + `queue:listen` dengan `.env` segar |
 | `app/Console/Commands/GenerateChordAudioCommand.php` | L11–42 | `php artisan chords:generate-audio [--force] [--sync]` |
 | `app/Console/Commands/RegenerateChordPronunciationCommand.php` | L15–115 | `php artisan chords:regenerate-pronunciation [--dry-run|--apply]` |
@@ -45,8 +45,8 @@ flowchart TD
     Worker --> CheckFile{"file_path ada & file fisik ada<br/>(kecuali force=true)?"}
     CheckFile -->|"Ya"| Skip["Selesai tanpa memanggil edge-tts"]
     CheckFile -->|"Tidak"| Fmt["Ambil chords.pronunciation -> formatTextForTts() (aug -> augg)"]
-    Fmt --> CLI["Jalankan Process: edge-tts --voice --rate --text --write-media"]
-    CLI --> Verify{"Sukses & ukuran > 0 byte?"}
+    Fmt --> Synth["Sintesis MP3 via afaya/edge-tts PHP native (atau fallback CLI Python) -> Storage::disk()->put()"]
+    Synth --> Verify{"Sukses & ukuran > 0 byte?"}
     Verify -->|"Ya"| SaveDB["Update chords.file_path + hapus file lama jika berubah"]
     Verify -->|"Tidak (maks 3x, backoff 5s, 20s)"| Failed[("Tabel failed_jobs -> bisa php artisan queue:retry all")]
 ```
@@ -102,7 +102,7 @@ flowchart TD
   2. **Suffix *Greedy Longest-Match*:** `major`/`maj` dicocokkan lebih dulu daripada `m`; angka `6/9` dan `69` dipecah menjadi `'enam sembilan'`; `-` setelah angka (mis. `C7-5`) dibaca `'mol'`, sedangkan `-` setelah nada akar (mis. `C-7`) dibaca `'minor'`; aksidental di tengah suffix memakai `'kres'` dan `'mol'` (mis. `F#m7b5` → `'Fis minor tujuh mol lima'`).
   3. **Lapisan Fonetik TTS (`applyTtsRespelling`, L123–157):** `config/pronunciation.php` mengaktifkan `'aug' => 'augg'` **hanya saat audio disintesis**, sehingga tampilan teks `"aug"` di tabel database dan Pustaka Chord tetap bersih.
 
-### B. Penamaan File Aman & Eksekusi Subprocess (`GenerateChordAudio.php` L45–129)
+### B. Penamaan File Aman & Eksekusi Sintesis (`GenerateChordAudio.php` L47–215)
 
 ```php
     public static function fileName(string $chordName): string
@@ -147,8 +147,9 @@ php artisan queue:retry all
 
 ## 6. Error & Debugging
 
-- **`edge-tts` gagal dengan error SSL/Asyncio di Windows:** `GenerateChordAudio::processEnv()` (L150–163) menyuntikkan variabel `SystemRoot`, `SYSTEMROOT`, dan `WINDIR` ke subprocess Python agar modul SSL/asyncio Windows berjalan stabil. Pastikan juga `TTS_COMMAND` di `.env` sesuai (`"py -m edge_tts"` di Windows).
-- **Audio chord tidak kunjung terisi saat tambah chord:** Pastikan `TTS_ENABLED=true` di `.env` dan `php artisan serve:all` (worker) berjalan jika `QUEUE_CONNECTION=database`.
+- **HTTP 429 (*Too Many Requests*) saat generate massal:** Layanan Microsoft Edge TTS menerapkan batas frekuensi permintaan per IP. Mode antrean (`QUEUE_CONNECTION=database`) otomatis menjadwalkan ulang dengan `backoff() = [5, 20]` detik, sementara mode `chords:generate-audio --sync` menerapkan jeda 600 ms antar chord dan jeda percobaan ulang internal bila menerima 429.
+- **Fallback darurat ke Python CLI (`TTS_DRIVER=python`):** Jika protokol `afaya/edge-tts` bermasalah sebelum rilis paket baru, kamu dapat menyetel override `TTS_WSS_URL` / `TTS_SEC_MS_GEC_VERSION`, atau beralih sementara ke `TTS_DRIVER=python` (`GenerateChordAudio::processEnv()` menyuntikkan `SystemRoot`, `SYSTEMROOT`, dan `WINDIR` di Windows).
+- **Audio chord tidak kunjung terisi saat tambah chord:** Pastikan `TTS_ENABLED=true` di `.env`, ekstensi PHP `json` & `openssl` aktif, dan `php artisan serve:all` (worker) berjalan jika `QUEUE_CONNECTION=database`.
 
 ---
 

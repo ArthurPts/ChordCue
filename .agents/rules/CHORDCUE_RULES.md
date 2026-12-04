@@ -24,7 +24,7 @@ Pedoman wajib bagi AI Agent setiap kali membaca, membuat, atau memodifikasi kode
 | CSS | Tailwind CSS |
 | Pengujian | Pest PHP |
 | Mesin audio | Modul Vanilla JS (Web Audio API), dibundel dengan Vite |
-| Text-to-Speech | `edge-tts` (Python), lewat antarmuka `ChordAudioGenerator` |
+| Text-to-Speech | Pustaka PHP native `afaya/edge-tts` (`TTS_DRIVER=php`, bawaan) + fallback opsional CLI Python (`TTS_DRIVER=python`) di `GenerateChordAudio` |
 
 ---
 
@@ -184,7 +184,7 @@ AI Agent **DILARANG KERAS**:
 1. **Mengubah file migration lama.** Perubahan skema lewat migration baru (`php artisan make:migration ...`), kecuali pengguna secara eksplisit memerintahkan penulisan ulang skema awal.
 2. **Memakai inline CSS** (`style="..."`, termasuk `:style` Alpine). Jika ada nilai dinamis yang tak bisa dengan class Tailwind, tanyakan dulu.
 3. **Menginstal package baru tanpa izin** (`composer require` / `npm install`). Utamakan fitur bawaan Laravel dan Breeze.
-4. **Mengubah integrasi Edge-TTS sembarangan.** Panggilan Python ada di balik `ChordAudioGenerator`; minta persetujuan untuk perubahan.
+4. **Mengubah integrasi Edge-TTS sembarangan.** Sintesis Edge TTS (`afaya/edge-tts` / fallback Python) terisolasi di `App\Jobs\GenerateChordAudio` dan `config/tts.php`; minta persetujuan untuk perubahan besar.
 5. **Mengubah spesifikasi** tanpa izin.
 6. **Mengubah/menghapus tes** hanya agar lulus.
 7. **Memanggil `env()` di luar config** atau menaruh path/URL file lokal secara hardcode.

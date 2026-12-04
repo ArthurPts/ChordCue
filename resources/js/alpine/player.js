@@ -51,6 +51,8 @@ export function chordsheetPlayer(config = {}) {
         isPreloading: false,
         isPreloaded: false,
         preloadFailed: false,
+        chordAudioUnavailable: false,
+        backingTrackFailed: false,
         audioReady: false,
         pendingChords: 0,
         preloadProgress: { loaded: 0, total: 0, percent: 0 },
@@ -89,11 +91,26 @@ export function chordsheetPlayer(config = {}) {
                 onChordStateChange: (placementId, state) => {
                     this.chordStates[placementId] = state;
                 },
-                onIntroTick: (timeToCountIn, timeToSong) => {
+                onIntroTick: (timeToCountIn, timeToSong, hasOffset = false) => {
                     this.isCountIn = false;
                     this.currentBeat = 0;
                     this.currentBar = 0;
-                    this.statusMessage = `Offset: ${timeToSong.toFixed(1)} dtk · metronom dalam ${timeToCountIn.toFixed(1)} dtk`;
+                    if (hasOffset || this.backingTrackOffset > 0) {
+                        this.statusMessage = `Offset: ${timeToSong.toFixed(1)} dtk · metronom dalam ${timeToCountIn.toFixed(1)} dtk`;
+                    } else {
+                        this.statusMessage = `Persiapan aba-aba: metronom dalam ${timeToCountIn.toFixed(1)} dtk`;
+                    }
+                },
+                onAssetStatusChange: ({ backingTrackFailed, chordAudioUnavailable }) => {
+                    if (typeof backingTrackFailed === 'boolean') {
+                        this.backingTrackFailed = backingTrackFailed;
+                    }
+                    if (typeof chordAudioUnavailable === 'boolean') {
+                        this.chordAudioUnavailable = chordAudioUnavailable;
+                    }
+                    if (!this.isPlaying) {
+                        this.updateStatusMessage();
+                    }
                 },
                 onCountInTick: (countBeat, totalBeats, remainingOffset, offsetStarted, timeUntilOffsetStarts) => {
                     if (offsetStarted) {
@@ -197,16 +214,18 @@ export function chordsheetPlayer(config = {}) {
 
         /**
          * Menentukan apakah player siap diputar:
-         * - Jika lagu memiliki chord lengkap: wajib lirik ada, audio chord & backing track siap serta ter-preload.
-         * - Jika lagu tanpa chord lengkap: metronom (dan backing track jika ada) tetap dapat diputar.
+         * - Selama masih memuat timeline atau menunggu polling aktif sebelum timeout, tombol Putar menunggu.
+         * - Apabila audio chord gagal/timeout atau backing track gagal dimuat/didekode, tombol Putar
+         *   TETAP aktif; hanya fitur audio chord dan/atau backing track yang dinonaktifkan,
+         *   sementara metronom, sorotan chord, dan auto-scroll tetap dapat digunakan.
          */
         get isPlayReady() {
-            if (this.isLoading || this.isPreloading || this.preloadFailed) {
+            if (this.isLoading || this.isPreloading || this.preloadFailed || !this.timelineData) {
                 return false;
             }
 
-            if (this.hasCompletePlacements) {
-                return this.audioReady && this.isPreloaded && !this.pollingTimeoutReached;
+            if (this.hasCompletePlacements && !this.audioReady && !this.pollingTimeoutReached) {
+                return false;
             }
 
             return this.isPreloaded;
@@ -267,22 +286,21 @@ export function chordsheetPlayer(config = {}) {
                 return;
             }
 
+            if (this.preloadFailed) {
+                this.statusMessage = 'Gagal menyiapkan data pemutaran lagu.';
+                return;
+            }
+
             if (!this.hasCompletePlacements) {
+                if (this.backingTrackFailed) {
+                    this.statusMessage = 'Siap diputar (musik pengiring gagal dimuat; aba-aba chord nonaktif)';
+                    return;
+                }
                 this.statusMessage = 'Lagu ini belum memiliki penempatan chord yang lengkap. Pemutaran aba-aba chord dinonaktifkan.';
                 return;
             }
 
-            if (this.pollingTimeoutReached) {
-                this.statusMessage = 'Audio chord belum tersedia (timeout)';
-                return;
-            }
-
-            if (this.preloadFailed) {
-                this.statusMessage = 'Gagal menyiapkan aset audio penting. Pemutaran dinonaktifkan.';
-                return;
-            }
-
-            if (!this.audioReady || this.pendingChords > 0) {
+            if (!this.audioReady && !this.pollingTimeoutReached) {
                 this.statusMessage = `Menyiapkan audio chord (${this.pendingChords})...`;
                 return;
             }
@@ -293,6 +311,18 @@ export function chordsheetPlayer(config = {}) {
             }
 
             if (this.isPlayReady) {
+                if ((this.pollingTimeoutReached || this.chordAudioUnavailable) && this.backingTrackFailed) {
+                    this.statusMessage = 'Siap diputar (audio chord & musik pengiring nonaktif; metronom & gulir aktif)';
+                    return;
+                }
+                if (this.pollingTimeoutReached || this.chordAudioUnavailable) {
+                    this.statusMessage = 'Siap diputar (audio chord tidak tersedia; metronom & gulir aktif)';
+                    return;
+                }
+                if (this.backingTrackFailed) {
+                    this.statusMessage = 'Siap diputar (musik pengiring gagal dimuat; metronom & gulir aktif)';
+                    return;
+                }
                 this.statusMessage = 'Siap diputar';
                 return;
             }
@@ -317,6 +347,8 @@ export function chordsheetPlayer(config = {}) {
             this.isLoading = true;
             this.isPreloaded = false;
             this.preloadFailed = false;
+            this.chordAudioUnavailable = false;
+            this.backingTrackFailed = false;
             this.stopPolling();
             this.updateStatusMessage();
 
@@ -390,7 +422,9 @@ export function chordsheetPlayer(config = {}) {
                 if (this.pollingSeconds >= timeoutSec) {
                     this.stopPolling();
                     this.pollingTimeoutReached = true;
-                    this.updateStatusMessage();
+                    this.chordAudioUnavailable = true;
+                    // Tetap jalankan preload agar backing track (jika ada) tetap dimuat dan tombol Putar aktif untuk metronom & auto-scroll
+                    await this.preloadAssets();
                     return;
                 }
 
@@ -471,6 +505,8 @@ export function chordsheetPlayer(config = {}) {
                 if (result && result.success && this.engine.canPlay()) {
                     this.isPreloaded = true;
                     this.preloadFailed = false;
+                    this.backingTrackFailed = Boolean(result.backingTrackFailed);
+                    this.chordAudioUnavailable = Boolean(result.chordAudioUnavailable) || this.pollingTimeoutReached;
                 } else {
                     this.isPreloaded = false;
                     this.preloadFailed = true;
@@ -487,8 +523,8 @@ export function chordsheetPlayer(config = {}) {
 
         /**
          * Memulai pemutaran audio sesi latihan.
-         * Mengizinkan pemutaran metronom (dan backing track jika ada) meski lagu belum memiliki chord,
-         * serta memblokir pemutaran jika audio chord yang dibutuhkan atau backing track gagal dimuat.
+         * Tombol Putar tetap aktif meski audio chord atau backing track tidak tersedia;
+         * jalur audio yang gagal dinonaktifkan sementara metronom dan auto-scroll tetap berjalan.
          */
         async play() {
             if (
@@ -500,7 +536,7 @@ export function chordsheetPlayer(config = {}) {
                 return;
             }
 
-            if (this.hasCompletePlacements && !this.audioReady) {
+            if (this.hasCompletePlacements && !this.audioReady && !this.pollingTimeoutReached) {
                 return;
             }
 
@@ -511,10 +547,10 @@ export function chordsheetPlayer(config = {}) {
                 this.engine.setSessionData(this.timelineData, this.sessionBpm);
 
                 this.engine.setMuteMetronome(this.isMetronomeMuted);
-                this.engine.setMuteChordVoice(this.isChordVoiceMuted);
+                this.engine.setMuteChordVoice(this.isChordVoiceMuted || this.chordAudioUnavailable);
 
                 const isDifferentBpm = (this.sessionBpm !== this.songBpm);
-                const shouldMuteBacking = this.isBackingTrackMuted || isDifferentBpm || !this.hasBackingTrack;
+                const shouldMuteBacking = this.isBackingTrackMuted || this.backingTrackFailed || isDifferentBpm || !this.hasBackingTrack;
                 this.engine.setMuteBackingTrack(shouldMuteBacking);
 
                 this.chordStates = {};
@@ -616,7 +652,7 @@ export function chordsheetPlayer(config = {}) {
          * Mengatur status mute pada suara aba-aba chord.
          */
         toggleMuteChordVoice() {
-            if (!this.hasCompletePlacements) return;
+            if (!this.hasCompletePlacements || this.chordAudioUnavailable) return;
             this.isChordVoiceMuted = !this.isChordVoiceMuted;
             if (this.engine) {
                 this.engine.setMuteChordVoice(this.isChordVoiceMuted);
@@ -625,10 +661,10 @@ export function chordsheetPlayer(config = {}) {
 
         /**
          * Mengatur status mute pada musik pengiring (backing track).
-         * Tidak dapat diaktifkan jika tempo sesi ≠ BPM lagu atau tanpa backing track.
+         * Tidak dapat diaktifkan jika tempo sesi ≠ BPM lagu, tanpa backing track, atau gagal dimuat.
          */
         toggleMuteBackingTrack() {
-            if (!this.hasBackingTrack || this.sessionBpm !== this.songBpm) return;
+            if (!this.hasBackingTrack || this.backingTrackFailed || this.sessionBpm !== this.songBpm) return;
             this.isBackingTrackMuted = !this.isBackingTrackMuted;
             if (this.engine) {
                 this.engine.setMuteBackingTrack(this.isBackingTrackMuted);

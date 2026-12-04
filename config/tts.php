@@ -12,10 +12,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Perintah Eksekusi edge-tts
+    | Driver Text-to-Speech (TTS)
     |--------------------------------------------------------------------------
-    | Perintah CLI edge-tts dipisah spasi menjadi array argumen yang aman
-    | dijalankan di berbagai sistem operasi (Windows, macOS, Linux).
+    | Menentukan mesin Edge TTS yang dipakai oleh job GenerateChordAudio:
+    |   - 'php'    : Pustaka PHP native afaya/edge-tts (andresayac/edge-tts-php) — bawaan.
+    |                Tidak memerlukan Python, pip, maupun subprocess OS.
+    |   - 'python' : Fallback CLI Python edge-tts melalui Symfony Process (memakai TTS_COMMAND).
+    */
+    'driver' => env('TTS_DRIVER', 'php'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Perintah Eksekusi CLI edge-tts (Khusus Fallback Driver 'python')
+    |--------------------------------------------------------------------------
+    | Hanya dipakai apabila TTS_DRIVER=python.
     | Contoh nilai .env:
     |   TTS_COMMAND=edge-tts
     |   TTS_COMMAND="py -m edge_tts"          (Windows, Python launcher)
@@ -23,6 +33,17 @@ return [
     |   TTS_COMMAND="python3 -m edge_tts"     (Linux/macOS)
     */
     'command' => array_values(array_filter(preg_split('/\s+/', trim(env('TTS_COMMAND', 'edge-tts'))))),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Override Protokol Edge TTS (Opsional, Khusus Driver 'php')
+    |--------------------------------------------------------------------------
+    | Biarkan kosong untuk memakai nilai bawaan pustaka afaya/edge-tts.
+    | Diisi hanya jika Microsoft mengubah endpoint WebSocket atau versi token
+    | Sec-MS-GEC sebelum rilis terbaru paket tersedia.
+    */
+    'wss_url' => env('TTS_WSS_URL'),
+    'sec_ms_gec_version' => env('TTS_SEC_MS_GEC_VERSION'),
 
     /*
     |--------------------------------------------------------------------------
