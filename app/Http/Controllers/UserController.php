@@ -15,8 +15,8 @@ class UserController extends Controller
      */
     public function index(Request $request)
     {
-        $totalUsers = User::count();
-        $adminUsers = User::where('role', 'admin')->count();
+        $totalPengguna = User::count();
+        $jumlahAdmin = User::where('role', 'admin')->count();
 
         $queryPengguna = User::withCount('songs');
 
@@ -38,9 +38,9 @@ class UserController extends Controller
             }
         }
 
-        $users = $queryPengguna->latest('id')->paginate(7)->withQueryString();
+        $daftarPengguna = $queryPengguna->latest('id')->paginate(7)->withQueryString();
 
-        return view('admin.users.index', compact('users', 'totalUsers', 'adminUsers'));
+        return view('admin.users.index', compact('daftarPengguna', 'totalPengguna', 'jumlahAdmin'));
     }
 
     /**
@@ -48,10 +48,10 @@ class UserController extends Controller
      * Administrator tidak diperbolehkan mengubah role akunnya sendiri.
      *
      * Fungsi ini digunakan pada:
-     * - Route: PATCH /admin/users/{user} (admin.users.update)
+     * - Route: PATCH /admin/users/{pengguna} (admin.users.update)
      * - resources/views/admin/users/index.blade.php
      */
-    public function update(Request $request, User $user)
+    public function update(Request $request, User $pengguna)
     {
         // 1. Otorisasi & Validasi Input (Otorisasi ditangani oleh middleware 'admin')
         $inputTervalidasi = $request->validate([
@@ -66,33 +66,33 @@ class UserController extends Controller
             'song_limit.max'     => 'Kuota lagu maksimal 255.',
         ]);
 
-        if ($user->id === auth()->id() && $inputTervalidasi['role'] !== $user->role) {
+        if ($pengguna->id === auth()->id() && $inputTervalidasi['role'] !== $pengguna->role) {
             return back()->with('error', 'Anda tidak dapat mengubah role akun Anda sendiri.');
         }
 
         // 2. Query Database
-        $user->update([
+        $pengguna->update([
             'role'       => $inputTervalidasi['role'],
             'song_limit' => (int) $inputTervalidasi['song_limit'],
         ]);
 
         // 3. Response / Redirect
-        return back()->with('status', 'Data pengguna "' . $user->username . '" berhasil diperbarui.');
+        return back()->with('status', 'Data pengguna "' . $pengguna->username . '" berhasil diperbarui.');
     }
 
     /**
      * Hapus pengguna beserta seluruh lagunya.
      *
      * Fungsi ini digunakan pada:
-     * - Route: DELETE /admin/users/{user} (admin.users.destroy)
+     * - Route: DELETE /admin/users/{pengguna} (admin.users.destroy)
      */
-    public function destroy(User $user)
+    public function destroy(User $pengguna)
     {
-        if ($user->id === auth()->id()) {
+        if ($pengguna->id === auth()->id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
         }
 
-        $user->deleteWithSongs();
+        $pengguna->deleteWithSongs();
 
         return back()->with('status', 'Pengguna dan seluruh lagunya berhasil dihapus.');
     }

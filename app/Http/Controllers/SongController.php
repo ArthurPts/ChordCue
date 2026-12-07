@@ -24,17 +24,17 @@ class SongController extends Controller
      * sedangkan lagu privat hanya dapat diakses oleh pemilik atau administrator.
      *
      * Fungsi ini digunakan pada:
-     * - Route: GET /songs/{song} (songs.show)
+     * - Route: GET /songs/{lagu} (songs.show)
      * - resources/views/welcome.blade.php (klik kartu lagu)
      * - resources/views/my-songs.blade.php (klik tombol Putar)
      */
-    public function show(Song $song): View
+    public function show(Song $lagu): View
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('view', $song);
+        Gate::authorize('view', $lagu);
 
         // 2. Query Database
-        $song->loadMissing([
+        $lagu->loadMissing([
             'artist',
             'categories',
             'sections' => function ($querySection) {
@@ -50,7 +50,7 @@ class SongController extends Controller
 
         // 3. Response / Render View
         return view('songs.player', [
-            'song' => $song,
+            'lagu' => $lagu,
         ]);
     }
 
@@ -142,19 +142,19 @@ class SongController extends Controller
      * baris lirik, penempatan chord pada huruf, dan backing track lagu.
      *
      * Fungsi ini digunakan pada:
-     * - Route: GET /songs/{song}/editor/simple (songs.editor.simple)
-     * - Route: GET /songs/{song}/edit (songs.edit)
+     * - Route: GET /songs/{lagu}/editor/simple (songs.editor.simple)
+     * - Route: GET /songs/{lagu}/edit (songs.edit)
      * - resources/views/components/song-card.blade.php
      * - resources/views/admin/songs/index.blade.php
      * - resources/views/songs/player.blade.php
      */
-    public function editorSimple(Song $song): View
+    public function editorSimple(Song $lagu): View
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('update', $song);
+        Gate::authorize('update', $lagu);
 
         // 2. Query Database
-        $dataTampilan = $this->prepareEditorViewData($song, 'position');
+        $dataTampilan = $this->prepareEditorViewData($lagu, 'position');
 
         // 3. Response / Render View
         return view('songs.editor-simple', $dataTampilan);
@@ -165,18 +165,18 @@ class SongController extends Controller
      * per baris lirik berbasis grid birama berlapis (§7.2) beserta kontrol metadata dan audio.
      *
      * Fungsi ini digunakan pada:
-     * - Route: GET /songs/{song}/editor/beat (songs.editor.beat)
+     * - Route: GET /songs/{lagu}/editor/beat (songs.editor.beat)
      * - resources/views/songs/editor-simple.blade.php (tombol switch Beat Editor)
      */
-    public function editorBeat(Song $song, BeatGridBuilder $pembuatGridBeat): View
+    public function editorBeat(Song $lagu, BeatGridBuilder $pembuatGridBeat): View
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('update', $song);
+        Gate::authorize('update', $lagu);
 
         // 2. Query Database
-        $dataTampilan = $this->prepareEditorViewData($song, 'start_beat');
-        $beatPerBar = max(1, (int) ($song->time_signature_numerator ?? 4));
-        $dataTampilan['beatGrid'] = $pembuatGridBeat->buildForSections($dataTampilan['editorData']['sections'], $beatPerBar);
+        $dataTampilan = $this->prepareEditorViewData($lagu, 'start_beat');
+        $beatPerBar = max(1, (int) ($lagu->time_signature_numerator ?? 4));
+        $dataTampilan['gridBeat'] = $pembuatGridBeat->buildForSections($dataTampilan['dataEditor']['sections'], $beatPerBar);
 
         // 3. Response / Render View
         return view('songs.editor-beat', $dataTampilan);
@@ -297,11 +297,11 @@ class SongController extends Controller
         ];
 
         return [
-            'song'       => $lagu,
-            'chords'     => $daftarChord,
-            'artists'    => $daftarArtis,
-            'categories' => $daftarKategori,
-            'editorData' => $dataEditor,
+            'lagu'           => $lagu,
+            'daftarChord'    => $daftarChord,
+            'daftarArtis'    => $daftarArtis,
+            'daftarKategori' => $daftarKategori,
+            'dataEditor'     => $dataEditor,
         ];
     }
 
@@ -310,13 +310,13 @@ class SongController extends Controller
      * serta opsional berkas backing track MP3 dalam satu aksi simpan.
      *
      * Fungsi ini digunakan pada:
-     * - Route: PATCH /songs/{song} (songs.update)
+     * - Route: PATCH /songs/{lagu} (songs.update)
      * - resources/views/songs/editor-simple.blade.php
      */
-    public function update(Request $request, Song $song): JsonResponse|RedirectResponse
+    public function update(Request $request, Song $lagu): JsonResponse|RedirectResponse
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('update', $song);
+        Gate::authorize('update', $lagu);
 
         $maksUkuranMb = (int) config('chordcue.backing_track_max_mb', 15);
         $maksUkuranKb = $maksUkuranMb * 1024;
@@ -374,35 +374,35 @@ class SongController extends Controller
         ];
 
         if ($request->hasFile('backing_track')) {
-            if ($song->backing_track_path && Storage::disk('public')->exists($song->backing_track_path)) {
-                Storage::disk('public')->delete($song->backing_track_path);
+            if ($lagu->backing_track_path && Storage::disk('public')->exists($lagu->backing_track_path)) {
+                Storage::disk('public')->delete($lagu->backing_track_path);
             }
 
             $pathTersimpan = $request->file('backing_track')->store('backing-tracks', 'public');
             $dataPembaruan['backing_track_path'] = $pathTersimpan;
 
-            if ($song->backing_track_offset === null) {
+            if ($lagu->backing_track_offset === null) {
                 $dataPembaruan['backing_track_offset'] = 0.000;
             }
         }
 
-        $song->update($dataPembaruan);
+        $lagu->update($dataPembaruan);
 
         if ($request->boolean('sync_categories') || array_key_exists('category_ids', $inputTervalidasi)) {
             $daftarIdSinkron = [];
             foreach ($inputTervalidasi['category_ids'] ?? [] as $idKategori) {
                 $daftarIdSinkron[] = (int) $idKategori;
             }
-            $song->categories()->sync($daftarIdSinkron);
+            $lagu->categories()->sync($daftarIdSinkron);
         }
 
         $urlBackingTrack = null;
-        if ($song->backing_track_path && Storage::disk('public')->exists($song->backing_track_path)) {
-            $urlBackingTrack = Storage::disk('public')->url($song->backing_track_path);
+        if ($lagu->backing_track_path && Storage::disk('public')->exists($lagu->backing_track_path)) {
+            $urlBackingTrack = Storage::disk('public')->url($lagu->backing_track_path);
         }
 
         $daftarIdKategoriTerbaru = [];
-        foreach ($song->categories()->pluck('categories.id') as $idKategori) {
+        foreach ($lagu->categories()->pluck('categories.id') as $idKategori) {
             $daftarIdKategoriTerbaru[] = (int) $idKategori;
         }
 
@@ -412,39 +412,39 @@ class SongController extends Controller
                 'success' => true,
                 'message' => 'Perubahan lagu berhasil disimpan.',
                 'song'    => [
-                    'id'                   => $song->id,
-                    'title'                => $song->title,
+                    'id'                   => $lagu->id,
+                    'title'                => $lagu->title,
                     'artist'               => $artisTerkait ? $artisTerkait->name : '',
-                    'default_key'          => $song->default_key ?? '',
-                    'bpm'                  => (int) $song->bpm,
-                    'time_signature'       => $song->time_signature_numerator . '/' . $song->time_signature_denominator,
-                    'visibility'           => $song->visibility,
+                    'default_key'          => $lagu->default_key ?? '',
+                    'bpm'                  => (int) $lagu->bpm,
+                    'time_signature'       => $lagu->time_signature_numerator . '/' . $lagu->time_signature_denominator,
+                    'visibility'           => $lagu->visibility,
                     'category_ids'         => $daftarIdKategoriTerbaru,
-                    'backing_track_path'   => $song->backing_track_path,
+                    'backing_track_path'   => $lagu->backing_track_path,
                     'backing_track_url'    => $urlBackingTrack,
-                    'backing_track_offset' => $song->backing_track_offset !== null ? (float) $song->backing_track_offset : 0.0,
+                    'backing_track_offset' => $lagu->backing_track_offset !== null ? (float) $lagu->backing_track_offset : 0.0,
                 ],
             ]);
         }
 
-        return redirect()->route('songs.editor.simple', $song)->with('status', 'Perubahan lagu berhasil disimpan.');
+        return redirect()->route('songs.editor.simple', $lagu)->with('status', 'Perubahan lagu berhasil disimpan.');
     }
 
     /**
      * Hapus lagu beserta file backing track fisiknya.
      *
      * Fungsi ini digunakan pada:
-     * - Route: DELETE /songs/{song} (songs.destroy)
+     * - Route: DELETE /songs/{lagu} (songs.destroy)
      * - resources/views/components/songs/song-card.blade.php
      * - resources/views/admin/songs/index.blade.php
      */
-    public function destroy(Song $song): RedirectResponse
+    public function destroy(Song $lagu): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('delete', $song);
+        Gate::authorize('delete', $lagu);
 
         // 2. Query Database
-        $song->deleteWithFiles();
+        $lagu->deleteWithFiles();
 
         // 3. Response / Render View
         return back()->with('status', 'Lagu berhasil dihapus.');

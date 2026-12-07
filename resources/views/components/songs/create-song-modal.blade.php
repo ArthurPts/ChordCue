@@ -1,4 +1,4 @@
-@props(['artists' => []])
+@props(['daftarArtis' => []])
 
 <div
     x-show="showCreateModal"
@@ -86,8 +86,8 @@
                                 class="w-full h-[40px] px-14 pr-[36px] bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-secondary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-xs sm:text-sm transition-colors"
                             >
                             <datalist id="modal-artists-list">
-                                @foreach ($artists as $artist)
-                                    <option value="{{ $artist->name }}"></option>
+                                @foreach ($daftarArtis as $itemArtis)
+                                    <option value="{{ $itemArtis->name }}"></option>
                                 @endforeach
                             </datalist>
                             <div class="absolute inset-y-0 right-0 pr-12 flex items-center pointer-events-none text-ink-secondary">

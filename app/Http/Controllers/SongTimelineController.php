@@ -33,14 +33,14 @@ class SongTimelineController extends Controller
      * Mendukung pergeseran nada (transpose) read-only (-11 s/d +11 semitone).
      *
      * Fungsi ini digunakan pada:
-     * - Route: GET /songs/{song}/timeline?transpose=N
+     * - Route: GET /songs/{lagu}/timeline?transpose=N
      * - resources/views/songs/player.blade.php
      * - resources/js/audio/audio-engine.js
      */
-    public function show(Request $request, Song $song): JsonResponse
+    public function show(Request $request, Song $lagu): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('view', $song);
+        Gate::authorize('view', $lagu);
 
         $inputTervalidasi = $request->validate([
             'transpose' => ['nullable', 'integer', 'between:-11,11'],
@@ -52,7 +52,7 @@ class SongTimelineController extends Controller
         $langkahTranspose = isset($inputTervalidasi['transpose']) ? (int) $inputTervalidasi['transpose'] : 0;
 
         // 2. Query Database
-        $song->loadMissing(['artist', 'sections' => function ($querySection) {
+        $lagu->loadMissing(['artist', 'sections' => function ($querySection) {
             $querySection->orderBy('sequence');
             $querySection->with(['lines' => function ($queryBaris) {
                 $queryBaris->orderBy('line_number');
@@ -68,8 +68,8 @@ class SongTimelineController extends Controller
         }]);
 
         // Pergeseran nada dasar lagu jika formatnya dapat diurai (§5.7)
-        $kunciTranspose = ($song->default_key !== null && trim((string) $song->default_key) !== '')
-            ? $song->default_key
+        $kunciTranspose = ($lagu->default_key !== null && trim((string) $lagu->default_key) !== '')
+            ? $lagu->default_key
             : null;
         if ($kunciTranspose && $langkahTranspose !== 0) {
             $kunciTranspose = $this->transposer->transpose($kunciTranspose, $langkahTranspose);
@@ -77,10 +77,10 @@ class SongTimelineController extends Controller
 
         // Susun data backing track
         $dataBackingTrack = null;
-        if ($song->backing_track_path && Storage::disk('public')->exists($song->backing_track_path)) {
+        if ($lagu->backing_track_path && Storage::disk('public')->exists($lagu->backing_track_path)) {
             $dataBackingTrack = [
-                'url'    => Storage::disk('public')->url($song->backing_track_path),
-                'offset' => (float) $song->backing_track_offset,
+                'url'    => Storage::disk('public')->url($lagu->backing_track_path),
+                'offset' => (float) $lagu->backing_track_offset,
             ];
         }
 
@@ -89,7 +89,7 @@ class SongTimelineController extends Controller
         $daftarIdChordUnik = [];
         $dataSection = [];
 
-        foreach ($song->sections as $itemSection) {
+        foreach ($lagu->sections as $itemSection) {
             $dataBaris = [];
 
             foreach ($itemSection->lines as $itemBaris) {
@@ -179,17 +179,17 @@ class SongTimelineController extends Controller
         // 3. Response / Render View (Mengikuti Skema §9.3 dan Ketetapan Offset)
         return response()->json([
             'song' => [
-                'id'                   => $song->id,
-                'title'                => $song->title,
-                'artist'               => ($song->artist && trim((string) $song->artist->name) !== '') ? $song->artist->name : null,
+                'id'                   => $lagu->id,
+                'title'                => $lagu->title,
+                'artist'               => ($lagu->artist && trim((string) $lagu->artist->name) !== '') ? $lagu->artist->name : null,
                 'key'                  => $kunciTranspose,
-                'bpm'                  => $song->bpm,
+                'bpm'                  => $lagu->bpm,
                 'time_signature'       => [
-                    'numerator'   => $song->time_signature_numerator,
-                    'denominator' => $song->time_signature_denominator,
+                    'numerator'   => $lagu->time_signature_numerator,
+                    'denominator' => $lagu->time_signature_denominator,
                 ],
                 'backing_track'        => $dataBackingTrack,
-                'backing_track_offset' => $song->backing_track_offset !== null ? (float) $song->backing_track_offset : null,
+                'backing_track_offset' => $lagu->backing_track_offset !== null ? (float) $lagu->backing_track_offset : null,
             ],
             'transpose'      => $langkahTranspose,
             'audio_ready'    => $apakahAudioSiap,

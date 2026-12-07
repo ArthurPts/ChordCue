@@ -1,13 +1,13 @@
 @props(['align' => 'right', 'width' => '48', 'contentClasses' => 'p-4 bg-surface-2'])
 
 @php
-$alignmentClasses = match ($align) {
+$kelasPerataan = match ($align) {
     'left' => 'ltr:origin-top-left rtl:origin-top-right start-0',
     'top' => 'origin-top',
     default => 'ltr:origin-top-right rtl:origin-top-left end-0',
 };
 
-$width = match ($width) {
+$kelasLebar = match ($width) {
     '48' => 'w-48',
     default => $width,
 };
@@ -25,7 +25,7 @@ $width = match ($width) {
             x-transition:leave="transition ease-standard duration-fast"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-dropdown mt-4 {{ $width }} rounded-sm border border-subtle bg-surface-2 {{ $alignmentClasses }}"
+            class="absolute z-dropdown mt-4 {{ $kelasLebar }} rounded-sm border border-subtle bg-surface-2 {{ $kelasPerataan }}"
             style="display: none;"
             @click="open = false">
         <div class="rounded-sm {{ $contentClasses }}">

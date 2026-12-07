@@ -1,6 +1,6 @@
 <x-app-layout>
     <div x-data="{ showCreateModal: false }">
-        @if (!($hasAnySongs ?? false))
+        @if (!($punyaLagu ?? false))
             <!-- Empty State Khusus User yang Belum Memiliki Lagu -->
             <div class="min-h-[calc(100vh-180px)] flex flex-col items-center justify-center px-16 py-28">
                 <!-- Information Card -->
@@ -84,7 +84,7 @@
                             class="w-full h-[40px] pl-[38px] pr-[34px] bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-secondary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-xs sm:text-sm transition-colors"
                         >
                         @if (request('q'))
-                            <a href="{{ route('my.songs', ['visibility' => $visibility ?? 'public']) }}" class="absolute inset-y-0 right-0 pr-12 flex items-center text-ink-secondary hover:text-ink transition-colors cursor-pointer" aria-label="Hapus pencarian">
+                            <a href="{{ route('my.songs', ['visibility' => $visibilitasAktif ?? 'public']) }}" class="absolute inset-y-0 right-0 pr-12 flex items-center text-ink-secondary hover:text-ink transition-colors cursor-pointer" aria-label="Hapus pencarian">
                                 <x-icon name="x" class="w-3.5 h-3.5" />
                             </a>
                         @endif
@@ -93,14 +93,14 @@
                     <!-- Visibility Segmented Control (Public & Private) -->
                     <div class="flex items-center gap-4 bg-surface-2 border border-subtle p-3 rounded-md self-start sm:self-auto">
                         @php
-                            $isPublicActive = ($visibility ?? 'public') === 'public';
-                            $isPrivateActive = ($visibility ?? 'public') === 'private';
+                            $apakahPublikAktif = ($visibilitasAktif ?? 'public') === 'public';
+                            $apakahPrivatAktif = ($visibilitasAktif ?? 'public') === 'private';
                         @endphp
                         <button
                             type="submit"
                             name="visibility"
                             value="public"
-                            class="h-[32px] px-14 rounded-sm font-semibold text-xs inline-flex items-center gap-6 transition-all cursor-pointer {{ $isPublicActive ? 'bg-accent text-[#080C14] shadow-sm' : 'text-ink-secondary hover:text-ink' }}"
+                            class="h-[32px] px-14 rounded-sm font-semibold text-xs inline-flex items-center gap-6 transition-all cursor-pointer {{ $apakahPublikAktif ? 'bg-accent text-[#080C14] shadow-sm' : 'text-ink-secondary hover:text-ink' }}"
                         >
                             <x-icon name="world" class="w-3.5 h-3.5" />
                             <span>Publik</span>
@@ -110,7 +110,7 @@
                             type="submit"
                             name="visibility"
                             value="private"
-                            class="h-[32px] px-14 rounded-sm font-semibold text-xs inline-flex items-center gap-6 transition-all cursor-pointer {{ $isPrivateActive ? 'bg-accent text-[#080C14] shadow-sm' : 'text-ink-secondary hover:text-ink' }}"
+                            class="h-[32px] px-14 rounded-sm font-semibold text-xs inline-flex items-center gap-6 transition-all cursor-pointer {{ $apakahPrivatAktif ? 'bg-accent text-[#080C14] shadow-sm' : 'text-ink-secondary hover:text-ink' }}"
                         >
                             <x-icon name="lock" class="w-3.5 h-3.5" />
                             <span>Privat</span>
@@ -120,10 +120,10 @@
 
                 <!-- Song Cards Grid -->
                 <div class="mt-20">
-                    @if (isset($songs) && $songs->count() > 0)
+                    @if (isset($daftarLagu) && $daftarLagu->count() > 0)
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-16 md:gap-20">
-                            @foreach ($songs as $song)
-                                <x-songs.song-card :song="$song" :can-manage="true" />
+                            @foreach ($daftarLagu as $itemLagu)
+                                <x-songs.song-card :lagu="$itemLagu" :bisa-kelola="true" />
                             @endforeach
                         </div>
                     @else
@@ -143,15 +143,15 @@
                 </div>
 
                 <!-- Pagination Section -->
-                @if (isset($songs) && $songs->count() > 0)
+                @if (isset($daftarLagu) && $daftarLagu->count() > 0)
                     <div class="mt-28 mb-12 flex justify-center">
-                        <x-pagination :paginator="$songs" />
+                        <x-pagination :paginator-data="$daftarLagu" />
                     </div>
                 @endif
             </div>
         @endif
 
         <!-- Reusable Modal Buat Lagu Baru -->
-        <x-songs.create-song-modal :artists="$artists ?? []" />
+        <x-songs.create-song-modal :daftar-artis="$daftarArtis ?? []" />
     </div>
 </x-app-layout>

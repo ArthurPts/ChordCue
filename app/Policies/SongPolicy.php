@@ -23,49 +23,49 @@ class SongPolicy
      * Publik dapat diakses oleh siapa saja (termasuk Guest),
      * privat hanya dapat diakses oleh pemilik atau admin.
      *
-     * @param User|null $user Pengguna yang sedang login (bisa null untuk guest)
-     * @param Song $song Model lagu yang diakses
+     * @param User|null $pengguna Pengguna yang sedang login (bisa null untuk guest)
+     * @param Song $lagu Model lagu yang diakses
      * @return bool
      */
-    public function view(?User $user, Song $song): bool
+    public function view(?User $pengguna, Song $lagu): bool
     {
         // Lagu publik terbuka untuk semua orang (termasuk guest)
-        if ($song->visibility === 'public') {
+        if ($lagu->visibility === 'public') {
             return true;
         }
 
         // Lagu privat membutuhkan otentikasi
-        if ($user === null) {
+        if ($pengguna === null) {
             return false;
         }
 
-        return $user->id === $song->user_id || $user->role === 'admin';
+        return $pengguna->id === $lagu->user_id || $pengguna->role === 'admin';
     }
 
     /**
      * Menentukan apakah pengguna dapat memperbarui lagu, lirik, chord, dan offset backing track.
      * Hanya pemilik lagu atau admin yang diizinkan.
      *
-     * @param User $user
-     * @param Song $song
+     * @param User $pengguna
+     * @param Song $lagu
      * @return bool
      */
-    public function update(User $user, Song $song): bool
+    public function update(User $pengguna, Song $lagu): bool
     {
-        return $user->id === $song->user_id || $user->role === 'admin';
+        return $pengguna->id === $lagu->user_id || $pengguna->role === 'admin';
     }
 
     /**
      * Menentukan apakah pengguna dapat menghapus lagu.
      * Hanya pemilik lagu atau admin yang diizinkan.
      *
-     * @param User $user
-     * @param Song $song
+     * @param User $pengguna
+     * @param Song $lagu
      * @return bool
      */
-    public function delete(User $user, Song $song): bool
+    public function delete(User $pengguna, Song $lagu): bool
     {
-        return $user->id === $song->user_id || $user->role === 'admin';
+        return $pengguna->id === $lagu->user_id || $pengguna->role === 'admin';
     }
 }
 

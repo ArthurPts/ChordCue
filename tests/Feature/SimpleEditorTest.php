@@ -572,13 +572,13 @@ test('simple editor dan beat editor mengizinkan artist dan default_key dikosongk
     // Muat ulang Simple Editor & Beat Editor: editorData harus membawa '' (bukan '-')
     $simpleView = $this->actingAs($this->owner)->get(route('songs.editor.simple', $fresh));
     $simpleView->assertOk();
-    expect($simpleView->viewData('editorData')['song']['artist'])->toBe('');
-    expect($simpleView->viewData('editorData')['song']['default_key'])->toBe('');
+    expect($simpleView->viewData('dataEditor')['song']['artist'])->toBe('');
+    expect($simpleView->viewData('dataEditor')['song']['default_key'])->toBe('');
 
     $beatView = $this->actingAs($this->owner)->get(route('songs.editor.beat', $fresh));
     $beatView->assertOk();
-    expect($beatView->viewData('editorData')['song']['artist'])->toBe('');
-    expect($beatView->viewData('editorData')['song']['default_key'])->toBe('');
+    expect($beatView->viewData('dataEditor')['song']['artist'])->toBe('');
+    expect($beatView->viewData('dataEditor')['song']['default_key'])->toBe('');
 
     // Pastikan input artist di editor-top-panel tidak memiliki atribut required
     $topPanel = file_get_contents(resource_path('views/songs/partials/editor-top-panel.blade.php'));

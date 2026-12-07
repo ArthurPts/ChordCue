@@ -24,7 +24,7 @@ class ProfileController extends Controller
 
         // 2. Response / Render View
         return view('profile.edit', [
-            'user' => $penggunaAktif,
+            'pengguna' => $penggunaAktif,
         ]);
     }
 

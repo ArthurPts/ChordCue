@@ -23,13 +23,13 @@ test('admin can filter users by search query and role', function () {
 
     $responseSearch = $this->actingAs($admin)->get('/admin/users?q=rockstar');
     $responseSearch->assertStatus(200);
-    $usersInSearch = $responseSearch->viewData('users');
+    $usersInSearch = $responseSearch->viewData('daftarPengguna');
     expect($usersInSearch->pluck('username'))->toContain('rockstar')
         ->not->toContain('adminboss');
 
     $responseRole = $this->actingAs($admin)->get('/admin/users?role=member');
     $responseRole->assertStatus(200);
-    $usersInRole = $responseRole->viewData('users');
+    $usersInRole = $responseRole->viewData('daftarPengguna');
     expect($usersInRole->pluck('username'))->toContain('rockstar')
         ->not->toContain('adminboss');
 });

@@ -19,13 +19,13 @@ class SongAudioController extends Controller
      * Mengunggah atau mengganti file audio backing track lagu.
      *
      * Fungsi ini digunakan pada:
-     * - Route: POST /songs/{song}/backing-track (songs.backing-track.store)
+     * - Route: POST /songs/{lagu}/backing-track (songs.backing-track.store)
      * - resources/views/songs/editor-simple.blade.php
      */
-    public function store(Request $request, Song $song): JsonResponse
+    public function store(Request $request, Song $lagu): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('update', $song);
+        Gate::authorize('update', $lagu);
 
         $maksUkuranMb = (int) config('chordcue.backing_track_max_mb', 15);
         $maksUkuranKb = $maksUkuranMb * 1024;
@@ -55,16 +55,16 @@ class SongAudioController extends Controller
         ]);
 
         // 2. Query Database
-        if ($song->backing_track_path && Storage::disk('public')->exists($song->backing_track_path)) {
-            Storage::disk('public')->delete($song->backing_track_path);
+        if ($lagu->backing_track_path && Storage::disk('public')->exists($lagu->backing_track_path)) {
+            Storage::disk('public')->delete($lagu->backing_track_path);
         }
 
         $pathTersimpan = $request->file('backing_track')->store('backing-tracks', 'public');
         $offsetBaru = isset($inputTervalidasi['offset'])
             ? round((float) $inputTervalidasi['offset'], 3)
-            : ($song->backing_track_offset !== null ? (float) $song->backing_track_offset : 0.000);
+            : ($lagu->backing_track_offset !== null ? (float) $lagu->backing_track_offset : 0.000);
 
-        $song->update([
+        $lagu->update([
             'backing_track_path'   => $pathTersimpan,
             'backing_track_offset' => $offsetBaru,
         ]);
@@ -75,7 +75,7 @@ class SongAudioController extends Controller
             'message'              => 'Backing track berhasil diunggah.',
             'backing_track_path'   => $pathTersimpan,
             'backing_track_url'    => Storage::disk('public')->url($pathTersimpan),
-            'backing_track_offset' => (float) $song->backing_track_offset,
+            'backing_track_offset' => (float) $lagu->backing_track_offset,
         ]);
     }
 
@@ -83,20 +83,20 @@ class SongAudioController extends Controller
      * Menghapus file audio backing track fisik dan mereset offset lagu.
      *
      * Fungsi ini digunakan pada:
-     * - Route: DELETE /songs/{song}/backing-track (songs.backing-track.destroy)
+     * - Route: DELETE /songs/{lagu}/backing-track (songs.backing-track.destroy)
      * - resources/views/songs/editor-simple.blade.php
      */
-    public function destroy(Song $song): JsonResponse
+    public function destroy(Song $lagu): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('update', $song);
+        Gate::authorize('update', $lagu);
 
         // 2. Query Database
-        if ($song->backing_track_path && Storage::disk('public')->exists($song->backing_track_path)) {
-            Storage::disk('public')->delete($song->backing_track_path);
+        if ($lagu->backing_track_path && Storage::disk('public')->exists($lagu->backing_track_path)) {
+            Storage::disk('public')->delete($lagu->backing_track_path);
         }
 
-        $song->update([
+        $lagu->update([
             'backing_track_path'   => null,
             'backing_track_offset' => null,
         ]);
@@ -114,13 +114,13 @@ class SongAudioController extends Controller
      * Memperbarui nilai offset backing track lagu (dalam detik, presisi milidetik).
      *
      * Fungsi ini digunakan pada:
-     * - Route: PATCH /songs/{song}/backing-track/offset
+     * - Route: PATCH /songs/{lagu}/backing-track/offset
      * - Bilah Backing Track pada Editor Simple & Editor Beat
      */
-    public function updateOffset(Request $request, Song $song): JsonResponse
+    public function updateOffset(Request $request, Song $lagu): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('update', $song);
+        Gate::authorize('update', $lagu);
 
         $inputTervalidasi = $request->validate([
             'offset' => [
@@ -140,7 +140,7 @@ class SongAudioController extends Controller
 
         // 2. Query Database
         $offsetBaru = round((float) $inputTervalidasi['offset'], 3);
-        $song->update([
+        $lagu->update([
             'backing_track_offset' => $offsetBaru,
         ]);
 
@@ -148,7 +148,7 @@ class SongAudioController extends Controller
         return response()->json([
             'success'              => true,
             'message'              => 'Offset backing track berhasil diperbarui.',
-            'backing_track_offset' => (float) $song->backing_track_offset,
+            'backing_track_offset' => (float) $lagu->backing_track_offset,
         ]);
     }
 }

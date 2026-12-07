@@ -2,7 +2,7 @@
 
 @php
     // Salin path SVG dari Tabler Icons (lisensi MIT, gaya outline)
-    $iconPaths = [
+    $petaPathIkon = [
         'home' => '<path d="M5 12l-2 0l9 -9l9 9l-2 0" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" /><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />',
         'music' => '<path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /><path d="M9 17v-13h10v13" /><path d="M9 8h10" />',
         'music-single' => '<path d="M6 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /><path d="M12 17v-13h4" /><path d="M12 8a4 4 0 0 0 4 -4" />',
@@ -42,5 +42,5 @@
 <svg {{ $attributes->merge(['class' => 'h-icon-control w-icon-control shrink-0 inline-block']) }}
      xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    {!! $iconPaths[$name] ?? '' !!}
+    {!! $petaPathIkon[$name] ?? '' !!}
 </svg>

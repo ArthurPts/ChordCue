@@ -53,35 +53,35 @@ class CategoryController extends Controller
     {
         // 1. Otorisasi & Validasi Input
         $tipeDiminta = (string) $request->input('type', 'genre');
-        $activeType = array_key_exists($tipeDiminta, self::TYPES) ? $tipeDiminta : 'genre';
-        $searchKeyword = trim((string) $request->input('q', ''));
+        $tipeAktif = array_key_exists($tipeDiminta, self::TYPES) ? $tipeDiminta : 'genre';
+        $kataKunciPencarian = trim((string) $request->input('q', ''));
 
         // 2. Query Database
-        $typeCounts = [];
+        $petaJumlahPerTipe = [];
         foreach (array_keys(self::TYPES) as $kunciTipe) {
-            $typeCounts[$kunciTipe] = Category::where('type', $kunciTipe)->count();
+            $petaJumlahPerTipe[$kunciTipe] = Category::where('type', $kunciTipe)->count();
         }
 
         $queryKategori = Category::withCount('songs')
-            ->where('type', $activeType);
+            ->where('type', $tipeAktif);
 
-        if ($searchKeyword !== '') {
-            $queryKategori->where('name', 'like', '%' . $searchKeyword . '%');
+        if ($kataKunciPencarian !== '') {
+            $queryKategori->where('name', 'like', '%' . $kataKunciPencarian . '%');
         }
 
-        $categories = $queryKategori
+        $daftarKategori = $queryKategori
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
 
         // 3. Response / Render View
         return view('admin.categories.index', [
-            'categories'    => $categories,
-            'activeType'    => $activeType,
-            'activeMeta'    => self::TYPES[$activeType],
-            'categoryTypes' => self::TYPES,
-            'typeCounts'    => $typeCounts,
-            'searchKeyword' => $searchKeyword,
+            'daftarKategori'      => $daftarKategori,
+            'tipeAktif'           => $tipeAktif,
+            'metaTipeAktif'       => self::TYPES[$tipeAktif],
+            'daftarTipeKategori'  => self::TYPES,
+            'petaJumlahPerTipe'   => $petaJumlahPerTipe,
+            'kataKunciPencarian'  => $kataKunciPencarian,
         ]);
     }
 
@@ -128,10 +128,10 @@ class CategoryController extends Controller
      * Memperbarui nama atau tipe kategori yang sudah ada.
      *
      * Fungsi ini digunakan pada:
-     * - Route: PUT /admin/categories/{category} (admin.categories.update)
+     * - Route: PUT /admin/categories/{kategori} (admin.categories.update)
      * - resources/views/admin/categories/index.blade.php
      */
-    public function update(Request $request, Category $category): RedirectResponse
+    public function update(Request $request, Category $kategori): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input
         $request->merge([
@@ -139,7 +139,7 @@ class CategoryController extends Controller
         ]);
 
         $inputTervalidasi = $request->validate([
-            'name' => ['required', 'string', 'max:120', Rule::unique('categories', 'name')->ignore($category->id)],
+            'name' => ['required', 'string', 'max:120', Rule::unique('categories', 'name')->ignore($kategori->id)],
             'type' => ['required', 'string', Rule::in(array_keys(self::TYPES))],
         ], [
             'name.required' => 'Nama kategori wajib diisi.',
@@ -150,36 +150,36 @@ class CategoryController extends Controller
         ]);
 
         // 2. Query Database
-        $category->update([
+        $kategori->update([
             'name' => $inputTervalidasi['name'],
             'type' => $inputTervalidasi['type'],
         ]);
 
-        $labelTipe = self::TYPES[$category->type]['label'];
+        $labelTipe = self::TYPES[$kategori->type]['label'];
 
         // 3. Response / Render View
         return redirect()
-            ->route('admin.categories.index', ['type' => $category->type])
-            ->with('status', "{$labelTipe} \"{$category->name}\" berhasil diperbarui.");
+            ->route('admin.categories.index', ['type' => $kategori->type])
+            ->with('status', "{$labelTipe} \"{$kategori->name}\" berhasil diperbarui.");
     }
 
     /**
      * Menghapus kategori dan melepaskannya dari seluruh lagu terkait tanpa menghapus lagu.
      *
      * Fungsi ini digunakan pada:
-     * - Route: DELETE /admin/categories/{category} (admin.categories.destroy)
+     * - Route: DELETE /admin/categories/{kategori} (admin.categories.destroy)
      * - resources/views/admin/categories/index.blade.php
      */
-    public function destroy(Category $category): RedirectResponse
+    public function destroy(Category $kategori): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input & 2. Query Database
-        $namaKategori = $category->name;
-        $tipeKategori = $category->type;
+        $namaKategori = $kategori->name;
+        $tipeKategori = $kategori->type;
         $labelTipe = self::TYPES[$tipeKategori]['label'] ?? 'Kategori';
-        $jumlahLaguTerkait = $category->songs()->count();
+        $jumlahLaguTerkait = $kategori->songs()->count();
 
-        $category->songs()->detach();
-        $category->delete();
+        $kategori->songs()->detach();
+        $kategori->delete();
 
         $pesanStatus = $jumlahLaguTerkait > 0
             ? "{$labelTipe} \"{$namaKategori}\" berhasil dihapus dan dilepas dari {$jumlahLaguTerkait} lagu."

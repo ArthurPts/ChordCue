@@ -5,7 +5,7 @@
 ])
 
 @php
-$maxWidthClass = match ($maxWidth) {
+$kelasLebarMaks = match ($maxWidth) {
     'sm' => 'sm:max-w-dialog',
     'md' => 'sm:max-w-dialog',
     default => 'sm:max-w-dialog',
@@ -63,7 +63,7 @@ $maxWidthClass = match ($maxWidth) {
 
     <div
         x-show="show"
-        class="relative mb-24 bg-surface-2 border border-subtle rounded-lg p-24 overflow-hidden transform transition-all w-full {{ $maxWidthClass }} mx-auto"
+        class="relative mb-24 bg-surface-2 border border-subtle rounded-lg p-24 overflow-hidden transform transition-all w-full {{ $kelasLebarMaks }} mx-auto"
         x-transition:enter="ease-out duration-base"
         x-transition:enter-start="opacity-0 translate-y-8"
         x-transition:enter-end="opacity-100 translate-y-0"

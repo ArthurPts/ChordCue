@@ -422,7 +422,7 @@ test('user can create a new song with free-text default key and it initializes p
         ->assertJsonPath('song.key', 'F#')
         ->assertJsonPath('song.artist', 'Artis Nada');
 
-    $timelineTransposed = $this->actingAs($user)->getJson(route('songs.timeline', ['song' => $song, 'transpose' => 2]));
+    $timelineTransposed = $this->actingAs($user)->getJson(route('songs.timeline', ['lagu' => $song, 'transpose' => 2]));
     $timelineTransposed->assertOk()->assertJsonPath('song.key', 'G#');
 });
 

@@ -1,20 +1,20 @@
 <x-app-layout>
     @php
-        $initialModal = old('_modal', '');
-        $initialEditId = old('_edit_id', '');
-        $initialEditName = old('_modal') === 'edit' ? old('name', '') : '';
-        $initialCreateName = old('_modal') === 'create' ? old('name', '') : '';
+        $modalAwal = old('_modal', '');
+        $idEditAwal = old('_edit_id', '');
+        $namaEditAwal = old('_modal') === 'edit' ? old('name', '') : '';
+        $namaTambahAwal = old('_modal') === 'create' ? old('name', '') : '';
     @endphp
 
     <div
         x-data="{
-            showCreateModal: {{ $initialModal === 'create' ? 'true' : 'false' }},
-            showEditModal: {{ $initialModal === 'edit' ? 'true' : 'false' }},
+            showCreateModal: {{ $modalAwal === 'create' ? 'true' : 'false' }},
+            showEditModal: {{ $modalAwal === 'edit' ? 'true' : 'false' }},
             showDeleteModal: false,
             submitting: false,
             editTarget: {
-                id: @js($initialEditId),
-                name: @js($initialEditName),
+                id: @js($idEditAwal),
+                name: @js($namaEditAwal),
             },
             deleteTarget: {
                 id: null,
@@ -95,7 +95,7 @@
                 <div>
                     <span class="text-caption font-medium text-ink-secondary">Total Artis</span>
                     <div class="mt-4 flex items-baseline gap-10">
-                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $totalArtists }}</span>
+                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $totalArtis }}</span>
                         <span class="text-caption text-ink-tertiary">Terdaftar di katalog</span>
                     </div>
                 </div>
@@ -108,7 +108,7 @@
                 <div>
                     <span class="text-caption font-medium text-ink-secondary">Artis Terpakai</span>
                     <div class="mt-4 flex items-baseline gap-10">
-                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $usedArtistsCount }}</span>
+                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $jumlahArtisTerpakai }}</span>
                         <span class="text-caption text-ink-tertiary">Memiliki lagu aktif</span>
                     </div>
                 </div>
@@ -128,12 +128,12 @@
                 <input
                     type="text"
                     name="q"
-                    value="{{ $searchKeyword }}"
+                    value="{{ $kataKunciPencarian }}"
                     placeholder="Cari nama artis..."
                     aria-label="Cari nama artis"
                     class="w-full h-[40px] pl-[38px] pr-[36px] bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-body transition-colors"
                 >
-                @if ($searchKeyword !== '')
+                @if ($kataKunciPencarian !== '')
                     <a
                         href="{{ route('admin.artists.index') }}"
                         class="absolute inset-y-0 right-0 pr-14 flex items-center text-ink-secondary hover:text-ink transition-colors"
@@ -146,7 +146,7 @@
 
             <div class="flex items-center justify-between sm:justify-end gap-12 shrink-0">
                 <span class="text-caption font-mono text-ink-tertiary">
-                    {{ $artists->total() }} artis
+                    {{ $daftarArtis->total() }} artis
                 </span>
                 <button
                     type="submit"
@@ -159,7 +159,7 @@
 
         <!-- Artists Data Table -->
         <div class="mt-20 bg-surface-1 border border-subtle rounded-lg overflow-hidden">
-            @if ($artists->count() > 0)
+            @if ($daftarArtis->count() > 0)
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
@@ -171,23 +171,23 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-subtle/50">
-                            @foreach ($artists as $artist)
+                            @foreach ($daftarArtis as $itemArtis)
                                 <tr class="hover:bg-surface-2/40 transition-colors">
                                     <td class="py-14 px-16 sm:px-20 whitespace-nowrap">
                                         <div class="flex items-center gap-10">
                                             <div class="w-[32px] h-[32px] rounded-full bg-surface-3 border border-subtle flex items-center justify-center text-accent shrink-0 text-caption font-medium uppercase">
-                                                {{ mb_strtoupper(mb_substr($artist->name, 0, 1)) }}
+                                                {{ mb_strtoupper(mb_substr($itemArtis->name, 0, 1)) }}
                                             </div>
-                                            <span class="text-body font-medium text-ink">{{ $artist->name }}</span>
+                                            <span class="text-body font-medium text-ink">{{ $itemArtis->name }}</span>
                                         </div>
                                     </td>
 
                                     <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body font-mono text-ink-secondary">
-                                        {{ $artist->songs_count }} lagu
+                                        {{ $itemArtis->songs_count }} lagu
                                     </td>
 
                                     <td class="py-14 px-16 sm:px-20 whitespace-nowrap">
-                                        @if ($artist->songs_count > 0)
+                                        @if ($itemArtis->songs_count > 0)
                                             <span class="inline-flex items-center px-10 py-4 rounded-full text-caption font-medium border border-accent/40 bg-accent-soft-bg text-accent-soft-text">
                                                 Dipakai di Lagu
                                             </span>
@@ -203,8 +203,8 @@
                                             <button
                                                 type="button"
                                                 @click="openEdit({
-                                                    id: {{ $artist->id }},
-                                                    name: @js($artist->name)
+                                                    id: {{ $itemArtis->id }},
+                                                    name: @js($itemArtis->name)
                                                 })"
                                                 class="h-[32px] px-12 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium inline-flex items-center gap-6 transition-colors cursor-pointer"
                                             >
@@ -212,11 +212,11 @@
                                                 <span>Edit</span>
                                             </button>
 
-                                            @if ($artist->songs_count > 0)
+                                            @if ($itemArtis->songs_count > 0)
                                                 <button
                                                     type="button"
                                                     disabled
-                                                    title="Tidak dapat dihapus karena masih digunakan pada {{ $artist->songs_count }} lagu"
+                                                    title="Tidak dapat dihapus karena masih digunakan pada {{ $itemArtis->songs_count }} lagu"
                                                     class="h-[32px] px-12 rounded-sm bg-error-tint/40 border border-error/20 text-error/60 text-caption font-medium inline-flex items-center gap-6 opacity-50 cursor-not-allowed"
                                                 >
                                                     <x-icon name="trash" class="w-icon-chip h-icon-chip" />
@@ -226,8 +226,8 @@
                                                 <button
                                                     type="button"
                                                     @click="openDelete({
-                                                        id: {{ $artist->id }},
-                                                        name: @js($artist->name)
+                                                        id: {{ $itemArtis->id }},
+                                                        name: @js($itemArtis->name)
                                                     })"
                                                     class="h-[32px] px-12 rounded-sm bg-error-tint/70 hover:bg-error-tint border border-error/30 text-error text-caption font-medium inline-flex items-center gap-6 transition-colors cursor-pointer"
                                                 >
@@ -248,12 +248,12 @@
                     <div class="w-[44px] h-[44px] rounded-md bg-surface-2 border border-subtle flex items-center justify-center text-ink-tertiary mx-auto mb-12">
                         <x-icon name="disc" class="w-icon-nav h-icon-nav" />
                     </div>
-                    @if ($searchKeyword !== '')
+                    @if ($kataKunciPencarian !== '')
                         <h2 class="text-title font-medium text-ink">
                             Artis tidak ditemukan
                         </h2>
                         <p class="text-body text-ink-secondary mt-6">
-                            Tidak ada artis yang cocok dengan kata kunci "{{ $searchKeyword }}".
+                            Tidak ada artis yang cocok dengan kata kunci "{{ $kataKunciPencarian }}".
                         </p>
                         <div class="mt-16">
                             <a
@@ -286,7 +286,7 @@
         </div>
 
         <!-- Pagination -->
-        <x-pagination :paginator="$artists" />
+        <x-pagination :paginator-data="$daftarArtis" />
 
         <!-- Modal Tambah Artis -->
         <div
@@ -327,13 +327,13 @@
                                 id="create_artist_name"
                                 type="text"
                                 name="name"
-                                value="{{ $initialCreateName }}"
+                                value="{{ $namaTambahAwal }}"
                                 required
                                 maxlength="120"
                                 placeholder="contoh: Sheila on 7"
                                 class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-body transition-colors"
                             >
-                            @if ($initialModal === 'create')
+                            @if ($modalAwal === 'create')
                                 @error('name')
                                     <p class="text-caption text-error">{{ $message }}</p>
                                 @enderror
@@ -410,7 +410,7 @@
                                 placeholder="contoh: Sheila on 7"
                                 class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-body transition-colors"
                             >
-                            @if ($initialModal === 'edit')
+                            @if ($modalAwal === 'edit')
                                 @error('name')
                                     <p class="text-caption text-error">{{ $message }}</p>
                                 @enderror

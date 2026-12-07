@@ -26,21 +26,21 @@ class ChordController extends Controller
         }
 
         // Paginate 25 kartu per halaman
-        $chords = $queryChord->orderBy('name')->paginate(25)->withQueryString();
+        $daftarChord = $queryChord->orderBy('name')->paginate(25)->withQueryString();
 
         // Chord yang sedang terpilih untuk panel kanan
-        $selectedChord = null;
+        $chordTerpilih = null;
         if ($request->filled('selected')) {
-            $selectedChord = Chord::with('diagrams')->find($request->input('selected'));
+            $chordTerpilih = Chord::with('diagrams')->find($request->input('selected'));
         }
 
-        if (!$selectedChord && $chords->count() > 0) {
-            $selectedChord = $chords->first();
-        } elseif (!$selectedChord) {
-            $selectedChord = Chord::with('diagrams')->first();
+        if (!$chordTerpilih && $daftarChord->count() > 0) {
+            $chordTerpilih = $daftarChord->first();
+        } elseif (!$chordTerpilih) {
+            $chordTerpilih = Chord::with('diagrams')->first();
         }
 
-        return view('chords.index', compact('chords', 'selectedChord'));
+        return view('chords.index', compact('daftarChord', 'chordTerpilih'));
     }
 
     /**

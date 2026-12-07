@@ -358,7 +358,7 @@ test('transpose sesi di timeline player tidak mengubah data default_key lagu di 
 
     expect($this->publicSong->default_key)->toEqual('C');
 
-    $response = $this->get(route('songs.timeline', ['song' => $this->publicSong, 'transpose' => 2]));
+    $response = $this->get(route('songs.timeline', ['lagu' => $this->publicSong, 'transpose' => 2]));
     $response->assertStatus(200);
 
     $data = $response->json();

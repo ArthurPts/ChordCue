@@ -1,11 +1,11 @@
 <x-app-layout>
     @php
-        $isAdmin = auth()->check() && auth()->user()->role === 'admin';
-        $initialChordJson = $selectedChord ? [
-            'id' => $selectedChord->id,
-            'name' => $selectedChord->name,
-            'pronunciation' => $selectedChord->pronunciation,
-            'diagram_url' => $selectedChord->diagram_url,
+        $apakahAdmin = auth()->check() && auth()->user()->role === 'admin';
+        $jsonChordAwal = $chordTerpilih ? [
+            'id' => $chordTerpilih->id,
+            'name' => $chordTerpilih->name,
+            'pronunciation' => $chordTerpilih->pronunciation,
+            'diagram_url' => $chordTerpilih->diagram_url,
         ] : null;
     @endphp
 
@@ -13,7 +13,7 @@
         x-data="{
             showCreateModal: false,
             showEditModal: false,
-            selectedChord: @js($initialChordJson),
+            selectedChord: @js($jsonChordAwal),
             selectChord(chord) {
                 this.selectedChord = chord;
             }
@@ -37,8 +37,8 @@
             @if ($errors->any())
                 <div class="mb-20 p-12 bg-error-tint/80 border border-error/40 text-error text-xs sm:text-sm">
                     <ul class="list-disc list-inside space-y-1">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
+                        @foreach ($errors->all() as $pesanGalat)
+                            <li>{{ $pesanGalat }}</li>
                         @endforeach
                     </ul>
                 </div>
@@ -84,7 +84,7 @@
                     </form>
 
                     {{-- Admin Mode: + Tambah Chord Button --}}
-                    @if ($isAdmin)
+                    @if ($apakahAdmin)
                         <button
                             type="button"
                             @click="showCreateModal = true"
@@ -101,19 +101,19 @@
             <div class="flex flex-col lg:flex-row gap-24 lg:gap-32 items-start">
                 {{-- Left Column: Chord Cards Grid (25 Chords) --}}
                 <div class="w-full lg:w-[62%] xl:w-[68%]">
-                    @if ($chords->count() > 0)
+                    @if ($daftarChord->count() > 0)
                         {{-- 5-Column Grid --}}
                         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-10 sm:gap-12">
-                            @foreach ($chords as $chord)
+                            @foreach ($daftarChord as $itemChord)
                                 <x-chords.chord-card
-                                    :chord="$chord"
-                                    :selected="$selectedChord && $selectedChord->id === $chord->id"
+                                    :item-chord="$itemChord"
+                                    :selected="$chordTerpilih && $chordTerpilih->id === $itemChord->id"
                                 />
                             @endforeach
                         </div>
 
                         {{-- Pagination (Rendered as Fixed Footer) --}}
-                        <x-pagination :paginator="$chords" />
+                        <x-pagination :paginator-data="$daftarChord" />
                     @else
                         {{-- Empty State --}}
                         <div class="p-32 bg-surface-1 border border-subtle rounded-lg text-center max-w-[460px] mx-auto">
@@ -149,19 +149,19 @@
                                     class="text-[36px] sm:text-[44px] font-extrabold text-ink tracking-tight font-mono leading-none"
                                     x-text="selectedChord ? selectedChord.name : '—'"
                                 >
-                                    {{ $selectedChord?->name ?? '—' }}
+                                    {{ $chordTerpilih?->name ?? '—' }}
                                 </h2>
                                 <p
                                     class="text-xs sm:text-sm text-ink-secondary mt-4 font-normal"
                                     x-show="selectedChord && selectedChord.pronunciation"
                                     x-text="selectedChord ? selectedChord.pronunciation : ''"
                                 >
-                                    {{ $selectedChord?->pronunciation }}
+                                    {{ $chordTerpilih?->pronunciation }}
                                 </p>
                             </div>
 
                             {{-- Admin Edit Button --}}
-                            @if ($isAdmin)
+                            @if ($apakahAdmin)
                                 <template x-if="selectedChord">
                                     <button
                                         type="button"
@@ -200,7 +200,7 @@
         </div>
 
         {{-- Admin Modals --}}
-        @if ($isAdmin)
+        @if ($apakahAdmin)
             <x-chords.create-chord-modal />
             <x-chords.edit-chord-modal />
         @endif

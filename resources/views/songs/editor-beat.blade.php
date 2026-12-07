@@ -1,13 +1,13 @@
 <x-app-layout>
     <div
-        x-data="beatEditor(@js($editorData))"
+        x-data="beatEditor(@js($dataEditor))"
         class="max-w-content mx-auto w-full px-16 py-12 pb-[64px] space-y-12"
     >
         @include('songs.partials.editor-top-panel', [
-            'mode'       => 'beat',
-            'song'       => $song,
-            'artists'    => $artists,
-            'categories' => $categories,
+            'modeEditor'     => 'beat',
+            'lagu'           => $lagu,
+            'daftarArtis'    => $daftarArtis,
+            'daftarKategori' => $daftarKategori,
         ])
 
         <!-- Tata Letak Utama Beat Editor: Kiri = Section + Baris + Grid Birama Berlapis (§7.2), Kanan = Pustaka Chord + Belum Digunakan -->
@@ -23,7 +23,7 @@
                         </p>
                         <div class="pt-4">
                             <a
-                                href="{{ route('songs.editor.simple', $song) }}"
+                                href="{{ route('songs.editor.simple', $lagu) }}"
                                 class="h-[36px] px-16 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-caption font-medium inline-flex items-center gap-6 transition-colors"
                             >
                                 <x-icon name="pencil" class="w-icon-chip h-icon-chip" />
@@ -162,8 +162,8 @@
             </div>
 
             @include('songs.partials.editor-chord-sidebar', [
-                'mode' => 'beat',
-                'hint' => 'Seret chord ke kotak beat',
+                'modeEditor'     => 'beat',
+                'petunjukEditor' => 'Seret chord ke kotak beat',
             ])
         </div>
 

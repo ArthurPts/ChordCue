@@ -45,9 +45,9 @@
                             class="w-full h-[38px] bg-surface-2 border border-subtle rounded-lg px-12 pr-[34px] text-ink-secondary focus:text-ink text-xs sm:text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent cursor-pointer transition-colors"
                         >
                             <option value="">Semua Artis</option>
-                            @foreach ($artists as $artist)
-                                <option value="{{ $artist->id }}" {{ request('artist_id') == $artist->id ? 'selected' : '' }}>
-                                    {{ $artist->name }}
+                            @foreach ($daftarArtis as $itemArtis)
+                                <option value="{{ $itemArtis->id }}" {{ request('artist_id') == $itemArtis->id ? 'selected' : '' }}>
+                                    {{ $itemArtis->name }}
                                 </option>
                             @endforeach
                         </select>
@@ -67,9 +67,9 @@
                             class="w-full h-[38px] bg-surface-2 border border-subtle rounded-lg px-12 pr-[34px] text-ink-secondary focus:text-ink text-xs sm:text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent cursor-pointer transition-colors"
                         >
                             <option value="">Semua Genre</option>
-                            @foreach ($genres as $genre)
-                                <option value="{{ $genre->id }}" {{ request('genre') == $genre->id ? 'selected' : '' }}>
-                                    {{ $genre->name }}
+                            @foreach ($daftarGenre as $itemGenre)
+                                <option value="{{ $itemGenre->id }}" {{ request('genre') == $itemGenre->id ? 'selected' : '' }}>
+                                    {{ $itemGenre->name }}
                                 </option>
                             @endforeach
                         </select>
@@ -89,9 +89,9 @@
                             class="w-full h-[38px] bg-surface-2 border border-subtle rounded-lg px-12 pr-[34px] text-ink-secondary focus:text-ink text-xs sm:text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent cursor-pointer transition-colors"
                         >
                             <option value="">Semua Mood</option>
-                            @foreach ($moods as $mood)
-                                <option value="{{ $mood->id }}" {{ request('mood') == $mood->id ? 'selected' : '' }}>
-                                    {{ $mood->name }}
+                            @foreach ($daftarMood as $itemMood)
+                                <option value="{{ $itemMood->id }}" {{ request('mood') == $itemMood->id ? 'selected' : '' }}>
+                                    {{ $itemMood->name }}
                                 </option>
                             @endforeach
                         </select>
@@ -111,9 +111,9 @@
                             class="w-full h-[38px] bg-surface-2 border border-subtle rounded-lg px-12 pr-[34px] text-ink-secondary focus:text-ink text-xs sm:text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent cursor-pointer transition-colors"
                         >
                             <option value="">Semua Lokasi</option>
-                            @foreach ($locations as $loc)
-                                <option value="{{ $loc->id }}" {{ request('location') == $loc->id ? 'selected' : '' }}>
-                                    {{ $loc->name }}
+                            @foreach ($daftarLokasi as $itemLokasi)
+                                <option value="{{ $itemLokasi->id }}" {{ request('location') == $itemLokasi->id ? 'selected' : '' }}>
+                                    {{ $itemLokasi->name }}
                                 </option>
                             @endforeach
                         </select>
@@ -127,10 +127,10 @@
 
         <!-- Song Cards Grid: Balanced Spacing & Proportions -->
         <div class="mt-24">
-            @if (isset($songs) && $songs->count() > 0)
+            @if (isset($daftarLagu) && $daftarLagu->count() > 0)
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-16 md:gap-20">
-                    @foreach ($songs as $song)
-                        <x-songs.song-card :song="$song" />
+                    @foreach ($daftarLagu as $itemLagu)
+                        <x-songs.song-card :lagu="$itemLagu" />
                     @endforeach
                 </div>
             @elseif (request()->hasAny(['q', 'artist_id', 'genre', 'mood', 'location']))
@@ -148,7 +148,7 @@
                 </div>
             @else
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-16 md:gap-20">
-                    @for ($i = 0; $i < 6; $i++)
+                    @for ($indeksPlaceholder = 0; $indeksPlaceholder < 6; $indeksPlaceholder++)
                         <x-songs.song-card />
                     @endfor
                 </div>
@@ -157,7 +157,7 @@
 
         <!-- Pagination Section -->
         <div class="mt-28 mb-12 flex justify-center">
-            <x-pagination :paginator="$songs ?? null" />
+            <x-pagination :paginator-data="$daftarLagu ?? null" />
         </div>
     </div>
 </x-app-layout>

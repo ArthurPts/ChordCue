@@ -1,13 +1,13 @@
 <x-app-layout>
     <div
-        x-data="simpleEditor(@js($editorData))"
+        x-data="simpleEditor(@js($dataEditor))"
         class="max-w-content mx-auto w-full px-16 py-12 pb-[64px] space-y-12"
     >
         @include('songs.partials.editor-top-panel', [
-            'mode'       => 'simple',
-            'song'       => $song,
-            'artists'    => $artists,
-            'categories' => $categories,
+            'modeEditor'     => 'simple',
+            'lagu'           => $lagu,
+            'daftarArtis'    => $daftarArtis,
+            'daftarKategori' => $daftarKategori,
         ])
 
         <!-- Tata Letak Utama Sesuai Gambar Referensi: Kiri = Area Lirik & Section, Kanan = Pustaka Chord + Chord Belum Digunakan -->
@@ -274,8 +274,8 @@
             </div>
 
             @include('songs.partials.editor-chord-sidebar', [
-                'mode' => 'simple',
-                'hint' => 'Seret chord ke atas huruf lirik',
+                'modeEditor'     => 'simple',
+                'petunjukEditor' => 'Seret chord ke atas huruf lirik',
             ])
         </div>
 

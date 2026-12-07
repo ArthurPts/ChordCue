@@ -11,19 +11,19 @@
     <div class="flex flex-wrap items-center gap-8">
         <!-- Switch Mode Editor (Simple Editor <-> Beat Editor) -->
         <div class="inline-flex items-center gap-4 p-4 rounded-md bg-surface-1 border border-subtle">
-            @if ($mode === 'simple')
+            @if ($modeEditor === 'simple')
                 <span class="h-[28px] px-10 rounded-sm bg-accent text-accent-on font-medium text-caption inline-flex items-center">
                     Simple Editor
                 </span>
                 <a
-                    href="{{ route('songs.editor.beat', $song) }}"
+                    href="{{ route('songs.editor.beat', $lagu) }}"
                     class="h-[28px] px-10 rounded-sm text-ink-secondary hover:text-ink hover:bg-surface-2 font-medium text-caption inline-flex items-center transition-colors"
                 >
                     Beat Editor
                 </a>
             @else
                 <a
-                    href="{{ route('songs.editor.simple', $song) }}"
+                    href="{{ route('songs.editor.simple', $lagu) }}"
                     class="h-[28px] px-10 rounded-sm text-ink-secondary hover:text-ink hover:bg-surface-2 font-medium text-caption inline-flex items-center transition-colors"
                 >
                     Simple Editor
@@ -36,7 +36,7 @@
 
         <!-- Buka Player -->
         <a
-            href="{{ route('songs.show', $song) }}"
+            href="{{ route('songs.show', $lagu) }}"
             class="h-[32px] px-12 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium inline-flex items-center gap-6 transition-colors"
         >
             <x-icon name="play" class="w-icon-chip h-icon-chip text-accent" />
@@ -49,7 +49,7 @@
 <section class="bg-surface-1 border border-subtle rounded-lg p-12 space-y-10">
     <div class="flex flex-wrap items-center justify-between gap-8 pb-8 border-b border-subtle">
         <h1 class="text-body font-medium text-ink">
-            {{ $mode === 'beat' ? 'Editor Beat' : 'Editor Simple' }}
+            {{ $modeEditor === 'beat' ? 'Editor Beat' : 'Editor Simple' }}
         </h1>
 
         <div class="flex flex-wrap items-center gap-8">
@@ -101,8 +101,8 @@
                     placeholder="Nama artist"
                 >
                 <datalist id="editor-artists-list">
-                    @foreach ($artists as $artist)
-                        <option value="{{ $artist->name }}"></option>
+                    @foreach ($daftarArtis as $itemArtis)
+                        <option value="{{ $itemArtis->name }}"></option>
                     @endforeach
                 </datalist>
             </div>
@@ -367,31 +367,31 @@
                 class="p-10 rounded-md bg-surface-2 border border-subtle space-y-8"
             >
                 @php
-                    $categoryGroups = [
+                    $kelompokKategori = [
                         'genre'    => 'Genre',
                         'mood'     => 'Mood',
                         'location' => 'Wilayah',
                     ];
                 @endphp
 
-                @foreach ($categoryGroups as $groupType => $groupLabel)
+                @foreach ($kelompokKategori as $tipeKelompok => $labelKelompok)
                     @php
-                        $groupItems = $categories->where('type', $groupType);
+                        $daftarItemKelompok = $daftarKategori->where('type', $tipeKelompok);
                     @endphp
-                    @if ($groupItems->isNotEmpty())
+                    @if ($daftarItemKelompok->isNotEmpty())
                         <div class="flex flex-col sm:flex-row sm:items-start gap-8">
                             <span class="w-[64px] shrink-0 text-caption font-medium text-ink-secondary pt-4">
-                                {{ $groupLabel }}
+                                {{ $labelKelompok }}
                             </span>
                             <div class="flex flex-wrap gap-6">
-                                @foreach ($groupItems as $category)
+                                @foreach ($daftarItemKelompok as $itemKategori)
                                     <button
                                         type="button"
-                                        @click="toggleCategory({{ $category->id }})"
-                                        :class="hasCategory({{ $category->id }}) ? 'bg-accent border-accent text-accent-on font-medium' : 'bg-surface-1 hover:bg-surface-3 border-subtle text-ink-secondary hover:text-ink'"
+                                        @click="toggleCategory({{ $itemKategori->id }})"
+                                        :class="hasCategory({{ $itemKategori->id }}) ? 'bg-accent border-accent text-accent-on font-medium' : 'bg-surface-1 hover:bg-surface-3 border-subtle text-ink-secondary hover:text-ink'"
                                         class="h-[28px] px-8 rounded-sm border text-caption inline-flex items-center transition-colors cursor-pointer"
                                     >
-                                        {{ $category->name }}
+                                        {{ $itemKategori->name }}
                                     </button>
                                 @endforeach
                             </div>

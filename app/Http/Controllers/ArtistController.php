@@ -20,29 +20,29 @@ class ArtistController extends Controller
     public function index(Request $request): View
     {
         // 1. Otorisasi & Validasi Input
-        $searchKeyword = trim((string) $request->input('q', ''));
+        $kataKunciPencarian = trim((string) $request->input('q', ''));
 
         // 2. Query Database
-        $totalArtists = Artist::count();
-        $usedArtistsCount = Artist::has('songs')->count();
+        $totalArtis = Artist::count();
+        $jumlahArtisTerpakai = Artist::has('songs')->count();
 
         $queryArtis = Artist::withCount('songs');
 
-        if ($searchKeyword !== '') {
-            $queryArtis->where('name', 'like', '%' . $searchKeyword . '%');
+        if ($kataKunciPencarian !== '') {
+            $queryArtis->where('name', 'like', '%' . $kataKunciPencarian . '%');
         }
 
-        $artists = $queryArtis
+        $daftarArtis = $queryArtis
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
 
         // 3. Response / Render View
         return view('admin.artists.index', [
-            'artists'          => $artists,
-            'totalArtists'     => $totalArtists,
-            'usedArtistsCount' => $usedArtistsCount,
-            'searchKeyword'    => $searchKeyword,
+            'daftarArtis'          => $daftarArtis,
+            'totalArtis'           => $totalArtis,
+            'jumlahArtisTerpakai'  => $jumlahArtisTerpakai,
+            'kataKunciPencarian'   => $kataKunciPencarian,
         ]);
     }
 
@@ -83,10 +83,10 @@ class ArtistController extends Controller
      * Memperbarui nama artis yang sudah ada.
      *
      * Fungsi ini digunakan pada:
-     * - Route: PUT /admin/artists/{artist} (admin.artists.update)
+     * - Route: PUT /admin/artists/{artis} (admin.artists.update)
      * - resources/views/admin/artists/index.blade.php
      */
-    public function update(Request $request, Artist $artist): RedirectResponse
+    public function update(Request $request, Artist $artis): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input
         $request->merge([
@@ -94,7 +94,7 @@ class ArtistController extends Controller
         ]);
 
         $inputTervalidasi = $request->validate([
-            'name' => ['required', 'string', 'max:120', Rule::unique('artists', 'name')->ignore($artist->id)],
+            'name' => ['required', 'string', 'max:120', Rule::unique('artists', 'name')->ignore($artis->id)],
         ], [
             'name.required' => 'Nama artis wajib diisi.',
             'name.max'      => 'Nama artis maksimal 120 karakter.',
@@ -102,35 +102,35 @@ class ArtistController extends Controller
         ]);
 
         // 2. Query Database
-        $artist->update([
+        $artis->update([
             'name' => $inputTervalidasi['name'],
         ]);
 
         // 3. Response / Render View
         return redirect()
             ->route('admin.artists.index')
-            ->with('status', "Artis \"{$artist->name}\" berhasil diperbarui.");
+            ->with('status', "Artis \"{$artis->name}\" berhasil diperbarui.");
     }
 
     /**
      * Menghapus artis jika tidak lagi digunakan oleh lagu mana pun (§5.11 & §6.2 RESTRICT).
      *
      * Fungsi ini digunakan pada:
-     * - Route: DELETE /admin/artists/{artist} (admin.artists.destroy)
+     * - Route: DELETE /admin/artists/{artis} (admin.artists.destroy)
      * - resources/views/admin/artists/index.blade.php
      */
-    public function destroy(Artist $artist): RedirectResponse
+    public function destroy(Artist $artis): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input & 2. Query Database
-        $jumlahLagu = $artist->songs()->count();
+        $jumlahLagu = $artis->songs()->count();
         if ($jumlahLagu > 0) {
             return redirect()
                 ->route('admin.artists.index')
-                ->with('error', "Artis \"{$artist->name}\" tidak dapat dihapus karena masih digunakan pada {$jumlahLagu} lagu.");
+                ->with('error', "Artis \"{$artis->name}\" tidak dapat dihapus karena masih digunakan pada {$jumlahLagu} lagu.");
         }
 
-        $namaArtis = $artist->name;
-        $artist->delete();
+        $namaArtis = $artis->name;
+        $artis->delete();
 
         // 3. Response / Render View
         return redirect()

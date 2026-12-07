@@ -19,13 +19,13 @@ class SongSectionController extends Controller
      * Menambahkan section baru ke dalam lagu.
      *
      * Fungsi ini digunakan pada:
-     * - Route: POST /songs/{song}/sections (songs.sections.store)
+     * - Route: POST /songs/{lagu}/sections (songs.sections.store)
      * - resources/views/songs/editor-simple.blade.php
      */
-    public function store(Request $request, Song $song): JsonResponse
+    public function store(Request $request, Song $lagu): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('update', $song);
+        Gate::authorize('update', $lagu);
 
         $inputTervalidasi = $request->validate([
             'name'     => ['required', 'string', 'max:120'],
@@ -38,10 +38,10 @@ class SongSectionController extends Controller
         ]);
 
         // 2. Query Database
-        $sectionTersimpan = DB::transaction(function () use ($song, $inputTervalidasi) {
-            Song::where('id', $song->id)->lockForUpdate()->first();
+        $sectionTersimpan = DB::transaction(function () use ($lagu, $inputTervalidasi) {
+            Song::where('id', $lagu->id)->lockForUpdate()->first();
 
-            $daftarSectionAda = SongSection::where('song_id', $song->id)
+            $daftarSectionAda = SongSection::where('song_id', $lagu->id)
                 ->orderBy('sequence')
                 ->orderBy('id')
                 ->get()
@@ -53,7 +53,7 @@ class SongSectionController extends Controller
             $urutanTarget = max(1, min($urutanDiminta, count($daftarSectionAda) + 1));
 
             $sectionBaru = SongSection::create([
-                'song_id'  => $song->id,
+                'song_id'  => $lagu->id,
                 'name'     => trim($inputTervalidasi['name']),
                 'sequence' => $urutanTarget,
             ]);

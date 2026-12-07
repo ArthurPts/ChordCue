@@ -1,41 +1,41 @@
 <x-app-layout>
     @php
-        $initialOffsetFloat = $song->backing_track_offset !== null ? (float) $song->backing_track_offset : 0.0;
-        $initialOffsetMs = (int) round($initialOffsetFloat * 1000);
-        if ($initialOffsetMs === 0) {
-            $initialOffsetFormatted = '0 ms (0.000s)';
+        $offsetAwalDetik = $lagu->backing_track_offset !== null ? (float) $lagu->backing_track_offset : 0.0;
+        $offsetAwalMs = (int) round($offsetAwalDetik * 1000);
+        if ($offsetAwalMs === 0) {
+            $teksOffsetAwal = '0 ms (0.000s)';
         } else {
-            $sign = $initialOffsetMs > 0 ? '+' : '-';
-            $initialOffsetFormatted = $sign . abs($initialOffsetMs) . ' ms (' . $sign . number_format(abs($initialOffsetFloat), 3, '.', '') . 's)';
+            $tandaOffset = $offsetAwalMs > 0 ? '+' : '-';
+            $teksOffsetAwal = $tandaOffset . abs($offsetAwalMs) . ' ms (' . $tandaOffset . number_format(abs($offsetAwalDetik), 3, '.', '') . 's)';
         }
-        $cueMarginMs = (int) config('chordcue.cue_margin_ms', 1000);
-        $speechSilenceThresholdDb = (float) config('chordcue.speech_silence_threshold_db', -40.0);
-        $chordCueTrimMs = (int) config('chordcue.chord_cue_trim_ms', 0);
-        $playerPollIntervalSeconds = max(1, (int) config('chordcue.player_poll_interval_seconds', 3));
-        $playerPollTimeoutSeconds = max(1, (int) config('chordcue.player_poll_timeout_seconds', 60));
-        $displayArtist = ($song->artist && trim((string) $song->artist->name) !== '')
-            ? $song->artist->name
+        $marginAbaAbaMs = (int) config('chordcue.cue_margin_ms', 1000);
+        $ambangSunyiSuaraDb = (float) config('chordcue.speech_silence_threshold_db', -40.0);
+        $potongAbaAbaChordMs = (int) config('chordcue.chord_cue_trim_ms', 0);
+        $intervalPollingDetik = max(1, (int) config('chordcue.player_poll_interval_seconds', 3));
+        $batasPollingDetik = max(1, (int) config('chordcue.player_poll_timeout_seconds', 60));
+        $tampilanArtis = ($lagu->artist && trim((string) $lagu->artist->name) !== '')
+            ? $lagu->artist->name
             : '-';
-        $displayDefaultKey = ($song->default_key !== null && trim((string) $song->default_key) !== '')
-            ? $song->default_key
+        $tampilanKunciDasar = ($lagu->default_key !== null && trim((string) $lagu->default_key) !== '')
+            ? $lagu->default_key
             : '-';
     @endphp
 
     <div
         x-data="chordsheetPlayer({
-            songId: {{ $song->id }},
-            songBpm: {{ $song->bpm ?? 80 }},
-            cueMarginMs: {{ $cueMarginMs }},
-            speechSilenceThresholdDb: {{ $speechSilenceThresholdDb }},
-            chordCueTrimMs: {{ $chordCueTrimMs }},
-            pollIntervalSeconds: {{ $playerPollIntervalSeconds }},
-            pollTimeoutSeconds: {{ $playerPollTimeoutSeconds }},
-            initialKey: @js($displayDefaultKey),
-            hasInitialBackingTrack: {{ $song->backing_track_path ? 'true' : 'false' }},
-            initialBackingOffset: {{ $initialOffsetFloat }},
-            initialTimeSigNum: {{ $song->time_signature_numerator ?? 4 }},
-            initialTimeSigDen: {{ $song->time_signature_denominator ?? 4 }},
-            hasInitialLyrics: {{ $song->sections->filter(fn($s) => $s->lines->isNotEmpty())->isNotEmpty() ? 'true' : 'false' }}
+            songId: {{ $lagu->id }},
+            songBpm: {{ $lagu->bpm ?? 80 }},
+            cueMarginMs: {{ $marginAbaAbaMs }},
+            speechSilenceThresholdDb: {{ $ambangSunyiSuaraDb }},
+            chordCueTrimMs: {{ $potongAbaAbaChordMs }},
+            pollIntervalSeconds: {{ $intervalPollingDetik }},
+            pollTimeoutSeconds: {{ $batasPollingDetik }},
+            initialKey: @js($tampilanKunciDasar),
+            hasInitialBackingTrack: {{ $lagu->backing_track_path ? 'true' : 'false' }},
+            initialBackingOffset: {{ $offsetAwalDetik }},
+            initialTimeSigNum: {{ $lagu->time_signature_numerator ?? 4 }},
+            initialTimeSigDen: {{ $lagu->time_signature_denominator ?? 4 }},
+            hasInitialLyrics: {{ $lagu->sections->filter(fn($sectionCek) => $sectionCek->lines->isNotEmpty())->isNotEmpty() ? 'true' : 'false' }}
         })"
         @backing-track-offset-updated.window="setOffset($event.detail.offset)"
         class="max-w-content mx-auto w-full px-16 sm:px-24 py-24 sm:py-32 pb-[88px]"
@@ -51,10 +51,10 @@
                     <span>Kembali ke Katalog Lagu</span>
                 </a>
 
-                @can('update', $song)
+                @can('update', $lagu)
                     <div class="flex items-center gap-8">
                         <a
-                            href="{{ route('songs.editor.simple', $song) }}"
+                            href="{{ route('songs.editor.simple', $lagu) }}"
                             class="h-[32px] px-14 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium inline-flex items-center gap-6 transition-colors"
                         >
                             <x-icon name="pencil" class="w-icon-chip h-icon-chip text-ink-secondary" />
@@ -137,7 +137,7 @@
                 <div class="lg:col-span-6 space-y-6">
                     <div class="flex items-center justify-between text-caption">
                         <label for="player-session-bpm-range" class="font-medium text-ink-secondary">Tempo Sesi (BPM)</label>
-                        <span class="font-mono text-ink-tertiary">40 - 240 · Bawaan: {{ $song->bpm ?? 80 }} BPM</span>
+                        <span class="font-mono text-ink-tertiary">40 - 240 · Bawaan: {{ $lagu->bpm ?? 80 }} BPM</span>
                     </div>
 
                     <div class="flex items-center gap-8">
@@ -168,7 +168,7 @@
                             <progress
                                 class="ui-progress"
                                 max="200"
-                                value="{{ max(0, ($song->bpm ?? 80) - 40) }}"
+                                value="{{ max(0, ($lagu->bpm ?? 80) - 40) }}"
                                 :value="Math.max(0, sessionBpm - 40)"
                             ></progress>
                             <input
@@ -177,7 +177,7 @@
                                 type="range"
                                 min="40"
                                 max="240"
-                                value="{{ $song->bpm ?? 80 }}"
+                                value="{{ $lagu->bpm ?? 80 }}"
                                 x-model.number="sessionBpm"
                                 @input="setBpm($event.target.value)"
                                 :disabled="isPlaying"
@@ -351,14 +351,14 @@
             <div>
                 <div class="flex items-center gap-8 flex-wrap">
                     <h1 class="text-display font-medium text-ink">
-                        {{ $song->title }}
+                        {{ $lagu->title }}
                     </h1>
-                    <span class="rounded-full px-10 py-4 text-caption font-medium border {{ $song->visibility === 'public' ? 'border-accent/40 bg-accent-soft-bg text-accent-soft-text' : 'border-subtle bg-surface-2 text-ink-tertiary' }}">
-                        {{ $song->visibility === 'public' ? 'Publik' : 'Privat' }}
+                    <span class="rounded-full px-10 py-4 text-caption font-medium border {{ $lagu->visibility === 'public' ? 'border-accent/40 bg-accent-soft-bg text-accent-soft-text' : 'border-subtle bg-surface-2 text-ink-tertiary' }}">
+                        {{ $lagu->visibility === 'public' ? 'Publik' : 'Privat' }}
                     </span>
                 </div>
                 <p class="text-body text-ink-secondary font-medium mt-4">
-                    {{ $displayArtist }}
+                    {{ $tampilanArtis }}
                 </p>
             </div>
 
@@ -367,27 +367,27 @@
                 <!-- Nada Dasar -->
                 <div class="bg-surface-2 border border-subtle rounded-sm px-12 py-6 text-caption flex items-center gap-6">
                     <span class="text-ink-tertiary font-medium">Nada:</span>
-                    <span class="font-mono font-medium text-ink text-body" x-text="displayKey">{{ $displayDefaultKey }}</span>
+                    <span class="font-mono font-medium text-ink text-body" x-text="displayKey">{{ $tampilanKunciDasar }}</span>
                 </div>
 
                 <!-- BPM Lagu Asli -->
                 <div class="bg-surface-2 border border-subtle rounded-sm px-12 py-6 text-caption flex items-center gap-6">
                     <x-icon name="metronome" class="w-icon-chip h-icon-chip text-ink-secondary shrink-0" />
-                    <span class="font-mono font-medium text-ink">{{ $song->bpm ?? 80 }} <span class="text-ink-tertiary">BPM</span></span>
+                    <span class="font-mono font-medium text-ink">{{ $lagu->bpm ?? 80 }} <span class="text-ink-tertiary">BPM</span></span>
                 </div>
 
                 <!-- Birama -->
                 <div class="bg-surface-2 border border-subtle rounded-sm px-12 py-6 text-caption flex items-center gap-6">
                     <span class="text-ink-tertiary font-medium">Birama:</span>
-                    <span class="font-mono font-medium text-ink">{{ $song->time_signature_numerator ?? 4 }}/{{ $song->time_signature_denominator ?? 4 }}</span>
+                    <span class="font-mono font-medium text-ink">{{ $lagu->time_signature_numerator ?? 4 }}/{{ $lagu->time_signature_denominator ?? 4 }}</span>
                 </div>
 
                 <!-- Informasi Offset Backing Track (Selalu Tampil dalam ms & dtk) -->
                 <div class="bg-surface-2 border border-subtle rounded-sm px-12 py-6 text-caption flex items-center gap-6">
                     <x-icon name="disc" class="w-icon-chip h-icon-chip text-accent shrink-0" />
                     <span class="text-ink-secondary">Offset Backing Track:</span>
-                    <span class="font-mono font-medium text-ink" x-text="formattedBackingOffset">{{ $initialOffsetFormatted }}</span>
-                    @if (!$song->backing_track_path)
+                    <span class="font-mono font-medium text-ink" x-text="formattedBackingOffset">{{ $teksOffsetAwal }}</span>
+                    @if (!$lagu->backing_track_path)
                         <span class="text-ink-tertiary">(Tanpa Audio)</span>
                     @endif
                 </div>
@@ -395,7 +395,7 @@
                 <!-- Informasi Offset Aba-aba (Cue Margin Config) -->
                 <div class="bg-surface-2 border border-subtle rounded-sm px-12 py-6 text-caption flex items-center gap-6">
                     <span class="text-ink-secondary">Offset Aba-aba:</span>
-                    <span class="font-mono font-medium text-ink" x-text="cueMarginMs + ' ms'">{{ $cueMarginMs }} ms</span>
+                    <span class="font-mono font-medium text-ink" x-text="cueMarginMs + ' ms'">{{ $marginAbaAbaMs }} ms</span>
                 </div>
 
                 <!-- Status Kesiapan Audio (Hanya ditampilkan jika lagu memiliki penempatan chord) -->
@@ -444,31 +444,31 @@
         <!-- Area Chord Sheet Interaktif & Lirik Lagu -->
         <div x-ref="chordSheet" class="bg-surface-1 border border-subtle rounded-lg p-24 sm:p-32">
             @php
-                $hasSectionsWithLines = $song->sections->filter(fn($s) => $s->lines->isNotEmpty())->isNotEmpty();
+                $punyaSectionBerlirik = $lagu->sections->filter(fn($sectionCek) => $sectionCek->lines->isNotEmpty())->isNotEmpty();
             @endphp
 
-            @if ($hasSectionsWithLines)
+            @if ($punyaSectionBerlirik)
                 <!-- Render Seluruh Section & Baris Lirik (TETAP TAMPIL UTUH MESKI TANPA CHORD) -->
                 <div class="space-y-32">
-                    @foreach ($song->sections as $section)
-                        @if ($section->lines->isNotEmpty())
+                    @foreach ($lagu->sections as $itemSection)
+                        @if ($itemSection->lines->isNotEmpty())
                             <div class="space-y-16">
                                 <!-- Label Section dengan Garis Pemisah -->
                                 <div class="flex items-center gap-12">
                                     <span class="text-caption font-mono font-medium tracking-wider text-accent-soft-text bg-accent-soft-bg border border-accent/20 px-10 py-4 rounded-sm uppercase shrink-0">
-                                        {{ $section->name }}
+                                        {{ $itemSection->name }}
                                     </span>
                                     <div class="flex-1 h-[1px] bg-subtle"></div>
                                 </div>
 
                                 <!-- Baris-baris Lirik & Chord (Setiap chord terikat vertikal langsung di atas huruf lirik target) -->
                                 <div class="space-y-20">
-                                    @foreach ($section->lines as $line)
+                                    @foreach ($itemSection->lines as $itemBaris)
                                         <div>
                                             <!-- Baris Dengan Penempatan Chord -->
-                                            <template x-if="getLinePlacements({{ $line->id }}).length > 0">
+                                            <template x-if="getLinePlacements({{ $itemBaris->id }}).length > 0">
                                                 <div class="flex flex-wrap items-end gap-y-16">
-                                                    <template x-for="unit in buildLineUnitsForLine({{ $line->id }})" :key="unit.key">
+                                                    <template x-for="unit in buildLineUnitsForLine({{ $itemBaris->id }})" :key="unit.key">
                                                         <div class="inline-flex flex-col items-start max-w-full">
                                                             <template x-if="unit.placement !== null">
                                                                 <span
@@ -494,8 +494,8 @@
                                             </template>
 
                                             <!-- Baris Lirik Polos Tanpa Chord (Tetap tampil utuh & terang) -->
-                                            <template x-if="getLinePlacements({{ $line->id }}).length === 0">
-                                                <div class="font-mono text-title text-white whitespace-pre-wrap select-text leading-base">{{ $line->content }}</div>
+                                            <template x-if="getLinePlacements({{ $itemBaris->id }}).length === 0">
+                                                <div class="font-mono text-title text-white whitespace-pre-wrap select-text leading-base">{{ $itemBaris->content }}</div>
                                             </template>
                                         </div>
                                     @endforeach
@@ -513,10 +513,10 @@
                         Lagu ini belum memiliki section atau baris lirik. Silakan tambahkan lirik pada editor lagu.
                     </p>
 
-                    @can('update', $song)
+                    @can('update', $lagu)
                         <div class="mt-20">
                             <a
-                                href="{{ route('songs.editor.simple', $song) }}"
+                                href="{{ route('songs.editor.simple', $lagu) }}"
                                 class="h-[40px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-nav-title font-medium inline-flex items-center gap-6 transition-colors"
                             >
                                 <x-icon name="pencil" class="w-icon-control h-icon-control" />

@@ -50,11 +50,11 @@ test('test all filters across homepage, my-songs, admin users, admin songs', fun
     // 3. Admin Users filters
     $resUsersQ = $this->actingAs($admin)->get('/admin/users?q=ordinaryuser');
     $resUsersQ->assertStatus(200);
-    expect($resUsersQ->viewData('users')->pluck('username'))->toContain('ordinaryuser');
+    expect($resUsersQ->viewData('daftarPengguna')->pluck('username'))->toContain('ordinaryuser');
 
     $resUsersRole = $this->actingAs($admin)->get('/admin/users?role=member');
     $resUsersRole->assertStatus(200);
-    expect($resUsersRole->viewData('users')->pluck('username'))->toContain('ordinaryuser');
+    expect($resUsersRole->viewData('daftarPengguna')->pluck('username'))->toContain('ordinaryuser');
 
     // 4. Admin Songs filters
     $resSongsQ = $this->actingAs($admin)->get('/admin/songs?q=Cantik');

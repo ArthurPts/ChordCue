@@ -15,13 +15,13 @@
 
         <div class="space-y-4">
             <x-input-label for="username" value="Username" class="text-xs font-semibold text-ink-secondary" />
-            <x-text-input id="username" name="username" type="text" class="block w-full" :value="old('username', $user->username)" required autofocus autocomplete="username" placeholder="Masukkan username Anda" />
+            <x-text-input id="username" name="username" type="text" class="block w-full" :value="old('username', $pengguna->username)" required autofocus autocomplete="username" placeholder="Masukkan username Anda" />
             <x-input-error class="mt-4" :messages="$errors->get('username')" />
         </div>
 
         <div class="space-y-4">
             <x-input-label for="email" value="Email" class="text-xs font-semibold text-ink-secondary" />
-            <x-text-input id="email" name="email" type="email" class="block w-full" :value="old('email', $user->email)" required autocomplete="email" placeholder="Masukkan email Anda" />
+            <x-text-input id="email" name="email" type="email" class="block w-full" :value="old('email', $pengguna->email)" required autocomplete="email" placeholder="Masukkan email Anda" />
             <x-input-error class="mt-4" :messages="$errors->get('email')" />
         </div>
 

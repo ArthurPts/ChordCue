@@ -28,7 +28,7 @@
                 <div>
                     <span class="text-caption font-medium text-ink-secondary">Total Lagu</span>
                     <div class="mt-4 flex items-baseline gap-10">
-                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $totalSongs }}</span>
+                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $totalLagu }}</span>
                         <span class="text-caption text-ink-tertiary">Katalog sistem</span>
                     </div>
                 </div>
@@ -42,7 +42,7 @@
                 <div>
                     <span class="text-caption font-medium text-ink-secondary">Public</span>
                     <div class="mt-4 flex items-baseline gap-10">
-                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $publicSongsCount }}</span>
+                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $jumlahLaguPublik }}</span>
                         <span class="text-caption text-ink-tertiary">Akses publik</span>
                     </div>
                 </div>
@@ -56,7 +56,7 @@
                 <div>
                     <span class="text-caption font-medium text-ink-secondary">Private</span>
                     <div class="mt-4 flex items-baseline gap-10">
-                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $privateSongsCount }}</span>
+                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $jumlahLaguPrivat }}</span>
                         <span class="text-caption text-ink-tertiary">Akses pemilik</span>
                     </div>
                 </div>
@@ -98,9 +98,9 @@
                         onchange="this.form.submit()"
                         class="w-full h-[40px] bg-surface-2 border border-subtle rounded-sm px-14 pr-[36px] text-ink text-body appearance-none focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent cursor-pointer transition-colors"
                     >
-                        <option value="all" {{ ($visibility ?? 'all') === 'all' ? 'selected' : '' }}>Semua (Public &amp; Private)</option>
-                        <option value="public" {{ ($visibility ?? 'all') === 'public' ? 'selected' : '' }}>Public</option>
-                        <option value="private" {{ ($visibility ?? 'all') === 'private' ? 'selected' : '' }}>Private</option>
+                        <option value="all" {{ ($visibilitasAktif ?? 'all') === 'all' ? 'selected' : '' }}>Semua (Public &amp; Private)</option>
+                        <option value="public" {{ ($visibilitasAktif ?? 'all') === 'public' ? 'selected' : '' }}>Public</option>
+                        <option value="private" {{ ($visibilitasAktif ?? 'all') === 'private' ? 'selected' : '' }}>Private</option>
                     </select>
                     <div class="absolute inset-y-0 right-0 pr-12 flex items-center pointer-events-none text-ink-secondary">
                         <x-icon name="chevron-down" class="w-icon-control h-icon-control" />
@@ -144,39 +144,39 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-subtle/50">
-                        @forelse ($songs as $song)
+                        @forelse ($daftarLagu as $itemLagu)
                             <tr class="hover:bg-surface-2/40 transition-colors">
                                 <!-- Judul Lagu -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body font-medium text-ink">
-                                    {{ $song->title }}
+                                    {{ $itemLagu->title }}
                                 </td>
 
                                 <!-- Artis -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body text-ink-secondary">
-                                    {{ $song->artist?->name ?? 'Artis Tidak Diketahui' }}
+                                    {{ $itemLagu->artist?->name ?? 'Artis Tidak Diketahui' }}
                                 </td>
 
                                 <!-- Pemilik -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body text-ink-secondary">
                                     <div class="flex items-center gap-6">
                                         <x-icon name="user" class="w-icon-chip h-icon-chip text-ink-tertiary" />
-                                        <span>{{ $song->user?->username ?? 'Tidak Diketahui' }}</span>
+                                        <span>{{ $itemLagu->user?->username ?? 'Tidak Diketahui' }}</span>
                                     </div>
                                 </td>
 
                                 <!-- BPM -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body font-mono text-ink-secondary">
-                                    {{ $song->bpm }}
+                                    {{ $itemLagu->bpm }}
                                 </td>
 
                                 <!-- Time Signature -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body font-mono text-ink-secondary">
-                                    {{ $song->time_signature_numerator }}/{{ $song->time_signature_denominator }}
+                                    {{ $itemLagu->time_signature_numerator }}/{{ $itemLagu->time_signature_denominator }}
                                 </td>
 
                                 <!-- Visibility Badge -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap">
-                                    @if ($song->visibility === 'public')
+                                    @if ($itemLagu->visibility === 'public')
                                         <span class="inline-flex items-center gap-4 px-10 py-4 rounded-full text-caption font-medium border border-accent/40 bg-accent-soft-bg text-accent-soft-text">
                                             <x-icon name="world" class="w-icon-chip h-icon-chip" />
                                             <span>Public</span>
@@ -193,18 +193,18 @@
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-right">
                                     <div class="inline-flex items-center gap-8">
                                         <!-- Putar -->
-                                        <a href="{{ route('songs.show', $song) }}" class="h-[32px] px-12 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-caption font-medium inline-flex items-center gap-4 transition-colors">
+                                        <a href="{{ route('songs.show', $itemLagu) }}" class="h-[32px] px-12 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-caption font-medium inline-flex items-center gap-4 transition-colors">
                                             <x-icon name="play" class="w-icon-chip h-icon-chip" />
                                             <span>Putar</span>
                                         </a>
 
                                         <!-- Edit -->
-                                        <a href="{{ route('songs.editor.simple', $song) }}" class="h-[32px] px-12 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium inline-flex items-center justify-center transition-colors">
+                                        <a href="{{ route('songs.editor.simple', $itemLagu) }}" class="h-[32px] px-12 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium inline-flex items-center justify-center transition-colors">
                                             <span>Edit</span>
                                         </a>
 
                                         <!-- Hapus -->
-                                        <form method="POST" action="{{ route('songs.destroy', $song) }}" class="inline-block" onsubmit="return confirm('Apakah Anda yakin ingin menghapus lagu ini?');">
+                                        <form method="POST" action="{{ route('songs.destroy', $itemLagu) }}" class="inline-block" onsubmit="return confirm('Apakah Anda yakin ingin menghapus lagu ini?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="h-[32px] px-12 rounded-sm bg-error-tint/70 hover:bg-error-tint border border-error/30 text-error text-caption font-medium inline-flex items-center justify-center transition-colors cursor-pointer">
@@ -227,6 +227,6 @@
         </div>
 
         <!-- Fixed Pagination Floating Footer -->
-        <x-pagination :paginator="$songs" />
+        <x-pagination :paginator-data="$daftarLagu" />
     </div>
 </x-app-layout>

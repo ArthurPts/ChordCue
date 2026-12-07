@@ -217,7 +217,7 @@ test('parameter transpose menggeser nada dasar dan chord secara tepat', function
 
     // Transpose +2 semitone: Key C => D; Chord C => D; Chord Am => Bm
     $response = $this->getJson(route('songs.timeline', [
-        'song'      => $this->publicSong,
+        'lagu'      => $this->publicSong,
         'transpose' => 2,
     ]));
 
@@ -239,7 +239,7 @@ test('transpose ke chord yang belum ada otomatis membuatnya di DB dan mendispatc
     Chord::whereIn('name', ['D', 'Bm'])->delete();
 
     $response = $this->getJson(route('songs.timeline', [
-        'song'      => $this->publicSong,
+        'lagu'      => $this->publicSong,
         'transpose' => 2,
     ]));
 
@@ -279,7 +279,7 @@ test('transpose ke chord yang sudah ada di DB tetapi belum memiliki audio otomat
     );
 
     $response = $this->getJson(route('songs.timeline', [
-        'song'      => $this->publicSong,
+        'lagu'      => $this->publicSong,
         'transpose' => 2,
     ]));
 
@@ -295,15 +295,15 @@ test('transpose ke chord yang sudah ada di DB tetapi belum memiliki audio otomat
 });
 
 test('validasi menolak parameter transpose di luar rentang -11 sampai +11', function () {
-    $this->getJson(route('songs.timeline', ['song' => $this->publicSong, 'transpose' => 12]))
+    $this->getJson(route('songs.timeline', ['lagu' => $this->publicSong, 'transpose' => 12]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['transpose']);
 
-    $this->getJson(route('songs.timeline', ['song' => $this->publicSong, 'transpose' => -12]))
+    $this->getJson(route('songs.timeline', ['lagu' => $this->publicSong, 'transpose' => -12]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['transpose']);
 
-    $this->getJson(route('songs.timeline', ['song' => $this->publicSong, 'transpose' => 'bukan-angka']))
+    $this->getJson(route('songs.timeline', ['lagu' => $this->publicSong, 'transpose' => 'bukan-angka']))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['transpose']);
 });

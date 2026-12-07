@@ -14,12 +14,12 @@
                 <div class="hidden md:flex md:items-center h-full">
                     <!-- Home -->
                     @php
-                        $isHomeActive = request()->routeIs('home');
+                        $apakahBerandaAktif = request()->routeIs('home');
                     @endphp
-                    <a href="{{ route('home') }}" class="relative flex items-center gap-8 px-14 h-full text-sm font-medium transition-colors {{ $isHomeActive ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
-                        <x-icon name="home" class="w-[18px] h-[18px] {{ $isHomeActive ? 'text-accent' : 'text-ink-secondary' }}" />
+                    <a href="{{ route('home') }}" class="relative flex items-center gap-8 px-14 h-full text-sm font-medium transition-colors {{ $apakahBerandaAktif ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
+                        <x-icon name="home" class="w-[18px] h-[18px] {{ $apakahBerandaAktif ? 'text-accent' : 'text-ink-secondary' }}" />
                         <span>Home</span>
-                        @if ($isHomeActive)
+                        @if ($apakahBerandaAktif)
                             <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-accent"></div>
                         @endif
                     </a>
@@ -27,12 +27,12 @@
                     <!-- My Songs (Auth Only) -->
                     @auth
                         @php
-                            $isMySongsActive = request()->routeIs('my.songs');
+                            $apakahLaguSayaAktif = request()->routeIs('my.songs');
                         @endphp
-                        <a href="{{ route('my.songs') }}" class="relative flex items-center gap-8 px-14 h-full text-sm font-medium transition-colors {{ $isMySongsActive ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
-                            <x-icon name="music" class="w-[18px] h-[18px] {{ $isMySongsActive ? 'text-accent' : 'text-ink-secondary' }}" />
+                        <a href="{{ route('my.songs') }}" class="relative flex items-center gap-8 px-14 h-full text-sm font-medium transition-colors {{ $apakahLaguSayaAktif ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
+                            <x-icon name="music" class="w-[18px] h-[18px] {{ $apakahLaguSayaAktif ? 'text-accent' : 'text-ink-secondary' }}" />
                             <span>My Songs</span>
-                            @if ($isMySongsActive)
+                            @if ($apakahLaguSayaAktif)
                                 <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-accent"></div>
                             @endif
                         </a>
@@ -40,12 +40,12 @@
 
                     <!-- Pustaka Chord -->
                     @php
-                        $isChordsActive = request()->routeIs('chords.index');
+                        $apakahChordAktif = request()->routeIs('chords.index');
                     @endphp
-                    <a href="{{ route('chords.index') }}" class="relative flex items-center gap-8 px-14 h-full text-sm font-medium transition-colors {{ $isChordsActive ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
-                        <x-icon name="books" class="w-[18px] h-[18px] {{ $isChordsActive ? 'text-accent' : 'text-ink-secondary' }}" />
+                    <a href="{{ route('chords.index') }}" class="relative flex items-center gap-8 px-14 h-full text-sm font-medium transition-colors {{ $apakahChordAktif ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
+                        <x-icon name="books" class="w-[18px] h-[18px] {{ $apakahChordAktif ? 'text-accent' : 'text-ink-secondary' }}" />
                         <span>Pustaka Chord</span>
-                        @if ($isChordsActive)
+                        @if ($apakahChordAktif)
                             <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-accent"></div>
                         @endif
                     </a>
@@ -58,48 +58,48 @@
 
                             <!-- Kelola User -->
                             @php
-                                $isUsersActive = request()->routeIs('admin.users.index');
+                                $apakahPenggunaAktif = request()->routeIs('admin.users.index');
                             @endphp
-                            <a href="{{ route('admin.users.index') }}" class="relative flex items-center gap-8 px-14 h-full text-sm font-medium transition-colors {{ $isUsersActive ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
-                                <x-icon name="user" class="w-[18px] h-[18px] {{ $isUsersActive ? 'text-accent' : 'text-ink-secondary' }}" />
+                            <a href="{{ route('admin.users.index') }}" class="relative flex items-center gap-8 px-14 h-full text-sm font-medium transition-colors {{ $apakahPenggunaAktif ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
+                                <x-icon name="user" class="w-[18px] h-[18px] {{ $apakahPenggunaAktif ? 'text-accent' : 'text-ink-secondary' }}" />
                                 <span>Kelola User</span>
-                                @if ($isUsersActive)
+                                @if ($apakahPenggunaAktif)
                                     <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-accent"></div>
                                 @endif
                             </a>
 
                             <!-- Kelola Lagu -->
                             @php
-                                $isSongsActive = request()->routeIs('admin.songs.index');
+                                $apakahKelolaLaguAktif = request()->routeIs('admin.songs.index');
                             @endphp
-                            <a href="{{ route('admin.songs.index') }}" class="relative flex items-center gap-8 px-10 lg:px-14 h-full text-sm font-medium whitespace-nowrap transition-colors {{ $isSongsActive ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
-                                <x-icon name="music-single" class="w-[18px] h-[18px] {{ $isSongsActive ? 'text-accent' : 'text-ink-secondary' }}" />
+                            <a href="{{ route('admin.songs.index') }}" class="relative flex items-center gap-8 px-10 lg:px-14 h-full text-sm font-medium whitespace-nowrap transition-colors {{ $apakahKelolaLaguAktif ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
+                                <x-icon name="music-single" class="w-[18px] h-[18px] {{ $apakahKelolaLaguAktif ? 'text-accent' : 'text-ink-secondary' }}" />
                                 <span>Kelola Lagu</span>
-                                @if ($isSongsActive)
+                                @if ($apakahKelolaLaguAktif)
                                     <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-accent"></div>
                                 @endif
                             </a>
 
                             <!-- Kelola Kategori -->
                             @php
-                                $isCategoriesActive = request()->routeIs('admin.categories.*');
+                                $apakahKategoriAktif = request()->routeIs('admin.categories.*');
                             @endphp
-                            <a href="{{ route('admin.categories.index') }}" class="relative flex items-center gap-8 px-10 lg:px-14 h-full text-sm font-medium whitespace-nowrap transition-colors {{ $isCategoriesActive ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
-                                <x-icon name="tag" class="w-[18px] h-[18px] {{ $isCategoriesActive ? 'text-accent' : 'text-ink-secondary' }}" />
+                            <a href="{{ route('admin.categories.index') }}" class="relative flex items-center gap-8 px-10 lg:px-14 h-full text-sm font-medium whitespace-nowrap transition-colors {{ $apakahKategoriAktif ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
+                                <x-icon name="tag" class="w-[18px] h-[18px] {{ $apakahKategoriAktif ? 'text-accent' : 'text-ink-secondary' }}" />
                                 <span>Kelola Kategori</span>
-                                @if ($isCategoriesActive)
+                                @if ($apakahKategoriAktif)
                                     <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-accent"></div>
                                 @endif
                             </a>
 
                             <!-- Kelola Artis -->
                             @php
-                                $isArtistsActive = request()->routeIs('admin.artists.*');
+                                $apakahArtisAktif = request()->routeIs('admin.artists.*');
                             @endphp
-                            <a href="{{ route('admin.artists.index') }}" class="relative flex items-center gap-8 px-10 lg:px-14 h-full text-sm font-medium whitespace-nowrap transition-colors {{ $isArtistsActive ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
-                                <x-icon name="disc" class="w-[18px] h-[18px] {{ $isArtistsActive ? 'text-accent' : 'text-ink-secondary' }}" />
+                            <a href="{{ route('admin.artists.index') }}" class="relative flex items-center gap-8 px-10 lg:px-14 h-full text-sm font-medium whitespace-nowrap transition-colors {{ $apakahArtisAktif ? 'text-accent' : 'text-ink-secondary hover:text-ink' }}">
+                                <x-icon name="disc" class="w-[18px] h-[18px] {{ $apakahArtisAktif ? 'text-accent' : 'text-ink-secondary' }}" />
                                 <span>Kelola Artis</span>
-                                @if ($isArtistsActive)
+                                @if ($apakahArtisAktif)
                                     <div class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-accent"></div>
                                 @endif
                             </a>

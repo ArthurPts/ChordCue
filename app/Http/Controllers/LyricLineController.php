@@ -86,14 +86,14 @@ class LyricLineController extends Controller
      * position diset null (atau placement dihapus jika start_beat juga null).
      *
      * Fungsi ini digunakan pada:
-     * - Route: PATCH /lines/{line} (lines.update)
+     * - Route: PATCH /lines/{baris} (lines.update)
      * - resources/views/songs/editor-simple.blade.php
      */
-    public function update(Request $request, LyricLine $line): JsonResponse
+    public function update(Request $request, LyricLine $baris): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        $line->loadMissing('section.song');
-        Gate::authorize('update', $line->section->song);
+        $baris->loadMissing('section.song');
+        Gate::authorize('update', $baris->section->song);
 
         $inputTervalidasi = $request->validate([
             'content'     => ['sometimes', 'required', 'string', 'max:2000'],
@@ -106,29 +106,29 @@ class LyricLineController extends Controller
         ]);
 
         // 2. Query Database
-        $barisDiperbarui = DB::transaction(function () use ($line, $inputTervalidasi) {
-            Song::where('id', $line->section->song_id)->lockForUpdate()->first();
+        $barisDiperbarui = DB::transaction(function () use ($baris, $inputTervalidasi) {
+            Song::where('id', $baris->section->song_id)->lockForUpdate()->first();
 
             if (array_key_exists('content', $inputTervalidasi)) {
-                $line->update(['content' => $inputTervalidasi['content']]);
+                $baris->update(['content' => $inputTervalidasi['content']]);
             }
 
             if (array_key_exists('line_number', $inputTervalidasi)) {
-                $daftarBarisLain = LyricLine::where('song_section_id', $line->song_section_id)
-                    ->where('id', '!=', $line->id)
+                $daftarBarisLain = LyricLine::where('song_section_id', $baris->song_section_id)
+                    ->where('id', '!=', $baris->id)
                     ->orderBy('line_number')
                     ->orderBy('id')
                     ->get()
                     ->all();
 
                 $nomorBarisTarget = max(1, min((int) $inputTervalidasi['line_number'], count($daftarBarisLain) + 1));
-                array_splice($daftarBarisLain, $nomorBarisTarget - 1, 0, [$line]);
+                array_splice($daftarBarisLain, $nomorBarisTarget - 1, 0, [$baris]);
                 $this->normalizeLineNumbers($daftarBarisLain);
             }
 
             if (array_key_exists('content', $inputTervalidasi)) {
-                $panjangBaru = mb_strlen($line->content, 'UTF-8');
-                $daftarPenempatan = $line->placements()->get();
+                $panjangBaru = mb_strlen($baris->content, 'UTF-8');
+                $daftarPenempatan = $baris->placements()->get();
 
                 foreach ($daftarPenempatan as $itemPenempatan) {
                     if ($itemPenempatan->position !== null && (int) $itemPenempatan->position >= $panjangBaru) {
@@ -141,7 +141,7 @@ class LyricLineController extends Controller
                 }
             }
 
-            return $line->fresh(['placements' => function ($queryPenempatan) {
+            return $baris->fresh(['placements' => function ($queryPenempatan) {
                 $queryPenempatan->orderByRaw('CASE WHEN position IS NULL THEN 1 ELSE 0 END')
                     ->orderBy('position')
                     ->orderBy('id')
@@ -179,22 +179,22 @@ class LyricLineController extends Controller
      * Menghapus baris lirik beserta seluruh placement chord di baris tersebut.
      *
      * Fungsi ini digunakan pada:
-     * - Route: DELETE /lines/{line} (lines.destroy)
+     * - Route: DELETE /lines/{baris} (lines.destroy)
      * - resources/views/songs/editor-simple.blade.php
      */
-    public function destroy(LyricLine $line): JsonResponse
+    public function destroy(LyricLine $baris): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        $line->loadMissing('section.song');
-        Gate::authorize('update', $line->section->song);
+        $baris->loadMissing('section.song');
+        Gate::authorize('update', $baris->section->song);
 
         // 2. Query Database
-        $idSection = $line->song_section_id;
-        $idLagu = $line->section->song_id;
+        $idSection = $baris->song_section_id;
+        $idLagu = $baris->section->song_id;
 
-        DB::transaction(function () use ($line, $idSection, $idLagu) {
+        DB::transaction(function () use ($baris, $idSection, $idLagu) {
             Song::where('id', $idLagu)->lockForUpdate()->first();
-            $line->delete();
+            $baris->delete();
 
             $daftarBarisTersisa = LyricLine::where('song_section_id', $idSection)
                 ->orderBy('line_number')

@@ -119,11 +119,11 @@ test('pencarian, paginasi, dan empty state pada halaman kelola artis bekerja den
 
     $page1 = $this->actingAs($admin)->get('/admin/artists');
     $page1->assertOk();
-    expect($page1->viewData('artists')->count())->toBe(10);
+    expect($page1->viewData('daftarArtis')->count())->toBe(10);
 
     $page2 = $this->actingAs($admin)->get('/admin/artists?page=2');
     $page2->assertOk();
-    expect($page2->viewData('artists')->count())->toBe(2);
+    expect($page2->viewData('daftarArtis')->count())->toBe(2);
 
     // Pencarian cocok
     $this->actingAs($admin)->get('/admin/artists?q=Uji%2011')

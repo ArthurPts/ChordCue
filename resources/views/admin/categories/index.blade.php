@@ -1,22 +1,22 @@
 <x-app-layout>
     @php
-        $initialModal = old('_modal', '');
-        $initialEditId = old('_edit_id', '');
-        $initialEditName = old('_modal') === 'edit' ? old('name', '') : '';
-        $initialEditType = old('_modal') === 'edit' ? old('type', $activeType) : $activeType;
-        $initialCreateName = old('_modal') === 'create' ? old('name', '') : '';
+        $modalAwal = old('_modal', '');
+        $idEditAwal = old('_edit_id', '');
+        $namaEditAwal = old('_modal') === 'edit' ? old('name', '') : '';
+        $tipeEditAwal = old('_modal') === 'edit' ? old('type', $tipeAktif) : $tipeAktif;
+        $namaTambahAwal = old('_modal') === 'create' ? old('name', '') : '';
     @endphp
 
     <div
         x-data="{
-            showCreateModal: {{ $initialModal === 'create' ? 'true' : 'false' }},
-            showEditModal: {{ $initialModal === 'edit' ? 'true' : 'false' }},
+            showCreateModal: {{ $modalAwal === 'create' ? 'true' : 'false' }},
+            showEditModal: {{ $modalAwal === 'edit' ? 'true' : 'false' }},
             showDeleteModal: false,
             submitting: false,
             editTarget: {
-                id: @js($initialEditId),
-                name: @js($initialEditName),
-                type: @js($initialEditType),
+                id: @js($idEditAwal),
+                name: @js($namaEditAwal),
+                type: @js($tipeEditAwal),
             },
             deleteTarget: {
                 id: null,
@@ -62,7 +62,7 @@
                     Kelola Kategori
                 </h1>
                 <p class="text-body text-ink-secondary mt-4">
-                    {{ $activeMeta['description'] }}
+                    {{ $metaTipeAktif['description'] }}
                 </p>
             </div>
 
@@ -72,7 +72,7 @@
                 class="h-[40px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium inline-flex items-center justify-center gap-8 transition-colors cursor-pointer shrink-0"
             >
                 <x-icon name="plus" class="w-icon-control h-icon-control shrink-0" />
-                <span>Tambah {{ $activeMeta['label'] }}</span>
+                <span>Tambah {{ $metaTipeAktif['label'] }}</span>
             </button>
         </div>
 
@@ -93,31 +93,31 @@
 
         <!-- Segmented Type Selector (Genre / Mood / Lokasi) -->
         <nav aria-label="Pilih tipe kategori" class="mt-20 p-6 rounded-md bg-surface-1 border border-subtle grid grid-cols-1 sm:grid-cols-3 gap-6">
-            @foreach ($categoryTypes as $typeKey => $meta)
+            @foreach ($daftarTipeKategori as $kunciTipe => $metaTipe)
                 @php
-                    $isActive = ($activeType === $typeKey);
+                    $apakahTabAktif = ($tipeAktif === $kunciTipe);
                 @endphp
                 <a
-                    href="{{ route('admin.categories.index', ['type' => $typeKey]) }}"
-                    aria-current="{{ $isActive ? 'page' : 'false' }}"
-                    class="flex items-center justify-between gap-12 px-14 py-12 rounded-sm border transition-colors {{ $isActive ? 'bg-accent-soft-bg border-accent/40 text-accent-soft-text' : 'bg-surface-2/40 hover:bg-surface-2 border-transparent hover:border-subtle text-ink-secondary hover:text-ink' }}"
+                    href="{{ route('admin.categories.index', ['type' => $kunciTipe]) }}"
+                    aria-current="{{ $apakahTabAktif ? 'page' : 'false' }}"
+                    class="flex items-center justify-between gap-12 px-14 py-12 rounded-sm border transition-colors {{ $apakahTabAktif ? 'bg-accent-soft-bg border-accent/40 text-accent-soft-text' : 'bg-surface-2/40 hover:bg-surface-2 border-transparent hover:border-subtle text-ink-secondary hover:text-ink' }}"
                 >
                     <div class="flex items-center gap-10 min-w-0">
-                        <div class="w-[32px] h-[32px] rounded-sm flex items-center justify-center shrink-0 {{ $isActive ? 'bg-accent text-accent-on' : 'bg-surface-3 border border-subtle text-ink-secondary' }}">
-                            <x-icon name="{{ $meta['icon'] }}" class="w-icon-control h-icon-control" />
+                        <div class="w-[32px] h-[32px] rounded-sm flex items-center justify-center shrink-0 {{ $apakahTabAktif ? 'bg-accent text-accent-on' : 'bg-surface-3 border border-subtle text-ink-secondary' }}">
+                            <x-icon name="{{ $metaTipe['icon'] }}" class="w-icon-control h-icon-control" />
                         </div>
                         <div class="min-w-0">
-                            <div class="text-nav-title font-medium truncate {{ $isActive ? 'text-ink' : 'text-ink-secondary' }}">
-                                {{ $meta['label'] }}
+                            <div class="text-nav-title font-medium truncate {{ $apakahTabAktif ? 'text-ink' : 'text-ink-secondary' }}">
+                                {{ $metaTipe['label'] }}
                             </div>
-                            <div class="text-caption truncate {{ $isActive ? 'text-accent-soft-text' : 'text-ink-tertiary' }}">
-                                Daftar {{ $meta['singular'] }}
+                            <div class="text-caption truncate {{ $apakahTabAktif ? 'text-accent-soft-text' : 'text-ink-tertiary' }}">
+                                Daftar {{ $metaTipe['singular'] }}
                             </div>
                         </div>
                     </div>
 
-                    <span class="px-10 py-4 rounded-full font-mono text-caption font-medium shrink-0 {{ $isActive ? 'bg-accent text-accent-on' : 'bg-surface-3 border border-subtle text-ink-secondary' }}">
-                        {{ $typeCounts[$typeKey] ?? 0 }}
+                    <span class="px-10 py-4 rounded-full font-mono text-caption font-medium shrink-0 {{ $apakahTabAktif ? 'bg-accent text-accent-on' : 'bg-surface-3 border border-subtle text-ink-secondary' }}">
+                        {{ $petaJumlahPerTipe[$kunciTipe] ?? 0 }}
                     </span>
                 </a>
             @endforeach
@@ -125,27 +125,27 @@
 
         <!-- Search Toolbar -->
         <form method="GET" action="{{ route('admin.categories.index') }}" class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-12 mt-20 p-14 sm:p-16 rounded-lg bg-surface-1 border border-subtle">
-            <input type="hidden" name="type" value="{{ $activeType }}">
+            <input type="hidden" name="type" value="{{ $tipeAktif }}">
 
             <div class="relative flex-1">
                 <button
                     type="submit"
                     class="absolute inset-y-0 left-0 pl-14 flex items-center text-ink-secondary hover:text-accent transition-colors cursor-pointer"
-                    aria-label="Cari {{ $activeMeta['singular'] }}"
+                    aria-label="Cari {{ $metaTipeAktif['singular'] }}"
                 >
                     <x-icon name="search" class="w-icon-control h-icon-control" />
                 </button>
                 <input
                     type="text"
                     name="q"
-                    value="{{ $searchKeyword }}"
-                    placeholder="{{ $activeMeta['search_hint'] }}"
-                    aria-label="{{ $activeMeta['search_hint'] }}"
+                    value="{{ $kataKunciPencarian }}"
+                    placeholder="{{ $metaTipeAktif['search_hint'] }}"
+                    aria-label="{{ $metaTipeAktif['search_hint'] }}"
                     class="w-full h-[40px] pl-[38px] pr-[36px] bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-body transition-colors"
                 >
-                @if ($searchKeyword !== '')
+                @if ($kataKunciPencarian !== '')
                     <a
-                        href="{{ route('admin.categories.index', ['type' => $activeType]) }}"
+                        href="{{ route('admin.categories.index', ['type' => $tipeAktif]) }}"
                         class="absolute inset-y-0 right-0 pr-14 flex items-center text-ink-secondary hover:text-ink transition-colors"
                         aria-label="Hapus pencarian"
                     >
@@ -156,7 +156,7 @@
 
             <div class="flex items-center justify-between sm:justify-end gap-12 shrink-0">
                 <span class="text-caption font-mono text-ink-tertiary">
-                    {{ $categories->total() }} {{ $activeMeta['singular'] }}
+                    {{ $daftarKategori->total() }} {{ $metaTipeAktif['singular'] }}
                 </span>
                 <button
                     type="submit"
@@ -169,37 +169,37 @@
 
         <!-- Reusable Category Data Table -->
         <div class="mt-20 bg-surface-1 border border-subtle rounded-lg overflow-hidden">
-            @if ($categories->count() > 0)
+            @if ($daftarKategori->count() > 0)
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-subtle bg-surface-2/60 text-ink-secondary text-caption font-medium">
-                                <th scope="col" class="py-12 px-16 sm:px-20">Nama {{ $activeMeta['label'] }}</th>
+                                <th scope="col" class="py-12 px-16 sm:px-20">Nama {{ $metaTipeAktif['label'] }}</th>
                                 <th scope="col" class="py-12 px-16 sm:px-20">Tipe</th>
                                 <th scope="col" class="py-12 px-16 sm:px-20 font-mono">Digunakan di Lagu</th>
                                 <th scope="col" class="py-12 px-16 sm:px-20 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-subtle/50">
-                            @foreach ($categories as $category)
+                            @foreach ($daftarKategori as $itemKategori)
                                 <tr class="hover:bg-surface-2/40 transition-colors">
                                     <td class="py-14 px-16 sm:px-20 whitespace-nowrap">
                                         <div class="flex items-center gap-10">
                                             <div class="w-[32px] h-[32px] rounded-sm bg-surface-2 border border-subtle flex items-center justify-center text-accent shrink-0">
-                                                <x-icon name="{{ $activeMeta['icon'] }}" class="w-icon-control h-icon-control" />
+                                                <x-icon name="{{ $metaTipeAktif['icon'] }}" class="w-icon-control h-icon-control" />
                                             </div>
-                                            <span class="text-body font-medium text-ink">{{ $category->name }}</span>
+                                            <span class="text-body font-medium text-ink">{{ $itemKategori->name }}</span>
                                         </div>
                                     </td>
 
                                     <td class="py-14 px-16 sm:px-20 whitespace-nowrap">
                                         <span class="inline-flex items-center gap-6 px-10 py-4 rounded-full text-caption font-medium border border-accent/40 bg-accent-soft-bg text-accent-soft-text">
-                                            {{ $activeMeta['label'] }}
+                                            {{ $metaTipeAktif['label'] }}
                                         </span>
                                     </td>
 
                                     <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body font-mono text-ink-secondary">
-                                        {{ $category->songs_count }} lagu
+                                        {{ $itemKategori->songs_count }} lagu
                                     </td>
 
                                     <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-right">
@@ -207,9 +207,9 @@
                                             <button
                                                 type="button"
                                                 @click="openEdit({
-                                                    id: {{ $category->id }},
-                                                    name: @js($category->name),
-                                                    type: @js($category->type)
+                                                    id: {{ $itemKategori->id }},
+                                                    name: @js($itemKategori->name),
+                                                    type: @js($itemKategori->type)
                                                 })"
                                                 class="h-[32px] px-12 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium inline-flex items-center gap-6 transition-colors cursor-pointer"
                                             >
@@ -220,9 +220,9 @@
                                             <button
                                                 type="button"
                                                 @click="openDelete({
-                                                    id: {{ $category->id }},
-                                                    name: @js($category->name),
-                                                    songsCount: {{ $category->songs_count }}
+                                                    id: {{ $itemKategori->id }},
+                                                    name: @js($itemKategori->name),
+                                                    songsCount: {{ $itemKategori->songs_count }}
                                                 })"
                                                 class="h-[32px] px-12 rounded-sm bg-error-tint/70 hover:bg-error-tint border border-error/30 text-error text-caption font-medium inline-flex items-center gap-6 transition-colors cursor-pointer"
                                             >
@@ -240,18 +240,18 @@
                 <!-- Empty State -->
                 <div class="py-32 px-16 text-center max-w-[420px] mx-auto">
                     <div class="w-[44px] h-[44px] rounded-md bg-surface-2 border border-subtle flex items-center justify-center text-ink-tertiary mx-auto mb-12">
-                        <x-icon name="{{ $activeMeta['icon'] }}" class="w-icon-nav h-icon-nav" />
+                        <x-icon name="{{ $metaTipeAktif['icon'] }}" class="w-icon-nav h-icon-nav" />
                     </div>
-                    @if ($searchKeyword !== '')
+                    @if ($kataKunciPencarian !== '')
                         <h2 class="text-title font-medium text-ink">
-                            {{ $activeMeta['label'] }} tidak ditemukan
+                            {{ $metaTipeAktif['label'] }} tidak ditemukan
                         </h2>
                         <p class="text-body text-ink-secondary mt-6">
-                            Tidak ada {{ $activeMeta['singular'] }} yang cocok dengan kata kunci "{{ $searchKeyword }}".
+                            Tidak ada {{ $metaTipeAktif['singular'] }} yang cocok dengan kata kunci "{{ $kataKunciPencarian }}".
                         </p>
                         <div class="mt-16 flex items-center justify-center gap-10">
                             <a
-                                href="{{ route('admin.categories.index', ['type' => $activeType]) }}"
+                                href="{{ route('admin.categories.index', ['type' => $tipeAktif]) }}"
                                 class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-body font-medium inline-flex items-center justify-center transition-colors"
                             >
                                 Reset Pencarian
@@ -259,10 +259,10 @@
                         </div>
                     @else
                         <h2 class="text-title font-medium text-ink">
-                            Belum ada {{ $activeMeta['label'] }}
+                            Belum ada {{ $metaTipeAktif['label'] }}
                         </h2>
                         <p class="text-body text-ink-secondary mt-6">
-                            Tambahkan {{ $activeMeta['singular'] }} pertama agar dapat dipilih pada katalog dan editor lagu.
+                            Tambahkan {{ $metaTipeAktif['singular'] }} pertama agar dapat dipilih pada katalog dan editor lagu.
                         </p>
                         <div class="mt-16">
                             <button
@@ -271,7 +271,7 @@
                                 class="h-[40px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium inline-flex items-center gap-8 transition-colors cursor-pointer"
                             >
                                 <x-icon name="plus" class="w-icon-control h-icon-control" />
-                                <span>Tambah {{ $activeMeta['label'] }}</span>
+                                <span>Tambah {{ $metaTipeAktif['label'] }}</span>
                             </button>
                         </div>
                     @endif
@@ -280,7 +280,7 @@
         </div>
 
         <!-- Pagination -->
-        <x-pagination :paginator="$categories" />
+        <x-pagination :paginator-data="$daftarKategori" />
 
         <!-- Modal Tambah Kategori -->
         <div
@@ -298,14 +298,14 @@
                     <div class="flex items-start justify-between gap-12">
                         <div>
                             <h2 id="create-category-title" class="text-heading font-medium text-ink leading-heading">
-                                Tambah {{ $activeMeta['label'] }}
+                                Tambah {{ $metaTipeAktif['label'] }}
                             </h2>
                             <p class="text-body text-ink-secondary mt-4">
-                                Tambahkan data {{ $activeMeta['singular'] }} baru ke tabel kategori master.
+                                Tambahkan data {{ $metaTipeAktif['singular'] }} baru ke tabel kategori master.
                             </p>
                         </div>
                         <span class="px-10 py-4 rounded-full text-caption font-medium border border-accent/40 bg-accent-soft-bg text-accent-soft-text shrink-0">
-                            {{ $activeMeta['label'] }}
+                            {{ $metaTipeAktif['label'] }}
                         </span>
                     </div>
 
@@ -317,23 +317,23 @@
                     >
                         @csrf
                         <input type="hidden" name="_modal" value="create">
-                        <input type="hidden" name="type" value="{{ $activeType }}">
+                        <input type="hidden" name="type" value="{{ $tipeAktif }}">
 
                         <div class="space-y-6">
                             <label for="create_category_name" class="block text-caption font-medium text-ink-secondary">
-                                Nama {{ $activeMeta['label'] }}
+                                Nama {{ $metaTipeAktif['label'] }}
                             </label>
                             <input
                                 id="create_category_name"
                                 type="text"
                                 name="name"
-                                value="{{ $initialCreateName }}"
+                                value="{{ $namaTambahAwal }}"
                                 required
                                 maxlength="120"
-                                placeholder="{{ $activeMeta['placeholder'] }}"
+                                placeholder="{{ $metaTipeAktif['placeholder'] }}"
                                 class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-body transition-colors"
                             >
-                            @if ($initialModal === 'create')
+                            @if ($modalAwal === 'create')
                                 @error('name')
                                     <p class="text-caption text-error">{{ $message }}</p>
                                 @enderror
@@ -357,7 +357,7 @@
                                 :disabled="submitting"
                                 class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
-                                <span x-show="!submitting">Simpan {{ $activeMeta['label'] }}</span>
+                                <span x-show="!submitting">Simpan {{ $metaTipeAktif['label'] }}</span>
                                 <span x-show="submitting" x-cloak>Menyimpan...</span>
                             </button>
                         </div>
@@ -381,7 +381,7 @@
                 <div class="relative w-full max-w-dialog rounded-lg bg-surface-1 border border-subtle p-24 text-left">
                     <div>
                         <h2 id="edit-category-title" class="text-heading font-medium text-ink leading-heading">
-                            Edit {{ $activeMeta['label'] }}
+                            Edit {{ $metaTipeAktif['label'] }}
                         </h2>
                         <p class="text-body text-ink-secondary mt-4">
                             Perubahan nama atau tipe langsung diterapkan pada semua lagu yang menggunakan kategori ini.
@@ -410,10 +410,10 @@
                                 x-model="editTarget.name"
                                 required
                                 maxlength="120"
-                                placeholder="{{ $activeMeta['placeholder'] }}"
+                                placeholder="{{ $metaTipeAktif['placeholder'] }}"
                                 class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-body transition-colors"
                             >
-                            @if ($initialModal === 'edit')
+                            @if ($modalAwal === 'edit')
                                 @error('name')
                                     <p class="text-caption text-error">{{ $message }}</p>
                                 @enderror
@@ -431,15 +431,15 @@
                                     x-model="editTarget.type"
                                     class="w-full h-[40px] px-14 pr-[36px] bg-surface-2 border border-subtle rounded-sm text-ink text-body appearance-none focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent cursor-pointer transition-colors"
                                 >
-                                    @foreach ($categoryTypes as $typeKey => $meta)
-                                        <option value="{{ $typeKey }}">{{ $meta['label'] }}</option>
+                                    @foreach ($daftarTipeKategori as $kunciTipe => $metaTipe)
+                                        <option value="{{ $kunciTipe }}">{{ $metaTipe['label'] }}</option>
                                     @endforeach
                                 </select>
                                 <div class="absolute inset-y-0 right-0 pr-12 flex items-center pointer-events-none text-ink-secondary">
                                     <x-icon name="chevron-down" class="w-icon-control h-icon-control" />
                                 </div>
                             </div>
-                            @if ($initialModal === 'edit')
+                            @if ($modalAwal === 'edit')
                                 @error('type')
                                     <p class="text-caption text-error">{{ $message }}</p>
                                 @enderror
@@ -484,10 +484,10 @@
                 <div class="relative w-full max-w-dialog rounded-lg bg-surface-1 border border-subtle p-24 text-left space-y-16">
                     <div>
                         <h2 id="delete-category-title" class="text-heading font-medium text-ink leading-heading">
-                            Hapus {{ $activeMeta['label'] }}
+                            Hapus {{ $metaTipeAktif['label'] }}
                         </h2>
                         <p class="text-body text-ink-secondary mt-8 leading-base">
-                            Anda yakin ingin menghapus {{ $activeMeta['singular'] }}
+                            Anda yakin ingin menghapus {{ $metaTipeAktif['singular'] }}
                             <strong class="text-ink font-medium" x-text="deleteTarget.name"></strong>?
                         </p>
                         <template x-if="deleteTarget.songsCount > 0">
@@ -519,7 +519,7 @@
                             :disabled="submitting"
                             class="h-[40px] px-20 rounded-sm bg-error-tint hover:bg-error/25 border border-error/40 text-error text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                         >
-                            <span x-show="!submitting">Hapus {{ $activeMeta['label'] }}</span>
+                            <span x-show="!submitting">Hapus {{ $metaTipeAktif['label'] }}</span>
                             <span x-show="submitting" x-cloak>Menghapus...</span>
                         </button>
                     </form>

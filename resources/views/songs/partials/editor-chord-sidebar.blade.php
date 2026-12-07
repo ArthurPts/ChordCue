@@ -6,7 +6,7 @@
             <x-icon name="music" class="w-icon-control h-icon-control text-accent shrink-0" />
             <div>
                 <h2 class="text-title font-medium text-ink">Pustaka Chord</h2>
-                <p class="text-caption text-ink-tertiary">{{ $hint }}</p>
+                <p class="text-caption text-ink-tertiary">{{ $petunjukEditor }}</p>
             </div>
         </div>
 
@@ -58,7 +58,7 @@
 
         <div class="flex flex-wrap gap-8">
             <template x-for="item in unusedPlacements" :key="'unused-' + item.id">
-                @if ($mode === 'beat')
+                @if ($modeEditor === 'beat')
                     <span
                         :draggable="item.start_beat === null || item.start_beat === undefined"
                         @dragstart="if (item.start_beat === null || item.start_beat === undefined) startDragUnbeatedPlacement($event, item)"

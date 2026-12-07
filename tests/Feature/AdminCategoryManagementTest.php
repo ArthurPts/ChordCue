@@ -183,11 +183,11 @@ test('pencarian, paginasi, dan empty state pada halaman kelola kategori bekerja 
 
     $page1 = $this->actingAs($admin)->get('/admin/categories?type=genre');
     $page1->assertOk();
-    expect($page1->viewData('categories')->count())->toBe(10);
+    expect($page1->viewData('daftarKategori')->count())->toBe(10);
 
     $page2 = $this->actingAs($admin)->get('/admin/categories?type=genre&page=2');
     $page2->assertOk();
-    expect($page2->viewData('categories')->count())->toBe(2);
+    expect($page2->viewData('daftarKategori')->count())->toBe(2);
 
     // Pencarian yang cocok
     $searchMatch = $this->actingAs($admin)->get('/admin/categories?type=genre&q=Uji%2012');

@@ -36,8 +36,8 @@
         @if ($errors->any())
             <div role="alert" class="mt-16 p-14 rounded-md bg-error-tint border border-error/30 text-error text-body">
                 <ul class="list-disc list-inside space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
+                    @foreach ($errors->all() as $pesanGalat)
+                        <li>{{ $pesanGalat }}</li>
                     @endforeach
                 </ul>
             </div>
@@ -53,7 +53,7 @@
                 <div>
                     <span class="text-caption font-medium text-ink-secondary">Total User</span>
                     <div class="mt-4 flex items-baseline gap-10">
-                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $totalUsers }}</span>
+                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $totalPengguna }}</span>
                         <span class="text-caption text-ink-tertiary">Terdaftar di sistem</span>
                     </div>
                 </div>
@@ -67,7 +67,7 @@
                 <div>
                     <span class="text-caption font-medium text-ink-secondary">Admin</span>
                     <div class="mt-4 flex items-baseline gap-10">
-                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $adminUsers }}</span>
+                        <span class="text-display font-medium font-mono text-ink leading-heading">{{ $jumlahAdmin }}</span>
                         <span class="text-caption text-ink-tertiary">Hak akses administrator</span>
                     </div>
                 </div>
@@ -128,15 +128,15 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-subtle/50">
-                        @forelse ($users as $u)
+                        @forelse ($daftarPengguna as $itemPengguna)
                             @php
-                                $userModalPayload = [
-                                    'id'         => $u->id,
-                                    'username'   => $u->username,
-                                    'email'      => $u->email,
-                                    'role'       => $u->role,
-                                    'song_limit' => (int) $u->song_limit,
-                                    'isSelf'     => $u->id === auth()->id(),
+                                $payloadModalPengguna = [
+                                    'id'         => $itemPengguna->id,
+                                    'username'   => $itemPengguna->username,
+                                    'email'      => $itemPengguna->email,
+                                    'role'       => $itemPengguna->role,
+                                    'song_limit' => (int) $itemPengguna->song_limit,
+                                    'isSelf'     => $itemPengguna->id === auth()->id(),
                                 ];
                             @endphp
                             <tr class="hover:bg-surface-2/40 transition-colors">
@@ -144,20 +144,20 @@
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap">
                                     <div class="flex items-center gap-10">
                                         <div class="w-[32px] h-[32px] rounded-full bg-surface-3 border border-subtle flex items-center justify-center text-accent shrink-0 text-caption font-medium uppercase">
-                                            {{ strtoupper(substr($u->username, 0, 1)) }}
+                                            {{ strtoupper(substr($itemPengguna->username, 0, 1)) }}
                                         </div>
-                                        <span class="text-body font-medium text-ink">{{ $u->username }}</span>
+                                        <span class="text-body font-medium text-ink">{{ $itemPengguna->username }}</span>
                                     </div>
                                 </td>
 
                                 <!-- Email -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body text-ink-secondary">
-                                    {{ $u->email }}
+                                    {{ $itemPengguna->email }}
                                 </td>
 
                                 <!-- Role Badge -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap">
-                                    @if ($u->role === 'admin')
+                                    @if ($itemPengguna->role === 'admin')
                                         <span class="inline-flex items-center px-10 py-4 rounded-full text-caption font-medium border border-accent/40 bg-accent-soft-bg text-accent-soft-text">
                                             Admin
                                         </span>
@@ -170,27 +170,27 @@
 
                                 <!-- Jumlah Lagu & Kuota -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-body font-mono text-ink-secondary">
-                                    @if ($u->role === 'admin')
-                                        <span>{{ $u->songs_count }} lagu</span>
+                                    @if ($itemPengguna->role === 'admin')
+                                        <span>{{ $itemPengguna->songs_count }} lagu</span>
                                         <span class="text-caption text-ink-tertiary ml-4">(Tanpa batas)</span>
                                     @else
-                                        <span>{{ $u->songs_count }} / {{ $u->song_limit }} lagu</span>
+                                        <span>{{ $itemPengguna->songs_count }} / {{ $itemPengguna->song_limit }} lagu</span>
                                     @endif
                                 </td>
 
                                 <!-- Aksi -->
                                 <td class="py-14 px-16 sm:px-20 whitespace-nowrap text-right">
-                                    @if ($u->id !== auth()->id())
+                                    @if ($itemPengguna->id !== auth()->id())
                                         <div class="inline-flex items-center justify-end gap-8">
                                             <button
                                                 type="button"
-                                                @click="openEditModal(@js($userModalPayload))"
+                                                @click="openEditModal(@js($payloadModalPengguna))"
                                                 class="h-[32px] px-14 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-medium text-caption inline-flex items-center justify-center transition-colors cursor-pointer"
                                             >
                                                 <span>Edit</span>
                                             </button>
 
-                                            <form method="POST" action="{{ route('admin.users.destroy', $u) }}" class="inline-block" onsubmit="return confirm('Apakah Anda yakin ingin menghapus user ini beserta seluruh lagu miliknya?');">
+                                            <form method="POST" action="{{ route('admin.users.destroy', $itemPengguna) }}" class="inline-block" onsubmit="return confirm('Apakah Anda yakin ingin menghapus user ini beserta seluruh lagu miliknya?');">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="h-[32px] px-14 rounded-sm bg-error-tint/70 hover:bg-error-tint border border-error/30 text-error font-medium text-caption inline-flex items-center justify-center transition-colors cursor-pointer">
@@ -335,6 +335,6 @@
         </div>
 
         <!-- Fixed Pagination Floating Footer -->
-        <x-pagination :paginator="$users" />
+        <x-pagination :paginator-data="$daftarPengguna" />
     </div>
 </x-app-layout>

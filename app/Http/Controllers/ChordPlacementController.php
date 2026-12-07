@@ -20,15 +20,15 @@ class ChordPlacementController extends Controller
      * Menempatkan chord baru pada baris lirik dengan position atau start_beat.
      *
      * Fungsi ini digunakan pada:
-     * - Route: POST /lines/{line}/placements (lines.placements.store)
+     * - Route: POST /lines/{baris}/placements (lines.placements.store)
      * - resources/views/songs/editor-simple.blade.php
      * - resources/views/songs/editor-beat.blade.php
      */
-    public function store(Request $request, LyricLine $line): JsonResponse
+    public function store(Request $request, LyricLine $baris): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        $line->loadMissing('section.song');
-        $laguInduk = $line->section->song;
+        $baris->loadMissing('section.song');
+        $laguInduk = $baris->section->song;
         Gate::authorize('update', $laguInduk);
 
         $inputTervalidasi = $request->validate([
@@ -60,7 +60,7 @@ class ChordPlacementController extends Controller
             ], 422);
         }
 
-        $panjangBaris = mb_strlen($line->content, 'UTF-8');
+        $panjangBaris = mb_strlen($baris->content, 'UTF-8');
         if ($posisiKarakter !== null && $posisiKarakter >= $panjangBaris) {
             return response()->json([
                 'message' => 'Posisi huruf melebihi panjang teks baris lirik.',
@@ -69,13 +69,13 @@ class ChordPlacementController extends Controller
         }
 
         // 2. Query Database
-        $hasilTransaksi = DB::transaction(function () use ($laguInduk, $line, $inputTervalidasi, $posisiKarakter, $beatAwal, $paksaTimpa) {
+        $hasilTransaksi = DB::transaction(function () use ($laguInduk, $baris, $inputTervalidasi, $posisiKarakter, $beatAwal, $paksaTimpa) {
             Song::where('id', $laguInduk->id)->lockForUpdate()->first();
 
             $petaKonflik = [];
 
             if ($posisiKarakter !== null) {
-                $konflikPosisi = ChordPlacement::where('lyric_line_id', $line->id)
+                $konflikPosisi = ChordPlacement::where('lyric_line_id', $baris->id)
                     ->where('position', $posisiKarakter)
                     ->with('chord')
                     ->first();
@@ -114,7 +114,7 @@ class ChordPlacementController extends Controller
             }
 
             $penempatanBaru = ChordPlacement::create([
-                'lyric_line_id' => $line->id,
+                'lyric_line_id' => $baris->id,
                 'chord_id'      => (int) $inputTervalidasi['chord_id'],
                 'position'      => $posisiKarakter,
                 'start_beat'    => $beatAwal,
@@ -170,15 +170,15 @@ class ChordPlacementController extends Controller
      * Mengubah position tidak akan menyentuh start_beat, demikian sebaliknya.
      *
      * Fungsi ini digunakan pada:
-     * - Route: PATCH /placements/{placement} (placements.update)
+     * - Route: PATCH /placements/{penempatan} (placements.update)
      * - resources/views/songs/editor-simple.blade.php
      * - resources/views/songs/editor-beat.blade.php
      */
-    public function update(Request $request, ChordPlacement $placement): JsonResponse
+    public function update(Request $request, ChordPlacement $penempatan): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        $placement->loadMissing('lyricLine.section.song');
-        $barisInduk = $placement->lyricLine;
+        $penempatan->loadMissing('lyricLine.section.song');
+        $barisInduk = $penempatan->lyricLine;
         $laguInduk = $barisInduk->section->song;
         Gate::authorize('update', $laguInduk);
 
@@ -217,7 +217,7 @@ class ChordPlacementController extends Controller
         $paksaTimpa = (bool) ($inputTervalidasi['force'] ?? false);
 
         // 2. Query Database
-        $hasilTransaksi = DB::transaction(function () use ($laguInduk, $barisInduk, $placement, $inputTervalidasi, $adaPosisi, $adaBeatAwal, $paksaTimpa) {
+        $hasilTransaksi = DB::transaction(function () use ($laguInduk, $barisInduk, $penempatan, $inputTervalidasi, $adaPosisi, $adaBeatAwal, $paksaTimpa) {
             Song::where('id', $laguInduk->id)->lockForUpdate()->first();
 
             $petaKonflik = [];
@@ -226,7 +226,7 @@ class ChordPlacementController extends Controller
                 $posisiBaru = (int) $inputTervalidasi['position'];
                 $konflikPosisi = ChordPlacement::where('lyric_line_id', $barisInduk->id)
                     ->where('position', $posisiBaru)
-                    ->where('id', '!=', $placement->id)
+                    ->where('id', '!=', $penempatan->id)
                     ->with('chord')
                     ->first();
 
@@ -238,7 +238,7 @@ class ChordPlacementController extends Controller
             if ($adaBeatAwal) {
                 $beatAwalBaru = (int) $inputTervalidasi['start_beat'];
                 $konflikBeat = ChordPlacement::where('start_beat', $beatAwalBaru)
-                    ->where('id', '!=', $placement->id)
+                    ->where('id', '!=', $penempatan->id)
                     ->whereHas('lyricLine.section', function ($querySection) use ($laguInduk) {
                         $querySection->where('song_id', $laguInduk->id);
                     })
@@ -266,17 +266,17 @@ class ChordPlacementController extends Controller
             }
 
             if ($adaPosisi) {
-                $placement->position = (int) $inputTervalidasi['position'];
+                $penempatan->position = (int) $inputTervalidasi['position'];
             }
             if ($adaBeatAwal) {
-                $placement->start_beat = (int) $inputTervalidasi['start_beat'];
+                $penempatan->start_beat = (int) $inputTervalidasi['start_beat'];
             }
-            $placement->save();
-            $placement->load('chord');
+            $penempatan->save();
+            $penempatan->load('chord');
 
             return [
                 'status'    => 200,
-                'placement' => $placement,
+                'placement' => $penempatan,
             ];
         });
 
@@ -322,14 +322,14 @@ class ChordPlacementController extends Controller
      * Melepas satu koordinat (position atau start_beat) tanpa mengubah koordinat pasangannya.
      *
      * Fungsi ini digunakan pada:
-     * - Route: POST /placements/{placement}/release (placements.release)
+     * - Route: POST /placements/{penempatan}/release (placements.release)
      * - resources/views/songs/editor-beat.blade.php
      */
-    public function release(Request $request, ChordPlacement $placement): JsonResponse
+    public function release(Request $request, ChordPlacement $penempatan): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        $placement->loadMissing('lyricLine.section.song');
-        Gate::authorize('update', $placement->lyricLine->section->song);
+        $penempatan->loadMissing('lyricLine.section.song');
+        Gate::authorize('update', $penempatan->lyricLine->section->song);
 
         $inputTervalidasi = $request->validate([
             'coordinate' => ['required', 'in:position,start_beat'],
@@ -340,21 +340,21 @@ class ChordPlacementController extends Controller
 
         // 2. Query Database
         $koordinatDilepas = $inputTervalidasi['coordinate'];
-        $placement->{$koordinatDilepas} = null;
-        $placement->save();
-        $placement->load('chord');
+        $penempatan->{$koordinatDilepas} = null;
+        $penempatan->save();
+        $penempatan->load('chord');
 
         // 3. Response / Render View
         return response()->json([
             'success'   => true,
             'message'   => 'Koordinat placement berhasil dilepas.',
             'placement' => [
-                'id'            => $placement->id,
-                'lyric_line_id' => $placement->lyric_line_id,
-                'chord_id'      => $placement->chord_id,
-                'chord_name'    => $placement->chord ? $placement->chord->name : '',
-                'position'      => $placement->position,
-                'start_beat'    => $placement->start_beat,
+                'id'            => $penempatan->id,
+                'lyric_line_id' => $penempatan->lyric_line_id,
+                'chord_id'      => $penempatan->chord_id,
+                'chord_name'    => $penempatan->chord ? $penempatan->chord->name : '',
+                'position'      => $penempatan->position,
+                'start_beat'    => $penempatan->start_beat,
             ],
         ]);
     }
@@ -363,18 +363,18 @@ class ChordPlacementController extends Controller
      * Menghapus record placement seutuhnya dari lagu.
      *
      * Fungsi ini digunakan pada:
-     * - Route: DELETE /placements/{placement} (placements.destroy)
+     * - Route: DELETE /placements/{penempatan} (placements.destroy)
      * - resources/views/songs/editor-simple.blade.php
      * - resources/views/songs/editor-beat.blade.php
      */
-    public function destroy(ChordPlacement $placement): JsonResponse
+    public function destroy(ChordPlacement $penempatan): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        $placement->loadMissing('lyricLine.section.song');
-        Gate::authorize('update', $placement->lyricLine->section->song);
+        $penempatan->loadMissing('lyricLine.section.song');
+        Gate::authorize('update', $penempatan->lyricLine->section->song);
 
         // 2. Query Database
-        $placement->delete();
+        $penempatan->delete();
 
         // 3. Response / Render View
         return response()->json([
