@@ -8,46 +8,46 @@
 
     <div
         x-data="{
-            showCreateModal: {{ $modalAwal === 'create' ? 'true' : 'false' }},
-            showEditModal: {{ $modalAwal === 'edit' ? 'true' : 'false' }},
-            showDeleteModal: false,
-            submitting: false,
-            editTarget: {
+            tampilModalTambah: {{ $modalAwal === 'create' ? 'true' : 'false' }},
+            tampilModalEdit: {{ $modalAwal === 'edit' ? 'true' : 'false' }},
+            tampilModalHapus: false,
+            sedangMengirim: false,
+            targetEdit: {
                 id: @js($idEditAwal),
                 name: @js($namaEditAwal),
             },
-            deleteTarget: {
+            targetHapus: {
                 id: null,
                 name: '',
             },
-            openCreate() {
-                this.submitting = false;
-                this.showCreateModal = true;
+            bukaModalTambah() {
+                this.sedangMengirim = false;
+                this.tampilModalTambah = true;
             },
-            openEdit(item) {
-                this.submitting = false;
-                this.editTarget = {
-                    id: item.id,
-                    name: item.name,
+            bukaModalEdit(itemArtis) {
+                this.sedangMengirim = false;
+                this.targetEdit = {
+                    id: itemArtis.id,
+                    name: itemArtis.name,
                 };
-                this.showEditModal = true;
+                this.tampilModalEdit = true;
             },
-            openDelete(item) {
-                this.submitting = false;
-                this.deleteTarget = {
-                    id: item.id,
-                    name: item.name,
+            bukaModalHapus(itemArtis) {
+                this.sedangMengirim = false;
+                this.targetHapus = {
+                    id: itemArtis.id,
+                    name: itemArtis.name,
                 };
-                this.showDeleteModal = true;
+                this.tampilModalHapus = true;
             },
-            closeAll() {
-                if (this.submitting) return;
-                this.showCreateModal = false;
-                this.showEditModal = false;
-                this.showDeleteModal = false;
+            tutupSemuaModal() {
+                if (this.sedangMengirim) return;
+                this.tampilModalTambah = false;
+                this.tampilModalEdit = false;
+                this.tampilModalHapus = false;
             },
         }"
-        @keydown.escape.window="closeAll()"
+        @keydown.escape.window="tutupSemuaModal()"
         class="max-w-content mx-auto w-full px-16 md:px-24 py-24 sm:py-32 pb-[88px] sm:pb-[88px] mb-24"
     >
         <!-- Header & Primary Action -->
@@ -63,7 +63,7 @@
 
             <button
                 type="button"
-                @click="openCreate()"
+                @click="bukaModalTambah()"
                 class="h-[40px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium inline-flex items-center justify-center gap-8 transition-colors cursor-pointer shrink-0"
             >
                 <x-icon name="plus" class="w-icon-control h-icon-control shrink-0" />
@@ -202,7 +202,7 @@
                                         <div class="inline-flex items-center gap-8">
                                             <button
                                                 type="button"
-                                                @click="openEdit({
+                                                @click="bukaModalEdit({
                                                     id: {{ $itemArtis->id }},
                                                     name: @js($itemArtis->name)
                                                 })"
@@ -225,7 +225,7 @@
                                             @else
                                                 <button
                                                     type="button"
-                                                    @click="openDelete({
+                                                    @click="bukaModalHapus({
                                                         id: {{ $itemArtis->id }},
                                                         name: @js($itemArtis->name)
                                                     })"
@@ -273,7 +273,7 @@
                         <div class="mt-16">
                             <button
                                 type="button"
-                                @click="openCreate()"
+                                @click="bukaModalTambah()"
                                 class="h-[40px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium inline-flex items-center gap-8 transition-colors cursor-pointer"
                             >
                                 <x-icon name="plus" class="w-icon-control h-icon-control" />
@@ -290,14 +290,14 @@
 
         <!-- Modal Tambah Artis -->
         <div
-            x-show="showCreateModal"
+            x-show="tampilModalTambah"
             x-cloak
             class="fixed inset-0 z-modal overflow-y-auto"
             aria-labelledby="create-artist-title"
             role="dialog"
             aria-modal="true"
         >
-            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="closeAll()"></div>
+            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="tutupSemuaModal()"></div>
 
             <div class="flex min-h-full items-center justify-center p-16 sm:p-24">
                 <div class="relative w-full max-w-dialog rounded-lg bg-surface-1 border border-subtle p-24 text-left">
@@ -313,7 +313,7 @@
                     <form
                         method="POST"
                         action="{{ route('admin.artists.store') }}"
-                        @submit="submitting = true"
+                        @submit="sedangMengirim = true"
                         class="mt-20 space-y-16"
                     >
                         @csrf
@@ -343,19 +343,19 @@
                         <div class="pt-16 border-t border-subtle flex items-center justify-end gap-12">
                             <button
                                 type="button"
-                                @click="closeAll()"
-                                :disabled="submitting"
+                                @click="tutupSemuaModal()"
+                                :disabled="sedangMengirim"
                                 class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
-                                :disabled="submitting"
+                                :disabled="sedangMengirim"
                                 class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
-                                <span x-show="!submitting">Simpan Artis</span>
-                                <span x-show="submitting" x-cloak>Menyimpan...</span>
+                                <span x-show="!sedangMengirim">Simpan Artis</span>
+                                <span x-show="sedangMengirim" x-cloak>Menyimpan...</span>
                             </button>
                         </div>
                     </form>
@@ -365,14 +365,14 @@
 
         <!-- Modal Edit Artis -->
         <div
-            x-show="showEditModal"
+            x-show="tampilModalEdit"
             x-cloak
             class="fixed inset-0 z-modal overflow-y-auto"
             aria-labelledby="edit-artist-title"
             role="dialog"
             aria-modal="true"
         >
-            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="closeAll()"></div>
+            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="tutupSemuaModal()"></div>
 
             <div class="flex min-h-full items-center justify-center p-16 sm:p-24">
                 <div class="relative w-full max-w-dialog rounded-lg bg-surface-1 border border-subtle p-24 text-left">
@@ -387,14 +387,14 @@
 
                     <form
                         method="POST"
-                        :action="'{{ url('/admin/artists') }}/' + editTarget.id"
-                        @submit="submitting = true"
+                        :action="'{{ url('/admin/artists') }}/' + targetEdit.id"
+                        @submit="sedangMengirim = true"
                         class="mt-20 space-y-16"
                     >
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="_modal" value="edit">
-                        <input type="hidden" name="_edit_id" :value="editTarget.id">
+                        <input type="hidden" name="_edit_id" :value="targetEdit.id">
 
                         <div class="space-y-6">
                             <label for="edit_artist_name" class="block text-caption font-medium text-ink-secondary">
@@ -404,7 +404,7 @@
                                 id="edit_artist_name"
                                 type="text"
                                 name="name"
-                                x-model="editTarget.name"
+                                x-model="targetEdit.name"
                                 required
                                 maxlength="120"
                                 placeholder="contoh: Sheila on 7"
@@ -420,19 +420,19 @@
                         <div class="pt-16 border-t border-subtle flex items-center justify-end gap-12">
                             <button
                                 type="button"
-                                @click="closeAll()"
-                                :disabled="submitting"
+                                @click="tutupSemuaModal()"
+                                :disabled="sedangMengirim"
                                 class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
-                                :disabled="submitting"
+                                :disabled="sedangMengirim"
                                 class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
-                                <span x-show="!submitting">Simpan Perubahan</span>
-                                <span x-show="submitting" x-cloak>Menyimpan...</span>
+                                <span x-show="!sedangMengirim">Simpan Perubahan</span>
+                                <span x-show="sedangMengirim" x-cloak>Menyimpan...</span>
                             </button>
                         </div>
                     </form>
@@ -442,14 +442,14 @@
 
         <!-- Modal Konfirmasi Hapus Artis -->
         <div
-            x-show="showDeleteModal"
+            x-show="tampilModalHapus"
             x-cloak
             class="fixed inset-0 z-modal overflow-y-auto"
             aria-labelledby="delete-artist-title"
             role="dialog"
             aria-modal="true"
         >
-            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="closeAll()"></div>
+            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="tutupSemuaModal()"></div>
 
             <div class="flex min-h-full items-center justify-center p-16 sm:p-24">
                 <div class="relative w-full max-w-dialog rounded-lg bg-surface-1 border border-subtle p-24 text-left space-y-16">
@@ -459,15 +459,15 @@
                         </h2>
                         <p class="text-body text-ink-secondary mt-8 leading-base">
                             Anda yakin ingin menghapus artis
-                            <strong class="text-ink font-medium" x-text="deleteTarget.name"></strong>?
+                            <strong class="text-ink font-medium" x-text="targetHapus.name"></strong>?
                             Tindakan ini tidak dapat dibatalkan.
                         </p>
                     </div>
 
                     <form
                         method="POST"
-                        :action="'{{ url('/admin/artists') }}/' + deleteTarget.id"
-                        @submit="submitting = true"
+                        :action="'{{ url('/admin/artists') }}/' + targetHapus.id"
+                        @submit="sedangMengirim = true"
                         class="pt-16 border-t border-subtle flex items-center justify-end gap-12"
                     >
                         @csrf
@@ -475,19 +475,19 @@
 
                         <button
                             type="button"
-                            @click="closeAll()"
-                            :disabled="submitting"
+                            @click="tutupSemuaModal()"
+                            :disabled="sedangMengirim"
                             class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
-                            :disabled="submitting"
+                            :disabled="sedangMengirim"
                             class="h-[40px] px-20 rounded-sm bg-error-tint hover:bg-error/25 border border-error/40 text-error text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                         >
-                            <span x-show="!submitting">Hapus Artis</span>
-                            <span x-show="submitting" x-cloak>Menghapus...</span>
+                            <span x-show="!sedangMengirim">Hapus Artis</span>
+                            <span x-show="sedangMengirim" x-cloak>Menghapus...</span>
                         </button>
                     </form>
                 </div>

@@ -1,15 +1,15 @@
 <div
-    x-show="showCreateModal"
+    x-show="tampilModalTambah"
     x-cloak
     class="fixed inset-0 z-modal overflow-y-auto"
     aria-labelledby="create-chord-title"
     role="dialog"
     aria-modal="true"
-    @keydown.escape.window="showCreateModal = false"
+    @keydown.escape.window="tampilModalTambah = false"
 >
     <!-- Backdrop Overlay -->
     <div
-        x-show="showCreateModal"
+        x-show="tampilModalTambah"
         x-transition:enter="ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -17,13 +17,13 @@
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
         class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity"
-        @click="showCreateModal = false"
+        @click="tampilModalTambah = false"
     ></div>
 
     <!-- Modal Centering Wrapper -->
     <div class="flex min-h-full items-center justify-center p-16 sm:p-24 text-center">
         <div
-            x-show="showCreateModal"
+            x-show="tampilModalTambah"
             x-transition:enter="ease-out duration-200"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"
@@ -32,18 +32,18 @@
             x-transition:leave-end="opacity-0 scale-95"
             class="relative w-full max-w-[520px] transform rounded-lg bg-surface-1 border border-subtle p-24 sm:p-28 text-left shadow-2xl transition-all"
             x-data="{
-                fileName: '',
-                handleFileSelect(event) {
-                    const file = event.target.files[0];
-                    if (file) {
-                        this.fileName = file.name;
+                namaBerkas: '',
+                tanganiPilihBerkas(eventBerkas) {
+                    const berkasTerpilih = eventBerkas.target.files[0];
+                    if (berkasTerpilih) {
+                        this.namaBerkas = berkasTerpilih.name;
                     } else {
-                        this.fileName = '';
+                        this.namaBerkas = '';
                     }
                 },
-                clearFile() {
-                    this.fileName = '';
-                    this.$refs.fileInput.value = '';
+                hapusBerkas() {
+                    this.namaBerkas = '';
+                    this.$refs.inputBerkas.value = '';
                 }
             }"
         >
@@ -104,35 +104,35 @@
                     </label>
 
                     <div
-                        @click="$refs.fileInput.click()"
+                        @click="$refs.inputBerkas.click()"
                         class="group relative flex flex-col items-center justify-center border border-dashed border-subtle hover:border-accent bg-surface-2/50 hover:bg-surface-2 rounded-md p-20 text-center cursor-pointer transition-all"
                     >
                         <input
-                            x-ref="fileInput"
+                            x-ref="inputBerkas"
                             type="file"
                             name="diagram"
                             accept=".png,.jpg,.jpeg"
                             class="hidden"
-                            @change="handleFileSelect($event)"
+                            @change="tanganiPilihBerkas($event)"
                         >
 
                         <div class="w-[40px] h-[40px] rounded-sm bg-surface-3 border border-subtle flex items-center justify-center text-accent mb-8 group-hover:scale-105 transition-transform">
                             <x-icon name="upload" class="w-[20px] h-[20px] text-accent" />
                         </div>
 
-                        <template x-if="!fileName">
+                        <template x-if="!namaBerkas">
                             <div>
                                 <span class="text-xs sm:text-sm font-semibold text-accent hover:underline">Pilih file diagram</span>
                                 <p class="text-[11px] text-ink-secondary mt-2">Format didukung: JPG, PNG</p>
                             </div>
                         </template>
 
-                        <template x-if="fileName">
+                        <template x-if="namaBerkas">
                             <div class="flex items-center gap-8 px-12 py-6 bg-surface-3 border border-subtle rounded-sm text-ink text-xs max-w-full">
-                                <span class="truncate max-w-[240px] font-mono text-[11px]" x-text="fileName"></span>
+                                <span class="truncate max-w-[240px] font-mono text-[11px]" x-text="namaBerkas"></span>
                                 <button
                                     type="button"
-                                    @click.stop="clearFile()"
+                                    @click.stop="hapusBerkas()"
                                     class="text-ink-secondary hover:text-error p-2 transition-colors cursor-pointer"
                                     title="Hapus file"
                                 >
@@ -147,7 +147,7 @@
                 <div class="pt-20 border-t border-subtle mt-24 flex items-center justify-end gap-12">
                     <button
                         type="button"
-                        @click="showCreateModal = false"
+                        @click="tampilModalTambah = false"
                         class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                     >
                         Batal

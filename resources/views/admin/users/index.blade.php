@@ -1,11 +1,11 @@
 <x-app-layout>
     <div
         x-data="{
-            showEditModal: false,
-            editUser: { id: null, username: '', email: '', role: 'user', song_limit: 5, isSelf: false },
-            openEditModal(userData) {
-                this.editUser = { ...userData };
-                this.showEditModal = true;
+            tampilModalEdit: false,
+            penggunaDiedit: { id: null, username: '', email: '', role: 'user', song_limit: 5, apakahDiriSendiri: false },
+            bukaModalEdit(dataPengguna) {
+                this.penggunaDiedit = { ...dataPengguna };
+                this.tampilModalEdit = true;
             }
         }"
         class="max-w-content mx-auto w-full px-16 md:px-24 py-24 sm:py-32 pb-[88px] sm:pb-[88px] mb-24"
@@ -136,7 +136,7 @@
                                     'email'      => $itemPengguna->email,
                                     'role'       => $itemPengguna->role,
                                     'song_limit' => (int) $itemPengguna->song_limit,
-                                    'isSelf'     => $itemPengguna->id === auth()->id(),
+                                    'apakahDiriSendiri' => $itemPengguna->id === auth()->id(),
                                 ];
                             @endphp
                             <tr class="hover:bg-surface-2/40 transition-colors">
@@ -184,7 +184,7 @@
                                         <div class="inline-flex items-center justify-end gap-8">
                                             <button
                                                 type="button"
-                                                @click="openEditModal(@js($payloadModalPengguna))"
+                                                @click="bukaModalEdit(@js($payloadModalPengguna))"
                                                 class="h-[32px] px-14 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-medium text-caption inline-flex items-center justify-center transition-colors cursor-pointer"
                                             >
                                                 <span>Edit</span>
@@ -217,16 +217,16 @@
 
         <!-- Modal Edit Role & Kuota Pengguna -->
         <div
-            x-show="showEditModal"
+            x-show="tampilModalEdit"
             x-cloak
             class="fixed inset-0 z-modal overflow-y-auto"
             aria-labelledby="edit-user-modal-title"
             role="dialog"
             aria-modal="true"
-            @keydown.escape.window="showEditModal = false"
+            @keydown.escape.window="tampilModalEdit = false"
         >
             <div
-                x-show="showEditModal"
+                x-show="tampilModalEdit"
                 x-transition:enter="ease-out duration-200"
                 x-transition:enter-start="opacity-0"
                 x-transition:enter-end="opacity-100"
@@ -234,12 +234,12 @@
                 x-transition:leave-start="opacity-100"
                 x-transition:leave-end="opacity-0"
                 class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity"
-                @click="showEditModal = false"
+                @click="tampilModalEdit = false"
             ></div>
 
             <div class="flex min-h-full items-center justify-center p-16 sm:p-24 text-center">
                 <div
-                    x-show="showEditModal"
+                    x-show="tampilModalEdit"
                     x-transition:enter="ease-out duration-200"
                     x-transition:enter-start="opacity-0 scale-95"
                     x-transition:enter-end="opacity-100 scale-100"
@@ -254,14 +254,14 @@
                                 Edit Role &amp; Kuota Pengguna
                             </h2>
                             <p class="text-caption text-ink-secondary mt-4">
-                                <span class="font-medium text-ink" x-text="editUser.username"></span>
+                                <span class="font-medium text-ink" x-text="penggunaDiedit.username"></span>
                                 <span class="mx-4 text-ink-tertiary">&middot;</span>
-                                <span x-text="editUser.email"></span>
+                                <span x-text="penggunaDiedit.email"></span>
                             </p>
                         </div>
                         <button
                             type="button"
-                            @click="showEditModal = false"
+                            @click="tampilModalEdit = false"
                             class="text-ink-secondary hover:text-ink transition-colors cursor-pointer"
                             aria-label="Tutup modal"
                         >
@@ -271,7 +271,7 @@
 
                     <form
                         method="POST"
-                        :action="'/admin/users/' + editUser.id"
+                        :action="'/admin/users/' + penggunaDiedit.id"
                         class="mt-20 space-y-16"
                     >
                         @csrf
@@ -284,7 +284,7 @@
                             <select
                                 id="edit_user_role"
                                 name="role"
-                                x-model="editUser.role"
+                                x-model="penggunaDiedit.role"
                                 class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink text-body focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors cursor-pointer"
                             >
                                 <option value="user">Member (user)</option>
@@ -306,7 +306,7 @@
                                 min="0"
                                 max="255"
                                 required
-                                x-model.number="editUser.song_limit"
+                                x-model.number="penggunaDiedit.song_limit"
                                 class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink font-mono text-body focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors"
                             >
                             <p class="text-caption text-ink-tertiary">
@@ -317,7 +317,7 @@
                         <div class="pt-16 border-t border-subtle flex items-center justify-end gap-10">
                             <button
                                 type="button"
-                                @click="showEditModal = false"
+                                @click="tampilModalEdit = false"
                                 class="h-[38px] px-16 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium transition-colors cursor-pointer"
                             >
                                 Batal

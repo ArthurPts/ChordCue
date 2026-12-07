@@ -1,410 +1,410 @@
-import { createSharedEditorState, mergeEditorMixins } from './editor-shared.js';
+import { buatStateEditorBersama, gabungMixinEditor } from './editor-shared.js';
 
 /**
- * Komponen Alpine.js untuk halaman Simple Editor (/songs/{song}/editor/simple).
+ * Komponen Alpine.js untuk halaman Simple Editor (/songs/{lagu}/editor/simple).
  * Menggunakan state panel atas bersama dan menangani CRUD section & baris lirik
  * serta drag-and-drop chord per karakter.
  */
-export function simpleEditor(initialConfig) {
-    const shared = createSharedEditorState(initialConfig);
+export function editorSimple(configAwal) {
+    const stateBersama = buatStateEditorBersama(configAwal);
 
-    return mergeEditorMixins(shared, {
-        // Section & Line inline editors
-        newSectionName: '',
-        showNewSectionForm: false,
-        editingSectionId: null,
-        editingSectionName: '',
+    return gabungMixinEditor(stateBersama, {
+        // Editor inline section & baris
+        namaSectionBaru: '',
+        tampilFormSectionBaru: false,
+        idSectionDiedit: null,
+        namaSectionDiedit: '',
 
-        addingLineSectionId: null,
-        newLineContent: '',
-        editingLineId: null,
-        editingLineContent: '',
+        idSectionTambahBaris: null,
+        isiBarisBaru: '',
+        idBarisDiedit: null,
+        isiBarisDiedit: '',
 
-        // Drag and drop state
-        dragPayload: null,
-        dragOverTarget: null,
+        // State drag and drop
+        payloadSeret: null,
+        targetJatuhAktif: null,
 
-        // Conflict 409 modal state
-        conflictModal: {
-            open: false,
-            mode: 'create',
-            lineId: null,
-            chordId: null,
-            placementId: null,
-            position: null,
-            incomingChordName: '',
-            existingChordName: '',
+        // State modal konflik 409
+        modalKonflik: {
+            terbuka: false,
+            modeAksi: 'create',
+            idBaris: null,
+            idChord: null,
+            idPenempatan: null,
+            posisiHuruf: null,
+            namaChordMasuk: '',
+            namaChordAda: '',
         },
 
-        // --- Section CRUD ---
-        async addSection() {
-            const name = this.newSectionName.trim();
-            if (!name) {
-                this.showError('Nama section tidak boleh kosong.');
+        // --- CRUD Section ---
+        async tambahSection() {
+            const namaSection = this.namaSectionBaru.trim();
+            if (!namaSection) {
+                this.tampilkanGalat('Nama section tidak boleh kosong.');
                 return;
             }
 
-            this.clearFeedback();
-            const { ok, data } = await this.requestJson(
-                `/songs/${this.songId}/sections`,
+            this.bersihkanUmpanBalik();
+            const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/songs/${this.idLagu}/sections`,
                 'POST',
-                { name }
+                { name: namaSection }
             );
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal menambah section.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal menambah section.'));
                 return;
             }
 
-            this.sections.push(data.section);
-            this.newSectionName = '';
-            this.showNewSectionForm = false;
-            this.showSuccess('Section berhasil ditambahkan.');
+            this.daftarSection.push(dataRespons.section);
+            this.namaSectionBaru = '';
+            this.tampilFormSectionBaru = false;
+            this.tampilkanSukses('Section berhasil ditambahkan.');
         },
 
-        startEditSection(section) {
-            this.editingSectionId = section.id;
-            this.editingSectionName = section.name;
+        mulaiEditSection(itemSection) {
+            this.idSectionDiedit = itemSection.id;
+            this.namaSectionDiedit = itemSection.name;
         },
 
-        cancelEditSection() {
-            this.editingSectionId = null;
-            this.editingSectionName = '';
+        batalEditSection() {
+            this.idSectionDiedit = null;
+            this.namaSectionDiedit = '';
         },
 
-        async saveSectionName(section) {
-            const name = this.editingSectionName.trim();
-            if (!name) {
-                this.showError('Nama section tidak boleh kosong.');
+        async simpanNamaSection(itemSection) {
+            const namaSection = this.namaSectionDiedit.trim();
+            if (!namaSection) {
+                this.tampilkanGalat('Nama section tidak boleh kosong.');
                 return;
             }
 
-            this.clearFeedback();
-            const { ok, data } = await this.requestJson(
-                `/sections/${section.id}`,
+            this.bersihkanUmpanBalik();
+            const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/sections/${itemSection.id}`,
                 'PATCH',
-                { name }
+                { name: namaSection }
             );
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal memperbarui nama section.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal memperbarui nama section.'));
                 return;
             }
 
-            section.name = data.section.name;
-            this.cancelEditSection();
-            this.showSuccess('Nama section diperbarui.');
+            itemSection.name = dataRespons.section.name;
+            this.batalEditSection();
+            this.tampilkanSukses('Nama section diperbarui.');
         },
 
-        async deleteSection(section) {
-            this.clearFeedback();
-            const { ok, data } = await this.requestJson(
-                `/sections/${section.id}`,
+        async hapusSection(itemSection) {
+            this.bersihkanUmpanBalik();
+            const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/sections/${itemSection.id}`,
                 'DELETE'
             );
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal menghapus section.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal menghapus section.'));
                 return;
             }
 
-            this.sections = this.sections.filter((item) => item.id !== section.id);
-            this.showSuccess('Section berhasil dihapus.');
+            this.daftarSection = this.daftarSection.filter((itemCek) => itemCek.id !== itemSection.id);
+            this.tampilkanSukses('Section berhasil dihapus.');
         },
 
-        // --- Lyric Line CRUD ---
-        openAddLine(sectionId) {
-            this.addingLineSectionId = sectionId;
-            this.newLineContent = '';
+        // --- CRUD Baris Lirik ---
+        bukaTambahBaris(idSection) {
+            this.idSectionTambahBaris = idSection;
+            this.isiBarisBaru = '';
         },
 
-        cancelAddLine() {
-            this.addingLineSectionId = null;
-            this.newLineContent = '';
+        batalTambahBaris() {
+            this.idSectionTambahBaris = null;
+            this.isiBarisBaru = '';
         },
 
-        async addLine(section) {
-            const content = this.newLineContent;
-            if (!content.trim()) {
-                this.showError('Teks baris lirik tidak boleh kosong.');
+        async tambahBaris(itemSection) {
+            const isiBaris = this.isiBarisBaru;
+            if (!isiBaris.trim()) {
+                this.tampilkanGalat('Teks baris lirik tidak boleh kosong.');
                 return;
             }
 
-            this.clearFeedback();
-            const { ok, data } = await this.requestJson(
-                `/sections/${section.id}/lines`,
+            this.bersihkanUmpanBalik();
+            const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/sections/${itemSection.id}/lines`,
                 'POST',
-                { content }
+                { content: isiBaris }
             );
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal menambah baris lirik.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal menambah baris lirik.'));
                 return;
             }
 
-            section.lines.push(data.line);
-            this.cancelAddLine();
-            this.showSuccess('Baris lirik berhasil ditambahkan.');
+            itemSection.lines.push(dataRespons.line);
+            this.batalTambahBaris();
+            this.tampilkanSukses('Baris lirik berhasil ditambahkan.');
         },
 
-        startEditLine(line) {
-            this.editingLineId = line.id;
-            this.editingLineContent = line.content;
+        mulaiEditBaris(itemBaris) {
+            this.idBarisDiedit = itemBaris.id;
+            this.isiBarisDiedit = itemBaris.content;
         },
 
-        cancelEditLine() {
-            this.editingLineId = null;
-            this.editingLineContent = '';
+        batalEditBaris() {
+            this.idBarisDiedit = null;
+            this.isiBarisDiedit = '';
         },
 
-        async saveLineContent(line) {
-            const content = this.editingLineContent;
-            if (!content.trim()) {
-                this.showError('Teks baris lirik tidak boleh kosong.');
+        async simpanIsiBaris(itemBaris) {
+            const isiBaris = this.isiBarisDiedit;
+            if (!isiBaris.trim()) {
+                this.tampilkanGalat('Teks baris lirik tidak boleh kosong.');
                 return;
             }
 
-            this.clearFeedback();
-            const { ok, data } = await this.requestJson(
-                `/lines/${line.id}`,
+            this.bersihkanUmpanBalik();
+            const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/lines/${itemBaris.id}`,
                 'PATCH',
-                { content }
+                { content: isiBaris }
             );
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal memperbarui baris lirik.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal memperbarui baris lirik.'));
                 return;
             }
 
-            line.content = data.line.content;
-            line.placements = data.line.placements || [];
-            this.cancelEditLine();
-            this.showSuccess('Baris lirik berhasil diperbarui.');
+            itemBaris.content = dataRespons.line.content;
+            itemBaris.placements = dataRespons.line.placements || [];
+            this.batalEditBaris();
+            this.tampilkanSukses('Baris lirik berhasil diperbarui.');
         },
 
-        async deleteLine(section, line) {
-            this.clearFeedback();
-            const { ok, data } = await this.requestJson(
-                `/lines/${line.id}`,
+        async hapusBaris(itemSection, itemBaris) {
+            this.bersihkanUmpanBalik();
+            const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/lines/${itemBaris.id}`,
                 'DELETE'
             );
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal menghapus baris lirik.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal menghapus baris lirik.'));
                 return;
             }
 
-            section.lines = section.lines.filter((item) => item.id !== line.id);
-            this.showSuccess('Baris lirik berhasil dihapus.');
+            itemSection.lines = itemSection.lines.filter((itemCek) => itemCek.id !== itemBaris.id);
+            this.tampilkanSukses('Baris lirik berhasil dihapus.');
         },
 
-        // --- Character Helpers & Drag-and-Drop Placements ---
-        getChars(line) {
-            return Array.from(line.content || '');
+        // --- Helper Karakter & Drag-and-Drop Penempatan ---
+        ambilDaftarKarakter(itemBaris) {
+            return Array.from(itemBaris.content || '');
         },
 
-        getPlacementAt(line, charIndex) {
-            if (!line || !Array.isArray(line.placements)) {
+        ambilPenempatanDiPosisi(itemBaris, indeksKarakter) {
+            if (!itemBaris || !Array.isArray(itemBaris.placements)) {
                 return null;
             }
-            for (const placement of line.placements) {
-                if (placement.position === charIndex) {
-                    return placement;
+            for (const itemPenempatan of itemBaris.placements) {
+                if (itemPenempatan.position === indeksKarakter) {
+                    return itemPenempatan;
                 }
             }
             return null;
         },
 
-        startDragLibraryChord(event, chord) {
-            this.dragPayload = {
-                type: 'library',
-                chordId: chord.id,
-                chordName: chord.name,
+        mulaiSeretChordPustaka(eventSeret, itemChord) {
+            this.payloadSeret = {
+                tipeSumber: 'library',
+                idChord: itemChord.id,
+                namaChord: itemChord.name,
             };
-            if (event.dataTransfer) {
-                event.dataTransfer.effectAllowed = 'copy';
-                event.dataTransfer.setData('text/plain', chord.name);
+            if (eventSeret.dataTransfer) {
+                eventSeret.dataTransfer.effectAllowed = 'copy';
+                eventSeret.dataTransfer.setData('text/plain', itemChord.name);
             }
         },
 
-        startDragPlacedChord(event, placement) {
-            this.dragPayload = {
-                type: 'placement',
-                placementId: placement.id,
-                lineId: placement.lyric_line_id,
-                chordId: placement.chord_id,
-                chordName: placement.chord_name,
+        mulaiSeretChordTerpasang(eventSeret, itemPenempatan) {
+            this.payloadSeret = {
+                tipeSumber: 'placement',
+                idPenempatan: itemPenempatan.id,
+                idBaris: itemPenempatan.lyric_line_id,
+                idChord: itemPenempatan.chord_id,
+                namaChord: itemPenempatan.chord_name,
             };
-            if (event.dataTransfer) {
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', placement.chord_name);
+            if (eventSeret.dataTransfer) {
+                eventSeret.dataTransfer.effectAllowed = 'move';
+                eventSeret.dataTransfer.setData('text/plain', itemPenempatan.chord_name);
             }
         },
 
-        endDrag() {
-            this.dragPayload = null;
-            this.dragOverTarget = null;
+        selesaiSeret() {
+            this.payloadSeret = null;
+            this.targetJatuhAktif = null;
         },
 
-        canDropOnLine(lineId) {
-            if (!this.dragPayload) {
+        bisaJatuhDiBaris(idBaris) {
+            if (!this.payloadSeret) {
                 return false;
             }
-            if (this.dragPayload.type === 'library') {
+            if (this.payloadSeret.tipeSumber === 'library') {
                 return true;
             }
-            return Number(this.dragPayload.lineId) === Number(lineId);
+            return Number(this.payloadSeret.idBaris) === Number(idBaris);
         },
 
-        onSlotDragOver(event, lineId, charIndex) {
-            if (!this.canDropOnLine(lineId)) {
+        saatSeretDiAtasSlot(eventSeret, idBaris, indeksKarakter) {
+            if (!this.bisaJatuhDiBaris(idBaris)) {
                 return;
             }
-            event.preventDefault();
-            this.dragOverTarget = `${lineId}:${charIndex}`;
+            eventSeret.preventDefault();
+            this.targetJatuhAktif = `${idBaris}:${indeksKarakter}`;
         },
 
-        onSlotDragLeave(lineId, charIndex) {
-            if (this.dragOverTarget === `${lineId}:${charIndex}`) {
-                this.dragOverTarget = null;
+        saatSeretKeluarSlot(idBaris, indeksKarakter) {
+            if (this.targetJatuhAktif === `${idBaris}:${indeksKarakter}`) {
+                this.targetJatuhAktif = null;
             }
         },
 
-        isSlotHighlighted(lineId, charIndex) {
-            return this.dragOverTarget === `${lineId}:${charIndex}`;
+        apakahSlotDisorot(idBaris, indeksKarakter) {
+            return this.targetJatuhAktif === `${idBaris}:${indeksKarakter}`;
         },
 
-        async onSlotDrop(event, line, charIndex) {
-            event.preventDefault();
-            this.dragOverTarget = null;
+        async saatJatuhDiSlot(eventSeret, itemBaris, indeksKarakter) {
+            eventSeret.preventDefault();
+            this.targetJatuhAktif = null;
 
-            if (!this.dragPayload || !this.canDropOnLine(line.id)) {
-                this.dragPayload = null;
+            if (!this.payloadSeret || !this.bisaJatuhDiBaris(itemBaris.id)) {
+                this.payloadSeret = null;
                 return;
             }
 
-            const payload = { ...this.dragPayload };
-            const safePosition = Math.max(0, Number(charIndex));
-            this.dragPayload = null;
-            this.clearFeedback();
+            const salinanPayload = { ...this.payloadSeret };
+            const posisiAman = Math.max(0, Number(indeksKarakter));
+            this.payloadSeret = null;
+            this.bersihkanUmpanBalik();
 
-            if (payload.type === 'library') {
-                await this.submitCreatePlacement(line, payload.chordId, payload.chordName, safePosition, false);
-            } else if (payload.type === 'placement') {
-                await this.submitMovePlacement(line, payload.placementId, payload.chordName, safePosition, false);
+            if (salinanPayload.tipeSumber === 'library') {
+                await this.kirimBuatPenempatan(itemBaris, salinanPayload.idChord, salinanPayload.namaChord, posisiAman, false);
+            } else if (salinanPayload.tipeSumber === 'placement') {
+                await this.kirimPindahPenempatan(itemBaris, salinanPayload.idPenempatan, salinanPayload.namaChord, posisiAman, false);
             }
         },
 
-        async submitCreatePlacement(line, chordId, chordName, position, force = false) {
-            const { status, ok, data } = await this.requestJson(
-                `/lines/${line.id}/placements`,
+        async kirimBuatPenempatan(itemBaris, idChord, namaChord, posisiHuruf, paksaTimpa = false) {
+            const { status, ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/lines/${itemBaris.id}/placements`,
                 'POST',
-                { chord_id: chordId, position, force }
+                { chord_id: idChord, position: posisiHuruf, force: paksaTimpa }
             );
 
             if (status === 409) {
-                this.conflictModal = {
-                    open: true,
-                    mode: 'create',
-                    lineId: line.id,
-                    chordId,
-                    placementId: null,
-                    position,
-                    incomingChordName: chordName,
-                    existingChordName: data.conflict?.chord_name || 'chord lain',
+                this.modalKonflik = {
+                    terbuka: true,
+                    modeAksi: 'create',
+                    idBaris: itemBaris.id,
+                    idChord,
+                    idPenempatan: null,
+                    posisiHuruf,
+                    namaChordMasuk: namaChord,
+                    namaChordAda: dataRespons.conflict?.chord_name || 'chord lain',
                 };
                 return;
             }
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal menempatkan chord.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal menempatkan chord.'));
                 return;
             }
 
-            if (force) {
-                line.placements = line.placements.filter((item) => item.position !== position);
+            if (paksaTimpa) {
+                itemBaris.placements = itemBaris.placements.filter((itemCek) => itemCek.position !== posisiHuruf);
             }
-            line.placements.push(data.placement);
-            this.showSuccess(`Chord ${data.placement.chord_name} ditempatkan.`);
+            itemBaris.placements.push(dataRespons.placement);
+            this.tampilkanSukses(`Chord ${dataRespons.placement.chord_name} ditempatkan.`);
         },
 
-        async submitMovePlacement(line, placementId, chordName, position, force = false) {
-            const existing = line.placements.find((item) => Number(item.id) === Number(placementId));
-            if (existing && existing.position === position) {
+        async kirimPindahPenempatan(itemBaris, idPenempatan, namaChord, posisiHuruf, paksaTimpa = false) {
+            const penempatanAda = itemBaris.placements.find((itemCek) => Number(itemCek.id) === Number(idPenempatan));
+            if (penempatanAda && penempatanAda.position === posisiHuruf) {
                 return;
             }
 
-            const { status, ok, data } = await this.requestJson(
-                `/placements/${placementId}`,
+            const { status, ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/placements/${idPenempatan}`,
                 'PATCH',
-                { position, force }
+                { position: posisiHuruf, force: paksaTimpa }
             );
 
             if (status === 409) {
-                this.conflictModal = {
-                    open: true,
-                    mode: 'move',
-                    lineId: line.id,
-                    chordId: existing ? existing.chord_id : null,
-                    placementId,
-                    position,
-                    incomingChordName: chordName,
-                    existingChordName: data.conflict?.chord_name || 'chord lain',
+                this.modalKonflik = {
+                    terbuka: true,
+                    modeAksi: 'move',
+                    idBaris: itemBaris.id,
+                    idChord: penempatanAda ? penempatanAda.chord_id : null,
+                    idPenempatan,
+                    posisiHuruf,
+                    namaChordMasuk: namaChord,
+                    namaChordAda: dataRespons.conflict?.chord_name || 'chord lain',
                 };
                 return;
             }
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal memindahkan chord.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal memindahkan chord.'));
                 return;
             }
 
-            if (force) {
-                line.placements = line.placements.filter(
-                    (item) => Number(item.id) !== Number(placementId) && item.position !== position
+            if (paksaTimpa) {
+                itemBaris.placements = itemBaris.placements.filter(
+                    (itemCek) => Number(itemCek.id) !== Number(idPenempatan) && itemCek.position !== posisiHuruf
                 );
-                line.placements.push(data.placement);
-            } else if (existing) {
-                existing.position = data.placement.position;
+                itemBaris.placements.push(dataRespons.placement);
+            } else if (penempatanAda) {
+                penempatanAda.position = dataRespons.placement.position;
             }
 
-            this.showSuccess(`Posisi chord ${data.placement.chord_name} dipindahkan.`);
+            this.tampilkanSukses(`Posisi chord ${dataRespons.placement.chord_name} dipindahkan.`);
         },
 
-        async confirmOverwriteConflict() {
-            const modal = { ...this.conflictModal };
-            this.conflictModal.open = false;
+        async konfirmasiTimpaKonflik() {
+            const dataModal = { ...this.modalKonflik };
+            this.modalKonflik.terbuka = false;
 
-            const line = this.findLineById(modal.lineId);
-            if (!line) {
+            const itemBaris = this.cariBarisDenganId(dataModal.idBaris);
+            if (!itemBaris) {
                 return;
             }
 
-            if (modal.mode === 'create') {
-                await this.submitCreatePlacement(line, modal.chordId, modal.incomingChordName, modal.position, true);
+            if (dataModal.modeAksi === 'create') {
+                await this.kirimBuatPenempatan(itemBaris, dataModal.idChord, dataModal.namaChordMasuk, dataModal.posisiHuruf, true);
             } else {
-                await this.submitMovePlacement(line, modal.placementId, modal.incomingChordName, modal.position, true);
+                await this.kirimPindahPenempatan(itemBaris, dataModal.idPenempatan, dataModal.namaChordMasuk, dataModal.posisiHuruf, true);
             }
         },
 
-        cancelConflictModal() {
-            this.conflictModal.open = false;
+        batalModalKonflik() {
+            this.modalKonflik.terbuka = false;
         },
 
-        async deletePlacement(line, placement) {
-            this.clearFeedback();
-            const { ok, data } = await this.requestJson(
-                `/placements/${placement.id}`,
+        async hapusPenempatan(itemBaris, itemPenempatan) {
+            this.bersihkanUmpanBalik();
+            const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                `/placements/${itemPenempatan.id}`,
                 'DELETE'
             );
 
             if (!ok) {
-                this.showError(this.firstValidationError(data, 'Gagal menghapus chord.'));
+                this.tampilkanGalat(this.galatValidasiPertama(dataRespons, 'Gagal menghapus chord.'));
                 return;
             }
 
-            line.placements = line.placements.filter((item) => Number(item.id) !== Number(placement.id));
-            this.showSuccess('Chord dihapus dari baris lirik.');
+            itemBaris.placements = itemBaris.placements.filter((itemCek) => Number(itemCek.id) !== Number(itemPenempatan.id));
+            this.tampilkanSukses('Chord dihapus dari baris lirik.');
         },
     });
 }

@@ -14,9 +14,9 @@ use Illuminate\Support\Facades\Storage;
 beforeEach(function () {
     Storage::fake('public');
 
-    $this->artist = Artist::create(['name' => 'Sheila on 7']);
+    $this->artisUji = Artist::create(['name' => 'Sheila on 7']);
 
-    $this->owner = User::create([
+    $this->pemilikLagu = User::create([
         'username'   => 'musisi',
         'email'      => 'musisi@example.com',
         'password'   => bcrypt('password'),
@@ -24,7 +24,7 @@ beforeEach(function () {
         'song_limit' => 5,
     ]);
 
-    $this->stranger = User::create([
+    $this->penggunaAsing = User::create([
         'username'   => 'oranglain',
         'email'      => 'oranglain@example.com',
         'password'   => bcrypt('password'),
@@ -32,7 +32,7 @@ beforeEach(function () {
         'song_limit' => 5,
     ]);
 
-    $this->admin = User::create([
+    $this->penggunaAdmin = User::create([
         'username'   => 'admincc',
         'email'      => 'admincc@example.com',
         'password'   => bcrypt('password'),
@@ -56,10 +56,10 @@ beforeEach(function () {
     Storage::disk('public')->put('chords/audio/am.mp3', 'dummy audio');
 
     // Buat lagu publik lengkap dengan section, line, dan placement
-    $this->publicSong = Song::create([
-        'user_id'                    => $this->owner->id,
+    $this->laguPublik = Song::create([
+        'user_id'                    => $this->pemilikLagu->id,
         'title'                      => 'Dan',
-        'artist_id'                  => $this->artist->id,
+        'artist_id'                  => $this->artisUji->id,
         'default_key'                => 'C',
         'bpm'                        => 85,
         'time_signature_numerator'   => 4,
@@ -70,45 +70,45 @@ beforeEach(function () {
     ]);
     Storage::disk('public')->put('backing-tracks/dan.mp3', 'dummy backing track');
 
-    $this->section = SongSection::create([
-        'song_id'  => $this->publicSong->id,
+    $this->sectionUji = SongSection::create([
+        'song_id'  => $this->laguPublik->id,
         'name'     => 'Verse 1',
         'sequence' => 1,
     ]);
 
-    $this->line = LyricLine::create([
-        'song_section_id' => $this->section->id,
+    $this->barisUji = LyricLine::create([
+        'song_section_id' => $this->sectionUji->id,
         'line_number'     => 1,
         'content'         => 'Dan bila esok datang kembali',
     ]);
 
     // Placement 1: Lengkap (position=0, start_beat=1, chord=C)
-    $this->completePlacement1 = ChordPlacement::create([
-        'lyric_line_id' => $this->line->id,
+    $this->penempatanLengkap1 = ChordPlacement::create([
+        'lyric_line_id' => $this->barisUji->id,
         'chord_id'      => $this->chordC->id,
         'position'      => 0,
         'start_beat'    => 1,
     ]);
 
     // Placement 2: Lengkap (position=9, start_beat=5, chord=Am)
-    $this->completePlacement2 = ChordPlacement::create([
-        'lyric_line_id' => $this->line->id,
+    $this->penempatanLengkap2 = ChordPlacement::create([
+        'lyric_line_id' => $this->barisUji->id,
         'chord_id'      => $this->chordAm->id,
         'position'      => 9,
         'start_beat'    => 5,
     ]);
 
     // Placement 3: Tidak lengkap (hanya position, tanpa start_beat)
-    $this->incompletePlacementNoBeat = ChordPlacement::create([
-        'lyric_line_id' => $this->line->id,
+    $this->penempatanTanpaBeat = ChordPlacement::create([
+        'lyric_line_id' => $this->barisUji->id,
         'chord_id'      => $this->chordC->id,
         'position'      => 15,
         'start_beat'    => null,
     ]);
 
     // Placement 4: Tidak lengkap (hanya start_beat, tanpa position)
-    $this->incompletePlacementNoPos = ChordPlacement::create([
-        'lyric_line_id' => $this->line->id,
+    $this->penempatanTanpaPosisi = ChordPlacement::create([
+        'lyric_line_id' => $this->barisUji->id,
         'chord_id'      => $this->chordAm->id,
         'position'      => null,
         'start_beat'    => 9,
@@ -121,9 +121,9 @@ afterEach(function () {
 });
 
 test('tamu (guest) dapat mengakses timeline lagu publik dengan struktur §9.3 lengkap', function () {
-    $response = $this->getJson(route('songs.timeline', $this->publicSong));
+    $respons = $this->getJson(route('songs.timeline', $this->laguPublik));
 
-    $response->assertOk()
+    $respons->assertOk()
         ->assertJsonStructure([
             'song' => [
                 'id',
@@ -159,33 +159,33 @@ test('tamu (guest) dapat mengakses timeline lagu publik dengan struktur §9.3 le
             ],
         ]);
 
-    $data = $response->json();
-    expect($data['song']['backing_track_offset'])->toBe(3.25);
-    expect($data['song']['backing_track']['offset'])->toBe(3.25);
-    expect($data['transpose'])->toBe(0);
-    expect($data['audio_ready'])->toBeTrue();
-    expect($data['pending_chords'])->toBe(0);
+    $dataRespons = $respons->json();
+    expect($dataRespons['song']['backing_track_offset'])->toBe(3.25);
+    expect($dataRespons['song']['backing_track']['offset'])->toBe(3.25);
+    expect($dataRespons['transpose'])->toBe(0);
+    expect($dataRespons['audio_ready'])->toBeTrue();
+    expect($dataRespons['pending_chords'])->toBe(0);
 
     // Pastikan seluruh placement yang memiliki position (walau start_beat masih null) dikembalikan urut position
     // dan placement tanpa position (hanya start_beat) tetap dikecualikan
-    $placements = $data['sections'][0]['lines'][0]['placements'];
-    expect($placements)->toHaveCount(3);
-    expect($placements[0]['chord']['name'])->toBe('C');
-    expect($placements[0]['position'])->toBe(0);
-    expect($placements[0]['start_beat'])->toBe(1);
-    expect($placements[1]['chord']['name'])->toBe('Am');
-    expect($placements[1]['position'])->toBe(9);
-    expect($placements[1]['start_beat'])->toBe(5);
-    expect($placements[2]['chord']['name'])->toBe('C');
-    expect($placements[2]['position'])->toBe(15);
-    expect($placements[2]['start_beat'])->toBeNull();
+    $daftarPenempatan = $dataRespons['sections'][0]['lines'][0]['placements'];
+    expect($daftarPenempatan)->toHaveCount(3);
+    expect($daftarPenempatan[0]['chord']['name'])->toBe('C');
+    expect($daftarPenempatan[0]['position'])->toBe(0);
+    expect($daftarPenempatan[0]['start_beat'])->toBe(1);
+    expect($daftarPenempatan[1]['chord']['name'])->toBe('Am');
+    expect($daftarPenempatan[1]['position'])->toBe(9);
+    expect($daftarPenempatan[1]['start_beat'])->toBe(5);
+    expect($daftarPenempatan[2]['chord']['name'])->toBe('C');
+    expect($daftarPenempatan[2]['position'])->toBe(15);
+    expect($daftarPenempatan[2]['start_beat'])->toBeNull();
 });
 
 test('otorisasi melindungi timeline lagu privat', function () {
-    $privateSong = Song::create([
-        'user_id'                    => $this->owner->id,
+    $laguPrivat = Song::create([
+        'user_id'                    => $this->pemilikLagu->id,
         'title'                      => 'Lagu Rahasia',
-        'artist_id'                  => $this->artist->id,
+        'artist_id'                  => $this->artisUji->id,
         'bpm'                        => 100,
         'time_signature_numerator'   => 4,
         'time_signature_denominator' => 4,
@@ -193,22 +193,22 @@ test('otorisasi melindungi timeline lagu privat', function () {
     ]);
 
     // Guest ditolak
-    $this->getJson(route('songs.timeline', $privateSong))
+    $this->getJson(route('songs.timeline', $laguPrivat))
         ->assertForbidden();
 
     // User lain ditolak
-    $this->actingAs($this->stranger)
-        ->getJson(route('songs.timeline', $privateSong))
+    $this->actingAs($this->penggunaAsing)
+        ->getJson(route('songs.timeline', $laguPrivat))
         ->assertForbidden();
 
     // Pemilik diizinkan
-    $this->actingAs($this->owner)
-        ->getJson(route('songs.timeline', $privateSong))
+    $this->actingAs($this->pemilikLagu)
+        ->getJson(route('songs.timeline', $laguPrivat))
         ->assertOk();
 
     // Admin diizinkan
-    $this->actingAs($this->admin)
-        ->getJson(route('songs.timeline', $privateSong))
+    $this->actingAs($this->penggunaAdmin)
+        ->getJson(route('songs.timeline', $laguPrivat))
         ->assertOk();
 });
 
@@ -216,20 +216,20 @@ test('parameter transpose menggeser nada dasar dan chord secara tepat', function
     Queue::fake();
 
     // Transpose +2 semitone: Key C => D; Chord C => D; Chord Am => Bm
-    $response = $this->getJson(route('songs.timeline', [
-        'lagu'      => $this->publicSong,
+    $respons = $this->getJson(route('songs.timeline', [
+        'lagu'      => $this->laguPublik,
         'transpose' => 2,
     ]));
 
-    $response->assertOk();
-    $data = $response->json();
+    $respons->assertOk();
+    $dataRespons = $respons->json();
 
-    expect($data['song']['key'])->toBe('D');
-    expect($data['transpose'])->toBe(2);
+    expect($dataRespons['song']['key'])->toBe('D');
+    expect($dataRespons['transpose'])->toBe(2);
 
-    $placements = $data['sections'][0]['lines'][0]['placements'];
-    expect($placements[0]['chord']['name'])->toBe('D');
-    expect($placements[1]['chord']['name'])->toBe('Bm');
+    $daftarPenempatan = $dataRespons['sections'][0]['lines'][0]['placements'];
+    expect($daftarPenempatan[0]['chord']['name'])->toBe('D');
+    expect($daftarPenempatan[1]['chord']['name'])->toBe('Bm');
 });
 
 test('transpose ke chord yang belum ada otomatis membuatnya di DB dan mendispatch TTS job', function () {
@@ -238,12 +238,12 @@ test('transpose ke chord yang belum ada otomatis membuatnya di DB dan mendispatc
     // Pastikan chord D dan Bm belum ada di database
     Chord::whereIn('name', ['D', 'Bm'])->delete();
 
-    $response = $this->getJson(route('songs.timeline', [
-        'lagu'      => $this->publicSong,
+    $respons = $this->getJson(route('songs.timeline', [
+        'lagu'      => $this->laguPublik,
         'transpose' => 2,
     ]));
 
-    $response->assertOk();
+    $respons->assertOk();
 
     // Verifikasi chord D dan Bm telah dibuat di database dengan pengucapan fonetik
     $chordD = Chord::where('name', 'D')->first();
@@ -260,50 +260,50 @@ test('transpose ke chord yang belum ada otomatis membuatnya di DB dan mendispatc
     Queue::assertPushed(GenerateChordAudio::class, 2);
 
     // Karena audio chord baru belum siap di disk, audio_ready harus bernilai false
-    $data = $response->json();
-    expect($data['audio_ready'])->toBeFalse();
-    expect($data['pending_chords'])->toBe(2);
+    $dataRespons = $respons->json();
+    expect($dataRespons['audio_ready'])->toBeFalse();
+    expect($dataRespons['pending_chords'])->toBe(2);
 });
 
 test('transpose ke chord yang sudah ada di DB tetapi belum memiliki audio otomatis mendispatch TTS job', function () {
     Queue::fake();
 
     // Chord D dan Bm sudah ada di database tetapi belum memiliki file audio (file_path = null)
-    $existingD = Chord::updateOrCreate(
+    $chordDSudahAda = Chord::updateOrCreate(
         ['name' => 'D'],
         ['pronunciation' => 'D', 'file_path' => null]
     );
-    $existingBm = Chord::updateOrCreate(
+    $chordBmSudahAda = Chord::updateOrCreate(
         ['name' => 'Bm'],
         ['pronunciation' => 'B minor', 'file_path' => null]
     );
 
-    $response = $this->getJson(route('songs.timeline', [
-        'lagu'      => $this->publicSong,
+    $respons = $this->getJson(route('songs.timeline', [
+        'lagu'      => $this->laguPublik,
         'transpose' => 2,
     ]));
 
-    $response->assertOk();
+    $respons->assertOk();
 
     // Verifikasi GenerateChordAudio tetap di-dispatch untuk chord eksisting yang belum punya audio
-    Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $job) use ($existingD) {
-        return $job->idChord === $existingD->id;
+    Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $pekerjaanAudio) use ($chordDSudahAda) {
+        return $pekerjaanAudio->idChord === $chordDSudahAda->id;
     });
-    Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $job) use ($existingBm) {
-        return $job->idChord === $existingBm->id;
+    Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $pekerjaanAudio) use ($chordBmSudahAda) {
+        return $pekerjaanAudio->idChord === $chordBmSudahAda->id;
     });
 });
 
 test('validasi menolak parameter transpose di luar rentang -11 sampai +11', function () {
-    $this->getJson(route('songs.timeline', ['lagu' => $this->publicSong, 'transpose' => 12]))
+    $this->getJson(route('songs.timeline', ['lagu' => $this->laguPublik, 'transpose' => 12]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['transpose']);
 
-    $this->getJson(route('songs.timeline', ['lagu' => $this->publicSong, 'transpose' => -12]))
+    $this->getJson(route('songs.timeline', ['lagu' => $this->laguPublik, 'transpose' => -12]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['transpose']);
 
-    $this->getJson(route('songs.timeline', ['lagu' => $this->publicSong, 'transpose' => 'bukan-angka']))
+    $this->getJson(route('songs.timeline', ['lagu' => $this->laguPublik, 'transpose' => 'bukan-angka']))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['transpose']);
 });

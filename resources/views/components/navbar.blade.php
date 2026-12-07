@@ -1,4 +1,4 @@
-<nav x-data="{ open: false }" class="bg-surface-1 border-b border-subtle sticky top-0 z-sticky w-full">
+<nav x-data="{ menuTerbuka: false }" class="bg-surface-1 border-b border-subtle sticky top-0 z-sticky w-full">
     <!-- Primary Navigation Menu -->
     <div class="max-w-content mx-auto px-16">
         <div class="flex justify-between h-[64px] items-center">
@@ -161,16 +161,16 @@
 
             <!-- Hamburger Button (Mobile) -->
             <div class="flex items-center md:hidden">
-                <button @click="open = ! open" class="inline-flex items-center justify-center h-[38px] w-[38px] rounded-lg border border-subtle text-ink-secondary hover:text-ink hover:bg-surface-2 transition-colors focus:outline-none" aria-label="Toggle navigation">
-                    <x-icon name="chevron-down" class="w-5 h-5" x-show="!open" />
-                    <x-icon name="x" class="w-5 h-5" x-show="open" style="display: none;" />
+                <button @click="menuTerbuka = ! menuTerbuka" class="inline-flex items-center justify-center h-[38px] w-[38px] rounded-lg border border-subtle text-ink-secondary hover:text-ink hover:bg-surface-2 transition-colors focus:outline-none" aria-label="Toggle navigation">
+                    <x-icon name="chevron-down" class="w-5 h-5" x-show="!menuTerbuka" />
+                    <x-icon name="x" class="w-5 h-5" x-show="menuTerbuka" style="display: none;" />
                 </button>
             </div>
         </div>
     </div>
 
     <!-- Responsive Navigation Menu (Mobile) -->
-    <div x-show="open" class="md:hidden border-t border-subtle bg-surface-1 px-16 py-16 space-y-8" style="display: none;">
+    <div x-show="menuTerbuka" class="md:hidden border-t border-subtle bg-surface-1 px-16 py-16 space-y-8" style="display: none;">
         <div class="space-y-4">
             <x-responsive-nav-link :href="route('home')" :active="request()->routeIs('home')">
                 <div class="flex items-center gap-8">

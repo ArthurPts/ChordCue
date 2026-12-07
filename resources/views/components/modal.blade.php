@@ -14,43 +14,43 @@ $kelasLebarMaks = match ($maxWidth) {
 
 <div
     x-data="{
-        show: @js($show),
-        focusables() {
-            let selector = 'a, button, input:not([type=\'hidden\']), textarea, select, details, [tabindex]:not([tabindex=\'-1\'])'
-            return [...$el.querySelectorAll(selector)]
-                .filter(el => ! el.hasAttribute('disabled'))
+        tampilModal: @js($show),
+        daftarElemenFokus() {
+            let selektorFokus = 'a, button, input:not([type=\'hidden\']), textarea, select, details, [tabindex]:not([tabindex=\'-1\'])'
+            return [...$el.querySelectorAll(selektorFokus)]
+                .filter(elemen => ! elemen.hasAttribute('disabled'))
         },
-        firstFocusable() { return this.focusables()[0] },
-        lastFocusable() { return this.focusables().slice(-1)[0] },
-        nextFocusable() { return this.focusables()[this.nextFocusableIndex()] || this.firstFocusable() },
-        prevFocusable() { return this.focusables()[this.prevFocusableIndex()] || this.lastFocusable() },
-        nextFocusableIndex() { return (this.focusables().indexOf(document.activeElement) + 1) % (this.focusables().length + 1) },
-        prevFocusableIndex() { return Math.max(0, this.focusables().indexOf(document.activeElement)) -1 },
+        elemenFokusPertama() { return this.daftarElemenFokus()[0] },
+        elemenFokusTerakhir() { return this.daftarElemenFokus().slice(-1)[0] },
+        elemenFokusBerikutnya() { return this.daftarElemenFokus()[this.indeksFokusBerikutnya()] || this.elemenFokusPertama() },
+        elemenFokusSebelumnya() { return this.daftarElemenFokus()[this.indeksFokusSebelumnya()] || this.elemenFokusTerakhir() },
+        indeksFokusBerikutnya() { return (this.daftarElemenFokus().indexOf(document.activeElement) + 1) % (this.daftarElemenFokus().length + 1) },
+        indeksFokusSebelumnya() { return Math.max(0, this.daftarElemenFokus().indexOf(document.activeElement)) -1 },
     }"
-    x-init="$watch('show', value => {
-        if (value) {
+    x-init="$watch('tampilModal', nilaiTampil => {
+        if (nilaiTampil) {
             document.body.classList.add('overflow-y-hidden');
-            {{ $attributes->has('focusable') ? 'setTimeout(() => firstFocusable().focus(), 100)' : '' }}
+            {{ $attributes->has('focusable') ? 'setTimeout(() => elemenFokusPertama().focus(), 100)' : '' }}
         } else {
             document.body.classList.remove('overflow-y-hidden');
         }
     })"
-    x-on:open-modal.window="$event.detail == '{{ $name }}' ? show = true : null"
-    x-on:close-modal.window="$event.detail == '{{ $name }}' ? show = false : null"
-    x-on:close.stop="show = false"
-    x-on:keydown.escape.window="show = false"
-    x-on:keydown.tab.prevent="$event.shiftKey || nextFocusable().focus()"
-    x-on:keydown.shift.tab.prevent="prevFocusable().focus()"
-    x-show="show"
+    x-on:open-modal.window="$event.detail == '{{ $name }}' ? tampilModal = true : null"
+    x-on:close-modal.window="$event.detail == '{{ $name }}' ? tampilModal = false : null"
+    x-on:close.stop="tampilModal = false"
+    x-on:keydown.escape.window="tampilModal = false"
+    x-on:keydown.tab.prevent="$event.shiftKey || elemenFokusBerikutnya().focus()"
+    x-on:keydown.shift.tab.prevent="elemenFokusSebelumnya().focus()"
+    x-show="tampilModal"
     role="dialog"
     aria-modal="true"
     class="fixed inset-0 overflow-y-auto px-16 py-24 sm:px-0 z-modal"
     style="display: {{ $show ? 'block' : 'none' }};"
 >
     <div
-        x-show="show"
+        x-show="tampilModal"
         class="fixed inset-0 transform transition-opacity"
-        x-on:click="show = false"
+        x-on:click="tampilModal = false"
         x-transition:enter="ease-out duration-base"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -62,7 +62,7 @@ $kelasLebarMaks = match ($maxWidth) {
     </div>
 
     <div
-        x-show="show"
+        x-show="tampilModal"
         class="relative mb-24 bg-surface-2 border border-subtle rounded-lg p-24 overflow-hidden transform transition-all w-full {{ $kelasLebarMaks }} mx-auto"
         x-transition:enter="ease-out duration-base"
         x-transition:enter-start="opacity-0 translate-y-8"

@@ -3,13 +3,13 @@
 ])
 
 <div
-    @click="selectChord({
+    @click="pilihChord({
         id: {{ $itemChord->id }},
         name: '{{ addslashes($itemChord->name) }}',
         pronunciation: '{{ addslashes($itemChord->pronunciation ?? '') }}',
         diagram_url: '{{ addslashes($itemChord->diagram_url) }}'
     })"
-    :class="selectedChord && selectedChord.id === {{ $itemChord->id }} ? 'border-accent ring-1 ring-accent bg-surface-2/40 shadow-sm' : 'border-subtle hover:border-accent/40 hover:bg-surface-2/20'"
+    :class="chordTerpilih && chordTerpilih.id === {{ $itemChord->id }} ? 'border-accent ring-1 ring-accent bg-surface-2/40 shadow-sm' : 'border-subtle hover:border-accent/40 hover:bg-surface-2/20'"
     class="group relative flex flex-col bg-surface-1 border rounded-lg p-10 sm:p-12 text-left transition-all duration-150 select-none cursor-pointer"
 >
     <!-- Chord Name Header -->

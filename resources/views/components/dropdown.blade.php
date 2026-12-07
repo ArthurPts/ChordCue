@@ -13,12 +13,12 @@ $kelasLebar = match ($width) {
 };
 @endphp
 
-<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false">
-    <div @click="open = ! open">
+<div class="relative" x-data="{ menuTerbuka: false }" @click.outside="menuTerbuka = false" @close.stop="menuTerbuka = false">
+    <div @click="menuTerbuka = ! menuTerbuka">
         {{ $trigger }}
     </div>
 
-    <div x-show="open"
+    <div x-show="menuTerbuka"
             x-transition:enter="transition ease-out duration-fast"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"
@@ -27,7 +27,7 @@ $kelasLebar = match ($width) {
             x-transition:leave-end="opacity-0 scale-95"
             class="absolute z-dropdown mt-4 {{ $kelasLebar }} rounded-sm border border-subtle bg-surface-2 {{ $kelasPerataan }}"
             style="display: none;"
-            @click="open = false">
+            @click="menuTerbuka = false">
         <div class="rounded-sm {{ $contentClasses }}">
             {{ $content }}
         </div>

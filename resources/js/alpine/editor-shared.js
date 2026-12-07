@@ -7,448 +7,448 @@
 /**
  * Menggabungkan objek dasar dan objek ekstensi sambil mempertahankan getter (`get ...()`).
  *
- * @param {Object} base
- * @param {Object} extension
+ * @param {Object} objekDasar
+ * @param {Object} objekEkstensi
  * @returns {Object}
  */
-export function mergeEditorMixins(base, extension) {
-    const merged = {};
-    Object.defineProperties(merged, Object.getOwnPropertyDescriptors(base));
-    Object.defineProperties(merged, Object.getOwnPropertyDescriptors(extension));
-    return merged;
+export function gabungMixinEditor(objekDasar, objekEkstensi) {
+    const hasilGabung = {};
+    Object.defineProperties(hasilGabung, Object.getOwnPropertyDescriptors(objekDasar));
+    Object.defineProperties(hasilGabung, Object.getOwnPropertyDescriptors(objekEkstensi));
+    return hasilGabung;
 }
 
 /**
  * Membangun state serta method bersama panel atas dan Pustaka Chord editor lagu.
  *
- * @param {Object} initialConfig
+ * @param {Object} configAwal
  * @returns {Object}
  */
-export function createSharedEditorState(initialConfig) {
-    const initialOffset = Number(initialConfig.song?.backing_track_offset ?? 0);
+export function buatStateEditorBersama(configAwal) {
+    const offsetAwal = Number(configAwal.song?.backing_track_offset ?? 0);
 
     return {
-        songId: initialConfig.song.id,
-        chords: initialConfig.chords || [],
-        categories: initialConfig.categories || [],
-        sections: initialConfig.sections || [],
+        idLagu: configAwal.song.id,
+        daftarChord: configAwal.chords || [],
+        daftarKategori: configAwal.categories || [],
+        daftarSection: configAwal.sections || [],
 
-        // Metadata form state
-        metaForm: {
-            title: initialConfig.song.title || '',
-            artist: initialConfig.song.artist || '',
-            default_key: initialConfig.song.default_key || '',
-            bpm: Number(initialConfig.song.bpm ?? 80),
-            time_signature: initialConfig.song.time_signature || '4/4',
-            visibility: initialConfig.song.visibility || 'public',
-            category_ids: (initialConfig.song.category_ids || []).map((id) => Number(id)),
+        // State form metadata lagu
+        formMetadata: {
+            title: configAwal.song.title || '',
+            artist: configAwal.song.artist || '',
+            default_key: configAwal.song.default_key || '',
+            bpm: Number(configAwal.song.bpm ?? 80),
+            time_signature: configAwal.song.time_signature || '4/4',
+            visibility: configAwal.song.visibility || 'public',
+            category_ids: (configAwal.song.category_ids || []).map((idItem) => Number(idItem)),
         },
-        showCategories: false,
-        isSavingMeta: false,
-        metaMessage: '',
-        metaError: '',
+        tampilkanKategori: false,
+        sedangSimpanMeta: false,
+        pesanMeta: '',
+        galatMeta: '',
 
-        // Backing track state
-        backingTrackUrl: initialConfig.song.backing_track_url || null,
-        selectedAudioName: '',
-        isUploadingAudio: false,
-        audioMessage: '',
-        audioError: '',
-        audioIsPlaying: false,
-        audioIsMuted: false,
-        audioCurrentTime: 0,
-        audioDuration: 0,
+        // State backing track
+        urlBackingTrack: configAwal.song.backing_track_url || null,
+        namaAudioTerpilih: '',
+        sedangUnggahAudio: false,
+        pesanAudio: '',
+        galatAudio: '',
+        audioSedangPutar: false,
+        audioSedangBisu: false,
+        waktuAudioSaatIni: 0,
+        durasiAudio: 0,
 
-        // Offset state
-        savedInitialOffset: Number.isFinite(initialOffset) ? Math.max(0, initialOffset) : 0,
-        offsetInput: (Number.isFinite(initialOffset) ? Math.max(0, initialOffset) : 0).toFixed(3),
-        offsetStatus: '',
-        offsetError: '',
-        offsetDebounceTimer: null,
+        // State offset
+        offsetAwalTersimpan: Number.isFinite(offsetAwal) ? Math.max(0, offsetAwal) : 0,
+        inputOffset: (Number.isFinite(offsetAwal) ? Math.max(0, offsetAwal) : 0).toFixed(3),
+        statusOffset: '',
+        galatOffset: '',
+        timerDebounceOffset: null,
 
-        // Pustaka chord search
-        chordSearch: '',
+        // Pencarian pustaka chord
+        pencarianChord: '',
 
-        // General toast/feedback
-        editorMessage: '',
-        editorError: '',
+        // Umpan balik umum editor
+        pesanEditor: '',
+        galatEditor: '',
 
-        get csrfToken() {
-            const meta = document.querySelector('meta[name="csrf-token"]');
-            return meta ? meta.getAttribute('content') : '';
+        get tokenCsrf() {
+            const elemenMeta = document.querySelector('meta[name="csrf-token"]');
+            return elemenMeta ? elemenMeta.getAttribute('content') : '';
         },
 
-        get filteredChords() {
-            const keyword = this.chordSearch.trim().toLowerCase();
-            if (!keyword) {
-                return this.chords;
+        get daftarChordTersaring() {
+            const kataKunci = this.pencarianChord.trim().toLowerCase();
+            if (!kataKunci) {
+                return this.daftarChord;
             }
-            const results = [];
-            for (const chord of this.chords) {
-                if (chord.name.toLowerCase().includes(keyword)) {
-                    results.push(chord);
+            const hasilSaring = [];
+            for (const itemChord of this.daftarChord) {
+                if (itemChord.name.toLowerCase().includes(kataKunci)) {
+                    hasilSaring.push(itemChord);
                 }
             }
-            return results;
+            return hasilSaring;
         },
 
         /**
          * Daftar chord yang belum memiliki koordinat lengkap
          * (`position` atau `start_beat` masih kosong).
          */
-        get unusedPlacements() {
-            const items = [];
-            for (const section of this.sections) {
-                for (const line of section.lines) {
-                    for (const placement of line.placements) {
-                        const hasPosition = placement.position !== null && placement.position !== undefined;
-                        const hasBeat = placement.start_beat !== null && placement.start_beat !== undefined;
-                        if (!hasPosition || !hasBeat) {
-                            items.push(placement);
+        get daftarPenempatanBelumDipakai() {
+            const daftarItem = [];
+            for (const itemSection of this.daftarSection) {
+                for (const itemBaris of itemSection.lines) {
+                    for (const itemPenempatan of itemBaris.placements) {
+                        const punyaPosisi = itemPenempatan.position !== null && itemPenempatan.position !== undefined;
+                        const punyaBeat = itemPenempatan.start_beat !== null && itemPenempatan.start_beat !== undefined;
+                        if (!punyaPosisi || !punyaBeat) {
+                            daftarItem.push(itemPenempatan);
                         }
                     }
                 }
             }
-            return items;
+            return daftarItem;
         },
 
-        clearFeedback() {
-            this.editorMessage = '';
-            this.editorError = '';
+        bersihkanUmpanBalik() {
+            this.pesanEditor = '';
+            this.galatEditor = '';
         },
 
-        showSuccess(message) {
-            this.editorError = '';
-            this.editorMessage = message;
+        tampilkanSukses(pesan) {
+            this.galatEditor = '';
+            this.pesanEditor = pesan;
         },
 
-        showError(message) {
-            this.editorMessage = '';
-            this.editorError = message;
+        tampilkanGalat(pesan) {
+            this.pesanEditor = '';
+            this.galatEditor = pesan;
         },
 
-        findLineById(lineId) {
-            for (const section of this.sections) {
-                for (const line of section.lines) {
-                    if (Number(line.id) === Number(lineId)) {
-                        return line;
+        cariBarisDenganId(idBaris) {
+            for (const itemSection of this.daftarSection) {
+                for (const itemBaris of itemSection.lines) {
+                    if (Number(itemBaris.id) === Number(idBaris)) {
+                        return itemBaris;
                     }
                 }
             }
             return null;
         },
 
-        async requestJson(url, method, body = null, isFormData = false) {
-            const headers = {
+        async kirimPermintaanJson(urlTujuan, metodeHttp, isiPermintaan = null, apakahFormData = false) {
+            const daftarHeader = {
                 'Accept': 'application/json',
-                'X-CSRF-TOKEN': this.csrfToken,
+                'X-CSRF-TOKEN': this.tokenCsrf,
             };
 
-            const options = {
-                method,
-                headers,
+            const opsiPermintaan = {
+                method: metodeHttp,
+                headers: daftarHeader,
                 credentials: 'same-origin',
             };
 
-            if (body !== null) {
-                if (isFormData) {
-                    options.body = body;
+            if (isiPermintaan !== null) {
+                if (apakahFormData) {
+                    opsiPermintaan.body = isiPermintaan;
                 } else {
-                    headers['Content-Type'] = 'application/json';
-                    options.body = JSON.stringify(body);
+                    daftarHeader['Content-Type'] = 'application/json';
+                    opsiPermintaan.body = JSON.stringify(isiPermintaan);
                 }
             }
 
-            const response = await fetch(url, options);
-            let data = {};
+            const responsHttp = await fetch(urlTujuan, opsiPermintaan);
+            let dataRespons = {};
             try {
-                data = await response.json();
-            } catch (e) {
-                data = {};
+                dataRespons = await responsHttp.json();
+            } catch (galat) {
+                dataRespons = {};
             }
 
-            return { status: response.status, ok: response.ok, data };
+            return { status: responsHttp.status, ok: responsHttp.ok, data: dataRespons };
         },
 
-        firstValidationError(data, fallback) {
-            if (data && data.errors) {
-                const keys = Object.keys(data.errors);
-                if (keys.length > 0 && Array.isArray(data.errors[keys[0]]) && data.errors[keys[0]].length > 0) {
-                    return data.errors[keys[0]][0];
+        galatValidasiPertama(dataRespons, pesanCadangan) {
+            if (dataRespons && dataRespons.errors) {
+                const daftarKunci = Object.keys(dataRespons.errors);
+                if (daftarKunci.length > 0 && Array.isArray(dataRespons.errors[daftarKunci[0]]) && dataRespons.errors[daftarKunci[0]].length > 0) {
+                    return dataRespons.errors[daftarKunci[0]][0];
                 }
             }
-            return (data && data.message) ? data.message : fallback;
+            return (dataRespons && dataRespons.message) ? dataRespons.message : pesanCadangan;
         },
 
-        hasCategory(categoryId) {
-            return this.metaForm.category_ids.includes(Number(categoryId));
+        punyaKategori(idKategori) {
+            return this.formMetadata.category_ids.includes(Number(idKategori));
         },
 
-        toggleCategory(categoryId) {
-            const id = Number(categoryId);
-            if (this.metaForm.category_ids.includes(id)) {
-                this.metaForm.category_ids = this.metaForm.category_ids.filter((item) => item !== id);
+        ubahKategori(idKategori) {
+            const idNumerik = Number(idKategori);
+            if (this.formMetadata.category_ids.includes(idNumerik)) {
+                this.formMetadata.category_ids = this.formMetadata.category_ids.filter((idItem) => idItem !== idNumerik);
             } else {
-                this.metaForm.category_ids = [...this.metaForm.category_ids, id];
+                this.formMetadata.category_ids = [...this.formMetadata.category_ids, idNumerik];
             }
         },
 
-        selectedCategories() {
-            return this.categories.filter((cat) => this.metaForm.category_ids.includes(Number(cat.id)));
+        daftarKategoriTerpilih() {
+            return this.daftarKategori.filter((itemKategori) => this.formMetadata.category_ids.includes(Number(itemKategori.id)));
         },
 
-        onBackingTrackSelected(fileInput) {
-            this.audioError = '';
-            this.audioMessage = '';
-            if (fileInput && fileInput.files && fileInput.files.length > 0) {
-                this.selectedAudioName = fileInput.files[0].name;
+        saatBackingTrackDipilih(inputBerkas) {
+            this.galatAudio = '';
+            this.pesanAudio = '';
+            if (inputBerkas && inputBerkas.files && inputBerkas.files.length > 0) {
+                this.namaAudioTerpilih = inputBerkas.files[0].name;
             } else {
-                this.selectedAudioName = '';
+                this.namaAudioTerpilih = '';
             }
         },
 
         // --- Metadata Lagu + Kategori + Upload Audio MP3 Gabungan ---
-        async saveMetadata() {
-            this.isSavingMeta = true;
-            this.metaMessage = '';
-            this.metaError = '';
-            this.audioMessage = '';
-            this.audioError = '';
+        async simpanMetadata() {
+            this.sedangSimpanMeta = true;
+            this.pesanMeta = '';
+            this.galatMeta = '';
+            this.pesanAudio = '';
+            this.galatAudio = '';
 
             try {
-                const formData = new FormData();
-                formData.append('_method', 'PATCH');
-                formData.append('title', this.metaForm.title);
-                formData.append('artist', this.metaForm.artist || '');
-                formData.append('default_key', this.metaForm.default_key || '');
-                formData.append('bpm', String(Number(this.metaForm.bpm)));
-                formData.append('time_signature', this.metaForm.time_signature);
-                formData.append('visibility', this.metaForm.visibility);
-                formData.append('sync_categories', '1');
+                const dataFormulir = new FormData();
+                dataFormulir.append('_method', 'PATCH');
+                dataFormulir.append('title', this.formMetadata.title);
+                dataFormulir.append('artist', this.formMetadata.artist || '');
+                dataFormulir.append('default_key', this.formMetadata.default_key || '');
+                dataFormulir.append('bpm', String(Number(this.formMetadata.bpm)));
+                dataFormulir.append('time_signature', this.formMetadata.time_signature);
+                dataFormulir.append('visibility', this.formMetadata.visibility);
+                dataFormulir.append('sync_categories', '1');
 
-                for (const catId of this.metaForm.category_ids) {
-                    formData.append('category_ids[]', String(catId));
+                for (const idKategori of this.formMetadata.category_ids) {
+                    dataFormulir.append('category_ids[]', String(idKategori));
                 }
 
-                const fileInput = this.$refs.backingTrackInput;
-                if (fileInput && fileInput.files && fileInput.files.length > 0) {
-                    formData.append('backing_track', fileInput.files[0]);
+                const inputBerkas = this.$refs.inputBackingTrack;
+                if (inputBerkas && inputBerkas.files && inputBerkas.files.length > 0) {
+                    dataFormulir.append('backing_track', inputBerkas.files[0]);
                 }
 
-                const { ok, data } = await this.requestJson(
-                    `/songs/${this.songId}`,
+                const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                    `/songs/${this.idLagu}`,
                     'POST',
-                    formData,
+                    dataFormulir,
                     true
                 );
 
                 if (!ok) {
-                    this.metaError = this.firstValidationError(data, 'Gagal menyimpan perubahan lagu.');
+                    this.galatMeta = this.galatValidasiPertama(dataRespons, 'Gagal menyimpan perubahan lagu.');
                     return;
                 }
 
-                if (data.song) {
-                    this.metaForm.title = data.song.title;
-                    this.metaForm.artist = data.song.artist || '';
-                    this.metaForm.default_key = data.song.default_key || '';
-                    this.metaForm.bpm = Number(data.song.bpm);
-                    this.metaForm.time_signature = data.song.time_signature;
-                    this.metaForm.visibility = data.song.visibility;
-                    if (Array.isArray(data.song.category_ids)) {
-                        this.metaForm.category_ids = data.song.category_ids.map((id) => Number(id));
+                if (dataRespons.song) {
+                    this.formMetadata.title = dataRespons.song.title;
+                    this.formMetadata.artist = dataRespons.song.artist || '';
+                    this.formMetadata.default_key = dataRespons.song.default_key || '';
+                    this.formMetadata.bpm = Number(dataRespons.song.bpm);
+                    this.formMetadata.time_signature = dataRespons.song.time_signature;
+                    this.formMetadata.visibility = dataRespons.song.visibility;
+                    if (Array.isArray(dataRespons.song.category_ids)) {
+                        this.formMetadata.category_ids = dataRespons.song.category_ids.map((idItem) => Number(idItem));
                     }
-                    this.backingTrackUrl = data.song.backing_track_url || null;
-                    if (fileInput && fileInput.files && fileInput.files.length > 0) {
-                        this.resetPreviewAudio();
+                    this.urlBackingTrack = dataRespons.song.backing_track_url || null;
+                    if (inputBerkas && inputBerkas.files && inputBerkas.files.length > 0) {
+                        this.resetPratinjauAudio();
                     }
-                    if (data.song.backing_track_offset !== undefined && data.song.backing_track_offset !== null) {
-                        this.offsetInput = Math.max(0, Number(data.song.backing_track_offset)).toFixed(3);
-                        this.savedInitialOffset = Math.max(0, Number(data.song.backing_track_offset));
+                    if (dataRespons.song.backing_track_offset !== undefined && dataRespons.song.backing_track_offset !== null) {
+                        this.inputOffset = Math.max(0, Number(dataRespons.song.backing_track_offset)).toFixed(3);
+                        this.offsetAwalTersimpan = Math.max(0, Number(dataRespons.song.backing_track_offset));
                     }
                 }
 
-                if (fileInput) {
-                    fileInput.value = '';
+                if (inputBerkas) {
+                    inputBerkas.value = '';
                 }
-                this.selectedAudioName = '';
-                this.metaMessage = data.message || 'Perubahan lagu berhasil disimpan.';
-            } catch (error) {
-                this.metaError = 'Terjadi gangguan jaringan saat menyimpan perubahan.';
+                this.namaAudioTerpilih = '';
+                this.pesanMeta = dataRespons.message || 'Perubahan lagu berhasil disimpan.';
+            } catch (galat) {
+                this.galatMeta = 'Terjadi gangguan jaringan saat menyimpan perubahan.';
             } finally {
-                this.isSavingMeta = false;
+                this.sedangSimpanMeta = false;
             }
         },
 
         // --- Pemutar Pratinjau Audio Backing Track (Tema Gelap Kustom) ---
-        resetPreviewAudio() {
-            const el = this.$refs.backingAudioEl;
-            if (el) {
-                el.pause();
-                el.currentTime = 0;
+        resetPratinjauAudio() {
+            const elemenAudio = this.$refs.elemenAudioBacking;
+            if (elemenAudio) {
+                elemenAudio.pause();
+                elemenAudio.currentTime = 0;
             }
-            this.audioIsPlaying = false;
-            this.audioCurrentTime = 0;
-            this.audioDuration = 0;
+            this.audioSedangPutar = false;
+            this.waktuAudioSaatIni = 0;
+            this.durasiAudio = 0;
         },
 
-        async togglePreviewAudio() {
-            const el = this.$refs.backingAudioEl;
-            if (!el || !this.backingTrackUrl) return;
-            if (el.paused) {
+        async ubahPratinjauAudio() {
+            const elemenAudio = this.$refs.elemenAudioBacking;
+            if (!elemenAudio || !this.urlBackingTrack) return;
+            if (elemenAudio.paused) {
                 try {
-                    await el.play();
-                    this.audioIsPlaying = true;
-                } catch (error) {
-                    this.audioIsPlaying = false;
-                    this.audioError = 'Pratinjau audio tidak dapat diputar. Periksa format atau izin browser.';
+                    await elemenAudio.play();
+                    this.audioSedangPutar = true;
+                } catch (galat) {
+                    this.audioSedangPutar = false;
+                    this.galatAudio = 'Pratinjau audio tidak dapat diputar. Periksa format atau izin browser.';
                 }
             } else {
-                el.pause();
-                this.audioIsPlaying = false;
+                elemenAudio.pause();
+                this.audioSedangPutar = false;
             }
         },
 
-        toggleMutePreviewAudio() {
-            const el = this.$refs.backingAudioEl;
-            this.audioIsMuted = !this.audioIsMuted;
-            if (el) {
-                el.muted = this.audioIsMuted;
+        ubahBisuPratinjauAudio() {
+            const elemenAudio = this.$refs.elemenAudioBacking;
+            this.audioSedangBisu = !this.audioSedangBisu;
+            if (elemenAudio) {
+                elemenAudio.muted = this.audioSedangBisu;
             }
         },
 
-        seekPreviewAudio(value) {
-            const el = this.$refs.backingAudioEl;
-            const target = Math.max(0, Number(value) || 0);
-            this.audioCurrentTime = target;
-            if (el) {
-                el.currentTime = target;
+        geserPratinjauAudio(nilaiPosisi) {
+            const elemenAudio = this.$refs.elemenAudioBacking;
+            const posisiTarget = Math.max(0, Number(nilaiPosisi) || 0);
+            this.waktuAudioSaatIni = posisiTarget;
+            if (elemenAudio) {
+                elemenAudio.currentTime = posisiTarget;
             }
         },
 
-        onAudioMetadataLoaded(event) {
-            const el = event.target;
-            this.audioDuration = Number.isFinite(el?.duration) ? el.duration : 0;
-            this.audioCurrentTime = 0;
-            el.muted = this.audioIsMuted;
+        saatMetadataAudioDimuat(eventAudio) {
+            const elemenAudio = eventAudio.target;
+            this.durasiAudio = Number.isFinite(elemenAudio?.duration) ? elemenAudio.duration : 0;
+            this.waktuAudioSaatIni = 0;
+            elemenAudio.muted = this.audioSedangBisu;
         },
 
-        onAudioTimeUpdate(event) {
-            const el = event.target;
-            this.audioCurrentTime = Number.isFinite(el?.currentTime) ? el.currentTime : 0;
-            if (Number.isFinite(el?.duration) && el.duration > 0) {
-                this.audioDuration = el.duration;
+        saatWaktuAudioBerubah(eventAudio) {
+            const elemenAudio = eventAudio.target;
+            this.waktuAudioSaatIni = Number.isFinite(elemenAudio?.currentTime) ? elemenAudio.currentTime : 0;
+            if (Number.isFinite(elemenAudio?.duration) && elemenAudio.duration > 0) {
+                this.durasiAudio = elemenAudio.duration;
             }
         },
 
-        onAudioEnded() {
-            this.audioIsPlaying = false;
-            this.audioCurrentTime = 0;
+        saatAudioSelesai() {
+            this.audioSedangPutar = false;
+            this.waktuAudioSaatIni = 0;
         },
 
-        formatAudioTime(seconds) {
-            const safe = Math.max(0, Math.floor(Number(seconds) || 0));
-            const mins = Math.floor(safe / 60);
-            const secs = safe % 60;
-            return `${mins}:${String(secs).padStart(2, '0')}`;
+        formatWaktuAudio(jumlahDetik) {
+            const detikAman = Math.max(0, Math.floor(Number(jumlahDetik) || 0));
+            const jumlahMenit = Math.floor(detikAman / 60);
+            const sisaDetik = detikAman % 60;
+            return `${jumlahMenit}:${String(sisaDetik).padStart(2, '0')}`;
         },
 
         // --- Backing Track Hapus ---
-        async deleteBackingTrack() {
-            this.isUploadingAudio = true;
-            this.audioMessage = '';
-            this.audioError = '';
+        async hapusBackingTrack() {
+            this.sedangUnggahAudio = true;
+            this.pesanAudio = '';
+            this.galatAudio = '';
 
             try {
-                const { ok, data } = await this.requestJson(
-                    `/songs/${this.songId}/backing-track`,
+                const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                    `/songs/${this.idLagu}/backing-track`,
                     'DELETE'
                 );
 
                 if (!ok) {
-                    this.audioError = this.firstValidationError(data, 'Gagal menghapus backing track.');
+                    this.galatAudio = this.galatValidasiPertama(dataRespons, 'Gagal menghapus backing track.');
                     return;
                 }
 
-                this.resetPreviewAudio();
-                this.backingTrackUrl = null;
-                this.offsetInput = '0.000';
-                this.savedInitialOffset = 0;
-                this.audioMessage = data.message || 'Backing track berhasil dihapus.';
-            } catch (error) {
-                this.audioError = 'Terjadi gangguan saat menghapus backing track.';
+                this.resetPratinjauAudio();
+                this.urlBackingTrack = null;
+                this.inputOffset = '0.000';
+                this.offsetAwalTersimpan = 0;
+                this.pesanAudio = dataRespons.message || 'Backing track berhasil dihapus.';
+            } catch (galat) {
+                this.galatAudio = 'Terjadi gangguan saat menghapus backing track.';
             } finally {
-                this.isUploadingAudio = false;
+                this.sedangUnggahAudio = false;
             }
         },
 
         // --- Offset Nudge Controls (Clamp >= 0) ---
-        nudgeOffset(deltaSeconds) {
-            const current = Math.max(0, parseFloat(this.offsetInput) || 0);
-            const next = Math.max(0, Math.round((current + deltaSeconds) * 1000) / 1000);
-            this.offsetInput = next.toFixed(3);
-            this.saveOffset(next);
+        geserOffset(selisihDetik) {
+            const nilaiSaatIni = Math.max(0, parseFloat(this.inputOffset) || 0);
+            const nilaiBerikutnya = Math.max(0, Math.round((nilaiSaatIni + selisihDetik) * 1000) / 1000);
+            this.inputOffset = nilaiBerikutnya.toFixed(3);
+            this.simpanOffset(nilaiBerikutnya);
         },
 
         resetOffset() {
-            const base = Math.max(0, this.savedInitialOffset);
-            this.offsetInput = base.toFixed(3);
-            this.saveOffset(base);
+            const nilaiDasar = Math.max(0, this.offsetAwalTersimpan);
+            this.inputOffset = nilaiDasar.toFixed(3);
+            this.simpanOffset(nilaiDasar);
         },
 
-        onOffsetInputTyped() {
-            this.offsetStatus = '';
-            this.offsetError = '';
+        saatInputOffsetDiketik() {
+            this.statusOffset = '';
+            this.galatOffset = '';
 
-            if (this.offsetDebounceTimer) {
-                clearTimeout(this.offsetDebounceTimer);
+            if (this.timerDebounceOffset) {
+                clearTimeout(this.timerDebounceOffset);
             }
 
-            const raw = String(this.offsetInput).trim();
-            if (/^\d+(\.\d{1,3})?$/.test(raw)) {
-                const numeric = Math.max(0, parseFloat(raw));
-                this.offsetDebounceTimer = setTimeout(() => {
-                    this.saveOffset(numeric);
+            const teksMentah = String(this.inputOffset).trim();
+            if (/^\d+(\.\d{1,3})?$/.test(teksMentah)) {
+                const nilaiNumerik = Math.max(0, parseFloat(teksMentah));
+                this.timerDebounceOffset = setTimeout(() => {
+                    this.simpanOffset(nilaiNumerik);
                 }, 400);
             }
         },
 
-        commitOffsetInput() {
-            if (this.offsetDebounceTimer) {
-                clearTimeout(this.offsetDebounceTimer);
-                this.offsetDebounceTimer = null;
+        terapkanInputOffset() {
+            if (this.timerDebounceOffset) {
+                clearTimeout(this.timerDebounceOffset);
+                this.timerDebounceOffset = null;
             }
 
-            const parsed = parseFloat(this.offsetInput);
-            const clamped = Number.isFinite(parsed) ? Math.max(0, Math.round(parsed * 1000) / 1000) : 0;
-            this.offsetInput = clamped.toFixed(3);
-            this.saveOffset(clamped);
+            const hasilParse = parseFloat(this.inputOffset);
+            const nilaiTerbatas = Number.isFinite(hasilParse) ? Math.max(0, Math.round(hasilParse * 1000) / 1000) : 0;
+            this.inputOffset = nilaiTerbatas.toFixed(3);
+            this.simpanOffset(nilaiTerbatas);
         },
 
-        async saveOffset(numericSeconds) {
-            this.offsetStatus = 'Menyimpan...';
-            this.offsetError = '';
+        async simpanOffset(detikNumerik) {
+            this.statusOffset = 'Menyimpan...';
+            this.galatOffset = '';
 
             try {
-                const payloadValue = Math.max(0, Math.round(Number(numericSeconds) * 1000) / 1000);
-                const { ok, data } = await this.requestJson(
-                    `/songs/${this.songId}/backing-track/offset`,
+                const nilaiPayloadOffset = Math.max(0, Math.round(Number(detikNumerik) * 1000) / 1000);
+                const { ok, data: dataRespons } = await this.kirimPermintaanJson(
+                    `/songs/${this.idLagu}/backing-track/offset`,
                     'PATCH',
-                    { offset: payloadValue }
+                    { offset: nilaiPayloadOffset }
                 );
 
                 if (!ok) {
-                    this.offsetStatus = '';
-                    this.offsetError = this.firstValidationError(data, 'Gagal menyimpan offset.');
+                    this.statusOffset = '';
+                    this.galatOffset = this.galatValidasiPertama(dataRespons, 'Gagal menyimpan offset.');
                     return;
                 }
 
-                const persisted = Math.max(0, Number(data.backing_track_offset ?? payloadValue));
-                this.offsetInput = persisted.toFixed(3);
-                this.savedInitialOffset = persisted;
-                this.offsetStatus = 'Tersimpan';
-            } catch (error) {
-                this.offsetStatus = '';
-                this.offsetError = 'Gagal menyimpan offset ke server.';
+                const nilaiTersimpan = Math.max(0, Number(dataRespons.backing_track_offset ?? nilaiPayloadOffset));
+                this.inputOffset = nilaiTersimpan.toFixed(3);
+                this.offsetAwalTersimpan = nilaiTersimpan;
+                this.statusOffset = 'Tersimpan';
+            } catch (galat) {
+                this.statusOffset = '';
+                this.galatOffset = 'Gagal menyimpan offset ke server.';
             }
         },
     };

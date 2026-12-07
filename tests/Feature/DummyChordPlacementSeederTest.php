@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 test('dummy chord placement seeder mengisi kedua lagu target sesuai aturan sistem dan bersifat idempoten', function () {
     // 1. Siapkan data user, artis, chord, dan struktur 2 lagu target + 1 lagu pembanding
-    $owner = User::create([
+    $pemilikLagu = User::create([
         'username'   => 'tester_seed',
         'email'      => 'tester_seed@chordcue.test',
         'password'   => bcrypt('password'),
@@ -20,27 +20,27 @@ test('dummy chord placement seeder mengisi kedua lagu target sesuai aturan siste
         'song_limit' => 5,
     ]);
 
-    $artistSempurna = Artist::create(['name' => 'Andra and the Backbone']);
-    $artistWaltz = Artist::create(['name' => 'Duo Dummy']);
+    $artisSempurna = Artist::create(['name' => 'Andra and the Backbone']);
+    $artisWaltz = Artist::create(['name' => 'Duo Dummy']);
 
-    $chordNames = [
+    $daftarNamaChord = [
         'A', 'Am', 'Bb', 'Bdim', 'Bm7b5', 'Cadd9', 'Caug', 'Cdim7',
         'Csus2', 'Csus4', 'C7', 'Cmaj7', 'Cm7', 'Cmaj9', 'C7#5', 'C7b9',
         'D7sus4', 'E/G#', 'Fmaj7', 'G13',
     ];
-    foreach ($chordNames as $chordName) {
+    foreach ($daftarNamaChord as $namaChord) {
         Chord::create([
-            'name'          => $chordName,
-            'pronunciation' => $chordName,
+            'name'          => $namaChord,
+            'pronunciation' => $namaChord,
             'file_path'     => null,
         ]);
     }
 
     // Buat lagu Sempurna (default_key NULL, 9 section, 32 baris sesuai seed)
-    $sempurna = Song::create([
-        'user_id'                    => $owner->id,
+    $laguSempurna = Song::create([
+        'user_id'                    => $pemilikLagu->id,
         'title'                      => 'Sempurna',
-        'artist_id'                  => $artistSempurna->id,
+        'artist_id'                  => $artisSempurna->id,
         'default_key'                => null,
         'bpm'                        => 80,
         'time_signature_numerator'   => 4,
@@ -48,7 +48,7 @@ test('dummy chord placement seeder mengisi kedua lagu target sesuai aturan siste
         'visibility'                 => 'public',
     ]);
 
-    $sempurnaLyrics = [
+    $lirikSempurna = [
         1 => ['Kau begitu sempurna', 'Di mataku kau begitu indah', 'Kau membuat diriku', 'Akan selalu memujamu'],
         2 => ['Di setiap langkahku', "'Ku 'kan selalu memikirkan dirimu", 'Tak bisa ku bayangkan', 'Hidupku tanpa cintamu'],
         3 => ['Janganlah kau tinggalkan diriku', 'Takkan mampu menghadapi semua', "Hanya bersamamu 'ku akan bisa"],
@@ -60,18 +60,18 @@ test('dummy chord placement seeder mengisi kedua lagu target sesuai aturan siste
         9 => ['Sempurna', 'Sempurna'],
     ];
 
-    foreach ($sempurnaLyrics as $seq => $lines) {
-        $sec = SongSection::create(['song_id' => $sempurna->id, 'name' => "Section {$seq}", 'sequence' => $seq]);
-        foreach ($lines as $idx => $content) {
-            LyricLine::create(['song_section_id' => $sec->id, 'line_number' => $idx + 1, 'content' => $content]);
+    foreach ($lirikSempurna as $urutanSection => $daftarBaris) {
+        $sectionDibuat = SongSection::create(['song_id' => $laguSempurna->id, 'name' => "Section {$urutanSection}", 'sequence' => $urutanSection]);
+        foreach ($daftarBaris as $indeksBaris => $isiBaris) {
+            LyricLine::create(['song_section_id' => $sectionDibuat->id, 'line_number' => $indeksBaris + 1, 'content' => $isiBaris]);
         }
     }
 
     // Buat lagu Dummy Waltz (3/4, key C, 7 section, 23 baris)
-    $waltz = Song::create([
-        'user_id'                    => $owner->id,
+    $laguWaltz = Song::create([
+        'user_id'                    => $pemilikLagu->id,
         'title'                      => 'Dummy Waltz',
-        'artist_id'                  => $artistWaltz->id,
+        'artist_id'                  => $artisWaltz->id,
         'default_key'                => 'C',
         'bpm'                        => 90,
         'time_signature_numerator'   => 3,
@@ -79,22 +79,22 @@ test('dummy chord placement seeder mengisi kedua lagu target sesuai aturan siste
         'visibility'                 => 'public',
     ]);
 
-    $waltzStructure = [
+    $strukturWaltz = [
         1 => ['Intro', 2], 2 => ['Verse 1', 4], 3 => ['Chorus', 4],
         4 => ['Verse 2', 4], 5 => ['Chorus', 4], 6 => ['Bridge', 3], 7 => ['Outro', 2],
     ];
-    foreach ($waltzStructure as $seq => [$secName, $count]) {
-        $sec = SongSection::create(['song_id' => $waltz->id, 'name' => $secName, 'sequence' => $seq]);
-        for ($n = 1; $n <= $count; $n++) {
-            LyricLine::create(['song_section_id' => $sec->id, 'line_number' => $n, 'content' => "Contoh baris lirik {$n} ({$secName})"]);
+    foreach ($strukturWaltz as $urutanSection => [$namaSection, $jumlahBaris]) {
+        $sectionDibuat = SongSection::create(['song_id' => $laguWaltz->id, 'name' => $namaSection, 'sequence' => $urutanSection]);
+        for ($nomorBaris = 1; $nomorBaris <= $jumlahBaris; $nomorBaris++) {
+            LyricLine::create(['song_section_id' => $sectionDibuat->id, 'line_number' => $nomorBaris, 'content' => "Contoh baris lirik {$nomorBaris} ({$namaSection})"]);
         }
     }
 
     // Lagu pembanding yang tidak boleh tersentuh
-    $otherSong = Song::create([
-        'user_id'                    => $owner->id,
+    $laguLain = Song::create([
+        'user_id'                    => $pemilikLagu->id,
         'title'                      => 'Lagu Lain Tetap Bersih',
-        'artist_id'                  => $artistWaltz->id,
+        'artist_id'                  => $artisWaltz->id,
         'default_key'                => null,
         'bpm'                        => 100,
         'time_signature_numerator'   => 4,
@@ -107,37 +107,37 @@ test('dummy chord placement seeder mengisi kedua lagu target sesuai aturan siste
     (new DummyChordPlacementSeeder())->run();
 
     // 3. Periksa hasil metadata & jumlah placement per status
-    $sempurna->refresh();
-    $otherSong->refresh();
-    expect($sempurna->default_key)->toBe('C');
-    expect($otherSong->default_key)->toBeNull();
+    $laguSempurna->refresh();
+    $laguLain->refresh();
+    expect($laguSempurna->default_key)->toBe('C');
+    expect($laguLain->default_key)->toBeNull();
 
-    $sempurnaCount = ChordPlacement::whereHas('lyricLine.section', fn ($q) => $q->where('song_id', $sempurna->id))->count();
-    $sempurnaComplete = ChordPlacement::whereHas('lyricLine.section', fn ($q) => $q->where('song_id', $sempurna->id))
+    $jumlahPenempatanSempurna = ChordPlacement::whereHas('lyricLine.section', fn ($queryBaris) => $queryBaris->where('song_id', $laguSempurna->id))->count();
+    $jumlahLengkapSempurna = ChordPlacement::whereHas('lyricLine.section', fn ($queryBaris) => $queryBaris->where('song_id', $laguSempurna->id))
         ->whereNotNull('position')
         ->whereNotNull('start_beat')
         ->count();
-    expect($sempurnaCount)->toBe(60);
-    expect($sempurnaComplete)->toBe(60);
+    expect($jumlahPenempatanSempurna)->toBe(60);
+    expect($jumlahLengkapSempurna)->toBe(60);
 
-    $waltzPlacements = ChordPlacement::whereHas('lyricLine.section', fn ($q) => $q->where('song_id', $waltz->id))->get();
-    expect($waltzPlacements)->toHaveCount(45);
-    expect($waltzPlacements->filter(fn ($p) => $p->position !== null && $p->start_beat !== null))->toHaveCount(40);
-    expect($waltzPlacements->filter(fn ($p) => $p->position !== null && $p->start_beat === null))->toHaveCount(2);
-    expect($waltzPlacements->filter(fn ($p) => $p->position === null && $p->start_beat !== null))->toHaveCount(2);
-    expect($waltzPlacements->filter(fn ($p) => $p->position === null && $p->start_beat === null))->toHaveCount(1);
+    $daftarPenempatanWaltz = ChordPlacement::whereHas('lyricLine.section', fn ($queryBaris) => $queryBaris->where('song_id', $laguWaltz->id))->get();
+    expect($daftarPenempatanWaltz)->toHaveCount(45);
+    expect($daftarPenempatanWaltz->filter(fn ($itemPenempatan) => $itemPenempatan->position !== null && $itemPenempatan->start_beat !== null))->toHaveCount(40);
+    expect($daftarPenempatanWaltz->filter(fn ($itemPenempatan) => $itemPenempatan->position !== null && $itemPenempatan->start_beat === null))->toHaveCount(2);
+    expect($daftarPenempatanWaltz->filter(fn ($itemPenempatan) => $itemPenempatan->position === null && $itemPenempatan->start_beat !== null))->toHaveCount(2);
+    expect($daftarPenempatanWaltz->filter(fn ($itemPenempatan) => $itemPenempatan->position === null && $itemPenempatan->start_beat === null))->toHaveCount(1);
 
     // 4. Pastikan tidak ada duplikasi start_beat per lagu & tidak ada position invalid
-    foreach ([$sempurna, $waltz] as $targetSong) {
-        $beats = DB::table('chord_placements')
+    foreach ([$laguSempurna, $laguWaltz] as $laguTarget) {
+        $daftarBeat = DB::table('chord_placements')
             ->join('lyric_lines', 'chord_placements.lyric_line_id', '=', 'lyric_lines.id')
             ->join('song_sections', 'lyric_lines.song_section_id', '=', 'song_sections.id')
-            ->where('song_sections.song_id', $targetSong->id)
+            ->where('song_sections.song_id', $laguTarget->id)
             ->whereNotNull('chord_placements.start_beat')
             ->pluck('chord_placements.start_beat');
 
-        expect($beats->count())->toBe($beats->unique()->count());
-        expect($beats->min())->toBeGreaterThanOrEqual(1);
+        expect($daftarBeat->count())->toBe($daftarBeat->unique()->count());
+        expect($daftarBeat->min())->toBeGreaterThanOrEqual(1);
     }
 });
 

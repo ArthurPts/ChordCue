@@ -1,207 +1,207 @@
-import { AudioEngine } from '../audio/audio-engine';
+import { MesinAudio } from '../audio/audio-engine';
 import {
-    AutoScrollController,
-    readStoredAutoScroll,
-    writeStoredAutoScroll,
+    PengendaliGulirOtomatis,
+    bacaGulirOtomatisTersimpan,
+    simpanGulirOtomatis,
 } from '../player/auto-scroll';
 
 /**
  * Komponen Alpine.js untuk Halaman Player Latihan ChordCue.
  * Mengikuti arsitektur "Stage & Tape Deck" dan SPESIFIKASI_SISTEM_ChordCue.md §5.6, §7.4, & §9.3.
  *
- * @param {Object} config
+ * @param {Object} configPlayer
  * @returns {Object}
  */
-export function chordsheetPlayer(config = {}) {
+export function playerChordSheet(configPlayer = {}) {
     return {
-        songId: config.songId,
-        songBpm: Number(config.songBpm || 80),
-        cueMarginMs: Number(config.cueMarginMs ?? 1000),
-        speechSilenceThresholdDb: Number(config.speechSilenceThresholdDb ?? -40.0),
-        chordCueTrimMs: Number(config.chordCueTrimMs ?? 0),
-        hasInitialLyrics: Boolean(config.hasInitialLyrics || false),
+        idLagu: configPlayer.songId,
+        bpmLagu: Number(configPlayer.songBpm || 80),
+        marginAbaAbaMs: Number(configPlayer.cueMarginMs ?? 1000),
+        ambangSunyiSuaraDb: Number(configPlayer.speechSilenceThresholdDb ?? -40.0),
+        potongAbaAbaChordMs: Number(configPlayer.chordCueTrimMs ?? 0),
+        punyaLirikAwal: Boolean(configPlayer.hasInitialLyrics || false),
 
         // Parameter Sesi Latihan
-        sessionBpm: Number(config.songBpm || 80),
-        currentTranspose: 0,
-        displayKey: (config.initialKey && String(config.initialKey).trim() !== '') ? config.initialKey : '-',
-        hasBackingTrack: Boolean(config.hasInitialBackingTrack || false),
-        backingTrackOffset: Number(config.initialBackingOffset ?? 0.0),
+        bpmSesi: Number(configPlayer.songBpm || 80),
+        transposeSaatIni: 0,
+        tampilanKunciDasar: (configPlayer.initialKey && String(configPlayer.initialKey).trim() !== '') ? configPlayer.initialKey : '-',
+        punyaBackingTrack: Boolean(configPlayer.hasInitialBackingTrack || false),
+        offsetBackingTrack: Number(configPlayer.initialBackingOffset ?? 0.0),
 
         // Status Playback
-        isPlaying: false,
-        isStarting: false,
-        statusMessage: 'Memuat data lagu...',
-        currentBeat: 0,
-        currentBar: 0,
-        isCountIn: false,
-        timeSignatureNumerator: Number(config.initialTimeSigNum || 4),
-        timeSignatureDenominator: Number(config.initialTimeSigDen || 4),
+        sedangMemutar: false,
+        sedangMemulai: false,
+        pesanStatus: 'Memuat data lagu...',
+        beatSaatIni: 0,
+        barSaatIni: 0,
+        sedangCountIn: false,
+        pembilangBar: Number(configPlayer.initialTimeSigNum || 4),
+        penyebutBar: Number(configPlayer.initialTimeSigDen || 4),
 
         // Status Mute Jalur Audio & Gulir Otomatis
-        isMetronomeMuted: false,
-        isChordVoiceMuted: false,
-        isBackingTrackMuted: false,
-        wasBackingTrackMutedBeforeTempoChange: false,
-        autoScrollEnabled: readStoredAutoScroll(),
+        apakahMetronomBisu: false,
+        apakahSuaraChordBisu: false,
+        apakahBackingTrackBisu: false,
+        backingTrackBisuSebelumUbahTempo: false,
+        gulirOtomatisAktif: bacaGulirOtomatisTersimpan(),
 
         // Data Timeline & Kesiapan Audio
-        timelineData: null,
-        isLoading: true,
-        isPreloading: false,
-        isPreloaded: false,
-        preloadFailed: false,
-        chordAudioUnavailable: false,
-        backingTrackFailed: false,
-        audioReady: false,
-        pendingChords: 0,
-        preloadProgress: { loaded: 0, total: 0, percent: 0 },
+        dataTimeline: null,
+        sedangMemuat: true,
+        sedangPramuat: false,
+        sudahPramuat: false,
+        pramuatGagal: false,
+        apakahAudioChordTakTersedia: false,
+        apakahBackingTrackGagal: false,
+        audioSiap: false,
+        jumlahChordMenunggu: 0,
+        progresPramuat: { termuat: 0, total: 0, persen: 0 },
 
         // Polling Kesiapan Audio (Interval & batas waktu tunggu dari konfigurasi .env / config/chordcue.php)
-        pollIntervalSeconds: Math.max(1, Number(config.pollIntervalSeconds ?? 3)),
-        pollTimeoutSeconds: Math.max(1, Number(config.pollTimeoutSeconds ?? 60)),
-        pollingTimer: null,
-        pollingSeconds: 0,
-        pollingTimeoutReached: false,
-        isPollingInFlight: false,
-        timelineFetchController: null,
-        timelineRequestSeq: 0,
+        intervalPollingDetik: Math.max(1, Number(configPlayer.pollIntervalSeconds ?? 3)),
+        batasPollingDetik: Math.max(1, Number(configPlayer.pollTimeoutSeconds ?? 60)),
+        timerPolling: null,
+        detikPolling: 0,
+        batasPollingTercapai: false,
+        pollingSedangBerjalan: false,
+        pengendaliFetchTimeline: null,
+        urutanPermintaanTimeline: 0,
 
-        // Status Visual Penempatan Chord { [placementId]: 'normal' | 'active' | 'played' }
-        chordStates: {},
+        // Status Visual Penempatan Chord { [idPenempatan]: 'normal' | 'active' | 'played' }
+        petaStatusChord: {},
 
-        // Instance Audio Engine & Auto-Scroll
-        engine: null,
-        autoScroller: null,
+        // Instance Mesin Audio & Auto-Scroll
+        mesinAudio: null,
+        pengendaliGulir: null,
 
         /**
-         * Inisialisasi komponen Alpine, AudioEngine, dan AutoScrollController.
+         * Inisialisasi komponen Alpine, MesinAudio, dan PengendaliGulirOtomatis.
          */
         init() {
-            this.autoScroller = new AutoScrollController({
-                getClock: () => (this.engine ? this.engine.getClockSnapshot() : null),
-                getTapeDeckEl: () => this.$refs.tapeDeck || null,
-                getChordSheetEl: () => this.$refs.chordSheet || null,
+            this.pengendaliGulir = new PengendaliGulirOtomatis({
+                ambilJam: () => (this.mesinAudio ? this.mesinAudio.ambilCuplikanJam() : null),
+                ambilElemenTapeDeck: () => this.$refs.dekTape || null,
+                ambilElemenLembarChord: () => this.$refs.lembarChord || null,
             });
 
-            this.engine = new AudioEngine({
-                cueMarginMs: this.cueMarginMs,
-                speechSilenceThresholdDb: this.speechSilenceThresholdDb,
-                chordCueTrimMs: this.chordCueTrimMs,
-                onChordStateChange: (placementId, state) => {
-                    this.chordStates[placementId] = state;
+            this.mesinAudio = new MesinAudio({
+                cueMarginMs: this.marginAbaAbaMs,
+                speechSilenceThresholdDb: this.ambangSunyiSuaraDb,
+                chordCueTrimMs: this.potongAbaAbaChordMs,
+                saatStatusChordBerubah: (idPenempatan, statusBaru) => {
+                    this.petaStatusChord[idPenempatan] = statusBaru;
                 },
-                onIntroTick: (timeToCountIn, timeToSong, hasOffset = false) => {
-                    this.isCountIn = false;
-                    this.currentBeat = 0;
-                    this.currentBar = 0;
-                    if (hasOffset || this.backingTrackOffset > 0) {
-                        this.statusMessage = `Offset: ${timeToSong.toFixed(1)} dtk · metronom dalam ${timeToCountIn.toFixed(1)} dtk`;
+                saatDetakIntro: (sisaKeCountIn, sisaKeLagu, adaOffset = false) => {
+                    this.sedangCountIn = false;
+                    this.beatSaatIni = 0;
+                    this.barSaatIni = 0;
+                    if (adaOffset || this.offsetBackingTrack > 0) {
+                        this.pesanStatus = `Offset: ${sisaKeLagu.toFixed(1)} dtk · metronom dalam ${sisaKeCountIn.toFixed(1)} dtk`;
                     } else {
-                        this.statusMessage = `Persiapan aba-aba: metronom dalam ${timeToCountIn.toFixed(1)} dtk`;
+                        this.pesanStatus = `Persiapan aba-aba: metronom dalam ${sisaKeCountIn.toFixed(1)} dtk`;
                     }
                 },
-                onAssetStatusChange: ({ backingTrackFailed, chordAudioUnavailable }) => {
-                    if (typeof backingTrackFailed === 'boolean') {
-                        this.backingTrackFailed = backingTrackFailed;
+                saatStatusAsetBerubah: ({ apakahBackingTrackGagal, apakahAudioChordTakTersedia }) => {
+                    if (typeof apakahBackingTrackGagal === 'boolean') {
+                        this.apakahBackingTrackGagal = apakahBackingTrackGagal;
                     }
-                    if (typeof chordAudioUnavailable === 'boolean') {
-                        this.chordAudioUnavailable = chordAudioUnavailable;
+                    if (typeof apakahAudioChordTakTersedia === 'boolean') {
+                        this.apakahAudioChordTakTersedia = apakahAudioChordTakTersedia;
                     }
-                    if (!this.isPlaying) {
-                        this.updateStatusMessage();
+                    if (!this.sedangMemutar) {
+                        this.perbaruiPesanStatus();
                     }
                 },
-                onCountInTick: (countBeat, totalBeats, remainingOffset, offsetStarted, timeUntilOffsetStarts) => {
-                    if (offsetStarted) {
-                        this.statusMessage = `Hitungan Mundur: ${countBeat} / ${totalBeats} · Offset ${remainingOffset.toFixed(1)} dtk`;
+                saatDetakCountIn: (hitunganCountIn, totalBeat, sisaOffset, offsetSudahMulai, waktuMenujuMulaiOffset) => {
+                    if (offsetSudahMulai) {
+                        this.pesanStatus = `Hitungan Mundur: ${hitunganCountIn} / ${totalBeat} · Offset ${sisaOffset.toFixed(1)} dtk`;
                     } else {
-                        this.statusMessage = `Hitungan Mundur: ${countBeat} / ${totalBeats} · Offset dalam ${timeUntilOffsetStarts.toFixed(1)} dtk`;
+                        this.pesanStatus = `Hitungan Mundur: ${hitunganCountIn} / ${totalBeat} · Offset dalam ${waktuMenujuMulaiOffset.toFixed(1)} dtk`;
                     }
                 },
-                onBeatTick: (beatNumber, barNumber, isAccent) => {
-                    const B = this.timeSignatureNumerator;
-                    if (beatNumber <= 0) {
-                        this.isCountIn = true;
-                        const countBeat = beatNumber + B;
-                        this.currentBeat = countBeat;
-                        this.currentBar = 0;
-                        this.statusMessage = `Hitungan Mundur: ${countBeat} / ${B}`;
+                saatDetakBeat: (nomorBeat, nomorBar, apakahAksen) => {
+                    const beatPerBar = this.pembilangBar;
+                    if (nomorBeat <= 0) {
+                        this.sedangCountIn = true;
+                        const hitunganCountIn = nomorBeat + beatPerBar;
+                        this.beatSaatIni = hitunganCountIn;
+                        this.barSaatIni = 0;
+                        this.pesanStatus = `Hitungan Mundur: ${hitunganCountIn} / ${beatPerBar}`;
                     } else {
-                        this.isCountIn = false;
-                        this.currentBeat = ((beatNumber - 1) % B) + 1;
-                        this.currentBar = barNumber;
-                        this.statusMessage = `Bar ${barNumber} • Beat ${this.currentBeat}`;
+                        this.sedangCountIn = false;
+                        this.beatSaatIni = ((nomorBeat - 1) % beatPerBar) + 1;
+                        this.barSaatIni = nomorBar;
+                        this.pesanStatus = `Bar ${nomorBar} • Beat ${this.beatSaatIni}`;
                     }
                 },
-                onPlaybackStateChange: (state) => {
-                    this.isPlaying = (state === 'playing');
-                    if (state === 'playing' && this.autoScrollEnabled && this.autoScroller) {
-                        this.autoScroller.start();
+                saatStatusPutarBerubah: (statusPutar) => {
+                    this.sedangMemutar = (statusPutar === 'playing');
+                    if (statusPutar === 'playing' && this.gulirOtomatisAktif && this.pengendaliGulir) {
+                        this.pengendaliGulir.mulai();
                     }
-                    if (state === 'stopped') {
-                        if (this.autoScroller) {
-                            this.autoScroller.stop();
+                    if (statusPutar === 'stopped') {
+                        if (this.pengendaliGulir) {
+                            this.pengendaliGulir.hentikan();
                         }
-                        this.isCountIn = false;
-                        this.currentBeat = 0;
-                        this.currentBar = 0;
-                        this.updateStatusMessage();
+                        this.sedangCountIn = false;
+                        this.beatSaatIni = 0;
+                        this.barSaatIni = 0;
+                        this.perbaruiPesanStatus();
                     }
                 },
-                onSongEnded: () => {
-                    if (this.autoScroller) {
-                        this.autoScroller.stop();
+                saatLaguSelesai: () => {
+                    if (this.pengendaliGulir) {
+                        this.pengendaliGulir.hentikan();
                     }
-                    this.statusMessage = 'Lagu selesai';
-                    this.isPlaying = false;
-                    this.isCountIn = false;
+                    this.pesanStatus = 'Lagu selesai';
+                    this.sedangMemutar = false;
+                    this.sedangCountIn = false;
                 },
             });
 
-            this.fetchTimeline();
+            this.ambilTimeline();
         },
 
         /**
          * Membersihkan timer, listener auto-scroll, dan audio saat komponen dilepas.
          */
         destroy() {
-            this.stopPolling();
-            if (this.autoScroller) {
-                this.autoScroller.destroy();
+            this.hentikanPolling();
+            if (this.pengendaliGulir) {
+                this.pengendaliGulir.hancurkan();
             }
-            if (this.engine) {
-                this.engine.stop();
+            if (this.mesinAudio) {
+                this.mesinAudio.hentikan();
             }
         },
 
         /**
          * Memeriksa apakah lagu memiliki setidaknya satu section dan baris lirik.
          */
-        get hasLyrics() {
-            if (this.timelineData && this.timelineData.sections) {
-                for (const section of this.timelineData.sections) {
-                    if (section.lines && section.lines.length > 0) {
+        get punyaLirik() {
+            if (this.dataTimeline && this.dataTimeline.sections) {
+                for (const itemSection of this.dataTimeline.sections) {
+                    if (itemSection.lines && itemSection.lines.length > 0) {
                         return true;
                     }
                 }
                 return false;
             }
-            return this.hasInitialLyrics;
+            return this.punyaLirikAwal;
         },
 
         /**
          * Memeriksa apakah lagu memiliki setidaknya satu placement lengkap (position & start_beat)
          * yang membutuhkan pemuatan dan penjadwalan audio aba-aba chord.
          */
-        get hasCompletePlacements() {
-            if (!this.timelineData || !this.timelineData.sections) return false;
-            for (const section of this.timelineData.sections) {
-                if (section.lines) {
-                    for (const line of section.lines) {
-                        if (line.placements) {
-                            for (const placement of line.placements) {
-                                if (placement.position !== null && placement.start_beat !== null) {
+        get punyaPenempatanLengkap() {
+            if (!this.dataTimeline || !this.dataTimeline.sections) return false;
+            for (const itemSection of this.dataTimeline.sections) {
+                if (itemSection.lines) {
+                    for (const itemBaris of itemSection.lines) {
+                        if (itemBaris.placements) {
+                            for (const itemPenempatan of itemBaris.placements) {
+                                if (itemPenempatan.position !== null && itemPenempatan.start_beat !== null) {
                                     return true;
                                 }
                             }
@@ -219,115 +219,115 @@ export function chordsheetPlayer(config = {}) {
          *   TETAP aktif; hanya fitur audio chord dan/atau backing track yang dinonaktifkan,
          *   sementara metronom, sorotan chord, dan auto-scroll tetap dapat digunakan.
          */
-        get isPlayReady() {
-            if (this.isLoading || this.isPreloading || this.preloadFailed || !this.timelineData) {
+        get siapDiputar() {
+            if (this.sedangMemuat || this.sedangPramuat || this.pramuatGagal || !this.dataTimeline) {
                 return false;
             }
 
-            if (this.hasCompletePlacements && !this.audioReady && !this.pollingTimeoutReached) {
+            if (this.punyaPenempatanLengkap && !this.audioSiap && !this.batasPollingTercapai) {
                 return false;
             }
 
-            return this.isPreloaded;
+            return this.sudahPramuat;
         },
 
         /**
          * Menentukan apakah tombol Play harus dinonaktifkan.
          */
-        get isPlayDisabled() {
-            return this.isPlaying || this.isStarting || !this.isPlayReady;
+        get tombolPutarNonaktif() {
+            return this.sedangMemutar || this.sedangMemulai || !this.siapDiputar;
         },
 
         /**
          * Format tampilan offset aktif dengan satuan milidetik dan detik secara akurat.
          */
-        get formattedBackingOffset() {
-            const sec = Number(this.backingTrackOffset || 0);
-            const ms = Math.round(sec * 1000);
-            const sign = ms > 0 ? '+' : (ms < 0 ? '-' : '');
-            const absMs = Math.abs(ms);
-            const absSec = Math.abs(sec).toFixed(3);
-            if (ms === 0) {
+        get tampilanOffsetBacking() {
+            const nilaiDetik = Number(this.offsetBackingTrack || 0);
+            const nilaiMs = Math.round(nilaiDetik * 1000);
+            const tandaOffset = nilaiMs > 0 ? '+' : (nilaiMs < 0 ? '-' : '');
+            const nilaiMsAbsolut = Math.abs(nilaiMs);
+            const nilaiDetikAbsolut = Math.abs(nilaiDetik).toFixed(3);
+            if (nilaiMs === 0) {
                 return '0 ms (0.000s)';
             }
-            return `${sign}${absMs} ms (${sign}${absSec}s)`;
+            return `${tandaOffset}${nilaiMsAbsolut} ms (${tandaOffset}${nilaiDetikAbsolut}s)`;
         },
 
         /**
-         * Memperbarui nilai offset playback secara reaktif dan menyinkronkannya ke AudioEngine.
+         * Memperbarui nilai offset playback secara reaktif dan menyinkronkannya ke MesinAudio.
          *
-         * @param {number|string} newOffset
+         * @param {number|string} offsetBaru
          */
-        setOffset(newOffset) {
-            const numericOffset = Number(newOffset);
-            if (Number.isNaN(numericOffset)) return;
-            this.backingTrackOffset = numericOffset;
-            if (this.timelineData && this.timelineData.song) {
-                this.timelineData.song.backing_track_offset = numericOffset;
+        aturOffset(offsetBaru) {
+            const offsetNumerik = Number(offsetBaru);
+            if (Number.isNaN(offsetNumerik)) return;
+            this.offsetBackingTrack = offsetNumerik;
+            if (this.dataTimeline && this.dataTimeline.song) {
+                this.dataTimeline.song.backing_track_offset = offsetNumerik;
             }
-            if (this.engine) {
-                this.engine.setBackingTrackOffset(numericOffset);
+            if (this.mesinAudio) {
+                this.mesinAudio.aturOffsetBackingTrack(offsetNumerik);
             }
         },
 
         /**
          * Memperbarui teks status LCD counter secara akurat sesuai keadaan aktual sistem.
          */
-        updateStatusMessage() {
-            if (this.isPlaying) return;
+        perbaruiPesanStatus() {
+            if (this.sedangMemutar) return;
 
-            if (this.isLoading) {
-                this.statusMessage = 'Memuat data lagu...';
+            if (this.sedangMemuat) {
+                this.pesanStatus = 'Memuat data lagu...';
                 return;
             }
 
-            if (!this.hasLyrics) {
-                this.statusMessage = 'Belum ada lirik';
+            if (!this.punyaLirik) {
+                this.pesanStatus = 'Belum ada lirik';
                 return;
             }
 
-            if (this.preloadFailed) {
-                this.statusMessage = 'Gagal menyiapkan data pemutaran lagu.';
+            if (this.pramuatGagal) {
+                this.pesanStatus = 'Gagal menyiapkan data pemutaran lagu.';
                 return;
             }
 
-            if (!this.hasCompletePlacements) {
-                if (this.backingTrackFailed) {
-                    this.statusMessage = 'Siap diputar (musik pengiring gagal dimuat; aba-aba chord nonaktif)';
+            if (!this.punyaPenempatanLengkap) {
+                if (this.apakahBackingTrackGagal) {
+                    this.pesanStatus = 'Siap diputar (musik pengiring gagal dimuat; aba-aba chord nonaktif)';
                     return;
                 }
-                this.statusMessage = 'Lagu ini belum memiliki penempatan chord yang lengkap. Pemutaran aba-aba chord dinonaktifkan.';
+                this.pesanStatus = 'Lagu ini belum memiliki penempatan chord yang lengkap. Pemutaran aba-aba chord dinonaktifkan.';
                 return;
             }
 
-            if (!this.audioReady && !this.pollingTimeoutReached) {
-                this.statusMessage = `Menyiapkan audio chord (${this.pendingChords})...`;
+            if (!this.audioSiap && !this.batasPollingTercapai) {
+                this.pesanStatus = `Menyiapkan audio chord (${this.jumlahChordMenunggu})...`;
                 return;
             }
 
-            if (this.isPreloading) {
-                this.statusMessage = `Mengunduh audio: ${this.preloadProgress.loaded}/${this.preloadProgress.total}`;
+            if (this.sedangPramuat) {
+                this.pesanStatus = `Mengunduh audio: ${this.progresPramuat.termuat}/${this.progresPramuat.total}`;
                 return;
             }
 
-            if (this.isPlayReady) {
-                if ((this.pollingTimeoutReached || this.chordAudioUnavailable) && this.backingTrackFailed) {
-                    this.statusMessage = 'Siap diputar (audio chord & musik pengiring nonaktif; metronom & gulir aktif)';
+            if (this.siapDiputar) {
+                if ((this.batasPollingTercapai || this.apakahAudioChordTakTersedia) && this.apakahBackingTrackGagal) {
+                    this.pesanStatus = 'Siap diputar (audio chord & musik pengiring nonaktif; metronom & gulir aktif)';
                     return;
                 }
-                if (this.pollingTimeoutReached || this.chordAudioUnavailable) {
-                    this.statusMessage = 'Siap diputar (audio chord tidak tersedia; metronom & gulir aktif)';
+                if (this.batasPollingTercapai || this.apakahAudioChordTakTersedia) {
+                    this.pesanStatus = 'Siap diputar (audio chord tidak tersedia; metronom & gulir aktif)';
                     return;
                 }
-                if (this.backingTrackFailed) {
-                    this.statusMessage = 'Siap diputar (musik pengiring gagal dimuat; metronom & gulir aktif)';
+                if (this.apakahBackingTrackGagal) {
+                    this.pesanStatus = 'Siap diputar (musik pengiring gagal dimuat; metronom & gulir aktif)';
                     return;
                 }
-                this.statusMessage = 'Siap diputar';
+                this.pesanStatus = 'Siap diputar';
                 return;
             }
 
-            this.statusMessage = 'Menunggu kesiapan player...';
+            this.pesanStatus = 'Menunggu kesiapan player...';
         },
 
         /**
@@ -335,69 +335,69 @@ export function chordsheetPlayer(config = {}) {
          * Menggunakan AbortController dan nomor urut request agar rapid transpose
          * tidak tertimpa oleh respons jaringan lama.
          */
-        async fetchTimeline() {
-            const requestId = ++this.timelineRequestSeq;
+        async ambilTimeline() {
+            const idPermintaan = ++this.urutanPermintaanTimeline;
 
-            if (this.timelineFetchController) {
-                this.timelineFetchController.abort();
+            if (this.pengendaliFetchTimeline) {
+                this.pengendaliFetchTimeline.abort();
             }
-            const controller = new AbortController();
-            this.timelineFetchController = controller;
+            const pengendaliBatal = new AbortController();
+            this.pengendaliFetchTimeline = pengendaliBatal;
 
-            this.isLoading = true;
-            this.isPreloaded = false;
-            this.preloadFailed = false;
-            this.chordAudioUnavailable = false;
-            this.backingTrackFailed = false;
-            this.stopPolling();
-            this.updateStatusMessage();
+            this.sedangMemuat = true;
+            this.sudahPramuat = false;
+            this.pramuatGagal = false;
+            this.apakahAudioChordTakTersedia = false;
+            this.apakahBackingTrackGagal = false;
+            this.hentikanPolling();
+            this.perbaruiPesanStatus();
 
             try {
-                const response = await fetch(`/songs/${this.songId}/timeline?transpose=${this.currentTranspose}`, {
-                    signal: controller.signal,
+                const responsHttp = await fetch(`/songs/${this.idLagu}/timeline?transpose=${this.transposeSaatIni}`, {
+                    signal: pengendaliBatal.signal,
                 });
-                if (!response.ok) {
-                    throw new Error(`Gagal memuat timeline (Status: ${response.status})`);
+                if (!responsHttp.ok) {
+                    throw new Error(`Gagal memuat timeline (Status: ${responsHttp.status})`);
                 }
 
-                const data = await response.json();
-                if (requestId !== this.timelineRequestSeq) {
+                const dataRespons = await responsHttp.json();
+                if (idPermintaan !== this.urutanPermintaanTimeline) {
                     return;
                 }
 
-                this.timelineData = data;
-                this.displayKey = (data.song?.key && String(data.song.key).trim() !== '') ? data.song.key : '-';
-                this.audioReady = Boolean(data.audio_ready);
-                this.pendingChords = Number(data.pending_chords || 0);
-                this.timeSignatureNumerator = Number(data.song?.time_signature?.numerator || 4);
-                this.timeSignatureDenominator = Number(data.song?.time_signature?.denominator || 4);
-                this.hasBackingTrack = Boolean(data.song?.backing_track);
+                this.dataTimeline = dataRespons;
+                this.tampilanKunciDasar = (dataRespons.song?.key && String(dataRespons.song.key).trim() !== '') ? dataRespons.song.key : '-';
+                this.audioSiap = Boolean(dataRespons.audio_ready);
+                this.jumlahChordMenunggu = Number(dataRespons.pending_chords || 0);
+                this.pembilangBar = Number(dataRespons.song?.time_signature?.numerator || 4);
+                this.penyebutBar = Number(dataRespons.song?.time_signature?.denominator || 4);
+                this.punyaBackingTrack = Boolean(dataRespons.song?.backing_track);
 
-                const rawOffset = data.song?.backing_track_offset ?? data.song?.backing_track?.offset;
-                this.backingTrackOffset = rawOffset !== null && rawOffset !== undefined ? Number(rawOffset) : 0.0;
+                const offsetMentah = dataRespons.song?.backing_track_offset ?? dataRespons.song?.backing_track?.offset;
+                this.offsetBackingTrack = offsetMentah !== null && offsetMentah !== undefined ? Number(offsetMentah) : 0.0;
 
-                this.engine.setSessionData(data, this.sessionBpm);
+                this.mesinAudio.aturDataSesi(dataRespons, this.bpmSesi);
 
                 // Polling hanya jika lagu memiliki placement lengkap dan audio masih pending
-                if (this.hasCompletePlacements && !this.audioReady) {
-                    this.startPollingAudio();
+                if (this.punyaPenempatanLengkap && !this.audioSiap) {
+                    this.mulaiPollingAudio();
                 } else {
                     // Tetap jalankan preload (untuk backing track bila ada, atau langsung siap metronom tanpa chord)
-                    await this.preloadAssets();
+                    await this.pramuatAset();
                 }
-            } catch (err) {
-                if (err && err.name === 'AbortError') {
+            } catch (galat) {
+                if (galat && galat.name === 'AbortError') {
                     return;
                 }
-                console.error(err);
-                if (requestId === this.timelineRequestSeq) {
-                    this.statusMessage = 'Gagal memuat data lagu.';
+                console.error(galat);
+                if (idPermintaan === this.urutanPermintaanTimeline) {
+                    this.pesanStatus = 'Gagal memuat data lagu.';
                 }
             } finally {
-                if (requestId === this.timelineRequestSeq) {
-                    this.timelineFetchController = null;
-                    this.isLoading = false;
-                    this.updateStatusMessage();
+                if (idPermintaan === this.urutanPermintaanTimeline) {
+                    this.pengendaliFetchTimeline = null;
+                    this.sedangMemuat = false;
+                    this.perbaruiPesanStatus();
                 }
             }
         },
@@ -405,119 +405,119 @@ export function chordsheetPlayer(config = {}) {
         /**
          * Memulai polling pemeriksaan kesiapan audio sesuai interval & batas timeout konfigurasi.
          */
-        startPollingAudio() {
-            if (this.pollingTimer) return;
+        mulaiPollingAudio() {
+            if (this.timerPolling) return;
 
-            this.pollingSeconds = 0;
-            this.pollingTimeoutReached = false;
-            this.isPollingInFlight = false;
-            this.updateStatusMessage();
+            this.detikPolling = 0;
+            this.batasPollingTercapai = false;
+            this.pollingSedangBerjalan = false;
+            this.perbaruiPesanStatus();
 
-            const intervalSec = Math.max(1, Number(this.pollIntervalSeconds || 3));
-            const timeoutSec = Math.max(intervalSec, Number(this.pollTimeoutSeconds || 60));
+            const intervalDetik = Math.max(1, Number(this.intervalPollingDetik || 3));
+            const batasDetik = Math.max(intervalDetik, Number(this.batasPollingDetik || 60));
 
-            this.pollingTimer = setInterval(async () => {
-                this.pollingSeconds += intervalSec;
+            this.timerPolling = setInterval(async () => {
+                this.detikPolling += intervalDetik;
 
-                if (this.pollingSeconds >= timeoutSec) {
-                    this.stopPolling();
-                    this.pollingTimeoutReached = true;
-                    this.chordAudioUnavailable = true;
+                if (this.detikPolling >= batasDetik) {
+                    this.hentikanPolling();
+                    this.batasPollingTercapai = true;
+                    this.apakahAudioChordTakTersedia = true;
                     // Tetap jalankan preload agar backing track (jika ada) tetap dimuat dan tombol Putar aktif untuk metronom & auto-scroll
-                    await this.preloadAssets();
+                    await this.pramuatAset();
                     return;
                 }
 
-                if (this.isPollingInFlight) {
+                if (this.pollingSedangBerjalan) {
                     return;
                 }
 
-                const pollTranspose = this.currentTranspose;
-                const pollRequestSeq = this.timelineRequestSeq;
-                this.isPollingInFlight = true;
+                const transposePolling = this.transposeSaatIni;
+                const urutanPolling = this.urutanPermintaanTimeline;
+                this.pollingSedangBerjalan = true;
 
                 try {
-                    const response = await fetch(`/songs/${this.songId}/timeline?transpose=${pollTranspose}`);
-                    if (!response.ok) return;
+                    const responsHttp = await fetch(`/songs/${this.idLagu}/timeline?transpose=${transposePolling}`);
+                    if (!responsHttp.ok) return;
 
-                    const data = await response.json();
+                    const dataRespons = await responsHttp.json();
                     if (
-                        !this.pollingTimer
-                        || pollTranspose !== this.currentTranspose
-                        || pollRequestSeq !== this.timelineRequestSeq
+                        !this.timerPolling
+                        || transposePolling !== this.transposeSaatIni
+                        || urutanPolling !== this.urutanPermintaanTimeline
                     ) {
                         return;
                     }
 
-                    this.timelineData = data;
-                    this.audioReady = Boolean(data.audio_ready);
-                    this.pendingChords = Number(data.pending_chords || 0);
+                    this.dataTimeline = dataRespons;
+                    this.audioSiap = Boolean(dataRespons.audio_ready);
+                    this.jumlahChordMenunggu = Number(dataRespons.pending_chords || 0);
 
-                    if (this.audioReady) {
-                        this.stopPolling();
-                        await this.preloadAssets();
+                    if (this.audioSiap) {
+                        this.hentikanPolling();
+                        await this.pramuatAset();
                     } else {
-                        this.updateStatusMessage();
+                        this.perbaruiPesanStatus();
                     }
-                } catch (e) {
-                    console.error('Error saat polling audio:', e);
+                } catch (galat) {
+                    console.error('Error saat polling audio:', galat);
                 } finally {
-                    this.isPollingInFlight = false;
+                    this.pollingSedangBerjalan = false;
                 }
-            }, intervalSec * 1000);
+            }, intervalDetik * 1000);
         },
 
         /**
          * Menghentikan interval polling kesiapan audio.
          */
-        stopPolling() {
-            if (this.pollingTimer) {
-                clearInterval(this.pollingTimer);
-                this.pollingTimer = null;
+        hentikanPolling() {
+            if (this.timerPolling) {
+                clearInterval(this.timerPolling);
+                this.timerPolling = null;
             }
-            this.isPollingInFlight = false;
+            this.pollingSedangBerjalan = false;
         },
 
         /**
          * Mengunduh dan mendecode seluruh aset audio sebelum sesi diputar.
          */
-        async preloadAssets() {
-            if (!this.timelineData) {
-                this.isPreloaded = false;
-                this.preloadFailed = false;
-                this.updateStatusMessage();
+        async pramuatAset() {
+            if (!this.dataTimeline) {
+                this.sudahPramuat = false;
+                this.pramuatGagal = false;
+                this.perbaruiPesanStatus();
                 return;
             }
 
-            this.isPreloading = true;
-            this.isPreloaded = false;
-            this.preloadFailed = false;
-            this.updateStatusMessage();
+            this.sedangPramuat = true;
+            this.sudahPramuat = false;
+            this.pramuatGagal = false;
+            this.perbaruiPesanStatus();
 
             try {
-                const result = await this.engine.preloadTimelineAssets(this.timelineData, (loaded, total) => {
-                    this.preloadProgress.loaded = loaded;
-                    this.preloadProgress.total = total;
-                    this.preloadProgress.percent = total > 0 ? Math.round((loaded / total) * 100) : 100;
-                    this.statusMessage = `Mengunduh audio: ${loaded}/${total}`;
+                const hasilPramuat = await this.mesinAudio.pramuatAsetTimeline(this.dataTimeline, (jumlahTermuat, totalAset) => {
+                    this.progresPramuat.termuat = jumlahTermuat;
+                    this.progresPramuat.total = totalAset;
+                    this.progresPramuat.persen = totalAset > 0 ? Math.round((jumlahTermuat / totalAset) * 100) : 100;
+                    this.pesanStatus = `Mengunduh audio: ${jumlahTermuat}/${totalAset}`;
                 });
 
-                if (result && result.success && this.engine.canPlay()) {
-                    this.isPreloaded = true;
-                    this.preloadFailed = false;
-                    this.backingTrackFailed = Boolean(result.backingTrackFailed);
-                    this.chordAudioUnavailable = Boolean(result.chordAudioUnavailable) || this.pollingTimeoutReached;
+                if (hasilPramuat && hasilPramuat.berhasil && this.mesinAudio.bisaDiputar()) {
+                    this.sudahPramuat = true;
+                    this.pramuatGagal = false;
+                    this.apakahBackingTrackGagal = Boolean(hasilPramuat.apakahBackingTrackGagal);
+                    this.apakahAudioChordTakTersedia = Boolean(hasilPramuat.apakahAudioChordTakTersedia) || this.batasPollingTercapai;
                 } else {
-                    this.isPreloaded = false;
-                    this.preloadFailed = true;
+                    this.sudahPramuat = false;
+                    this.pramuatGagal = true;
                 }
-            } catch (err) {
-                console.error('Gagal saat preload:', err);
-                this.isPreloaded = false;
-                this.preloadFailed = true;
+            } catch (galat) {
+                console.error('Gagal saat preload:', galat);
+                this.sudahPramuat = false;
+                this.pramuatGagal = true;
             } finally {
-                this.isPreloading = false;
-                this.updateStatusMessage();
+                this.sedangPramuat = false;
+                this.perbaruiPesanStatus();
             }
         },
 
@@ -526,57 +526,57 @@ export function chordsheetPlayer(config = {}) {
          * Tombol Putar tetap aktif meski audio chord atau backing track tidak tersedia;
          * jalur audio yang gagal dinonaktifkan sementara metronom dan auto-scroll tetap berjalan.
          */
-        async play() {
+        async putar() {
             if (
-                this.isPlayDisabled ||
-                !this.isPlayReady ||
-                !this.isPreloaded ||
-                this.preloadFailed
+                this.tombolPutarNonaktif ||
+                !this.siapDiputar ||
+                !this.sudahPramuat ||
+                this.pramuatGagal
             ) {
                 return;
             }
 
-            if (this.hasCompletePlacements && !this.audioReady && !this.pollingTimeoutReached) {
+            if (this.punyaPenempatanLengkap && !this.audioSiap && !this.batasPollingTercapai) {
                 return;
             }
 
-            this.isStarting = true;
+            this.sedangMemulai = true;
             try {
                 // Bangkitkan AudioContext secara sinkron tepat di dalam click user gesture
-                this.engine.initContext();
-                this.engine.setSessionData(this.timelineData, this.sessionBpm);
+                this.mesinAudio.inisialisasiKonteks();
+                this.mesinAudio.aturDataSesi(this.dataTimeline, this.bpmSesi);
 
-                this.engine.setMuteMetronome(this.isMetronomeMuted);
-                this.engine.setMuteChordVoice(this.isChordVoiceMuted || this.chordAudioUnavailable);
+                this.mesinAudio.aturBisuMetronom(this.apakahMetronomBisu);
+                this.mesinAudio.aturBisuSuaraChord(this.apakahSuaraChordBisu || this.apakahAudioChordTakTersedia);
 
-                const isDifferentBpm = (this.sessionBpm !== this.songBpm);
-                const shouldMuteBacking = this.isBackingTrackMuted || this.backingTrackFailed || isDifferentBpm || !this.hasBackingTrack;
-                this.engine.setMuteBackingTrack(shouldMuteBacking);
+                const bpmBerbeda = (this.bpmSesi !== this.bpmLagu);
+                const perluBisukanBacking = this.apakahBackingTrackBisu || this.apakahBackingTrackGagal || bpmBerbeda || !this.punyaBackingTrack;
+                this.mesinAudio.aturBisuBackingTrack(perluBisukanBacking);
 
-                this.chordStates = {};
-                const started = await this.engine.play();
-                if (!started) {
-                    this.isPlaying = false;
-                    this.updateStatusMessage();
+                this.petaStatusChord = {};
+                const berhasilMulai = await this.mesinAudio.putar();
+                if (!berhasilMulai) {
+                    this.sedangMemutar = false;
+                    this.perbaruiPesanStatus();
                 }
             } finally {
-                this.isStarting = false;
+                this.sedangMemulai = false;
             }
         },
 
         /**
          * Menghentikan pemutaran audio dan mereset visual chord sheet.
          */
-        stop() {
-            if (this.autoScroller) {
-                this.autoScroller.stop();
+        hentikan() {
+            if (this.pengendaliGulir) {
+                this.pengendaliGulir.hentikan();
             }
-            if (this.engine) {
-                this.engine.stop();
+            if (this.mesinAudio) {
+                this.mesinAudio.hentikan();
             }
-            this.chordStates = {};
-            this.isPlaying = false;
-            this.updateStatusMessage();
+            this.petaStatusChord = {};
+            this.sedangMemutar = false;
+            this.perbaruiPesanStatus();
         },
 
         /**
@@ -584,78 +584,78 @@ export function chordsheetPlayer(config = {}) {
          * Hanya dapat diubah saat lagu berhenti.
          * Jika tempo sesi ≠ tempo lagu, backing track otomatis di-mute.
          *
-         * @param {number|string} newBpm
+         * @param {number|string} bpmBaru
          */
-        setBpm(newBpm) {
-            if (this.isPlaying) return;
+        aturBpm(bpmBaru) {
+            if (this.sedangMemutar) return;
 
-            const clamped = Math.min(240, Math.max(40, parseInt(newBpm, 10) || this.songBpm));
-            const wasDifferent = (this.sessionBpm !== this.songBpm);
-            this.sessionBpm = clamped;
-            const isNowDifferent = (this.sessionBpm !== this.songBpm);
+            const bpmTerbatas = Math.min(240, Math.max(40, parseInt(bpmBaru, 10) || this.bpmLagu));
+            const sebelumnyaBerbeda = (this.bpmSesi !== this.bpmLagu);
+            this.bpmSesi = bpmTerbatas;
+            const sekarangBerbeda = (this.bpmSesi !== this.bpmLagu);
 
-            if (isNowDifferent && !wasDifferent) {
-                this.wasBackingTrackMutedBeforeTempoChange = this.isBackingTrackMuted;
-                this.isBackingTrackMuted = true;
-            } else if (!isNowDifferent && wasDifferent) {
-                this.isBackingTrackMuted = this.wasBackingTrackMutedBeforeTempoChange;
+            if (sekarangBerbeda && !sebelumnyaBerbeda) {
+                this.backingTrackBisuSebelumUbahTempo = this.apakahBackingTrackBisu;
+                this.apakahBackingTrackBisu = true;
+            } else if (!sekarangBerbeda && sebelumnyaBerbeda) {
+                this.apakahBackingTrackBisu = this.backingTrackBisuSebelumUbahTempo;
             }
 
-            if (this.engine && this.timelineData) {
-                this.engine.setSessionData(this.timelineData, this.sessionBpm);
+            if (this.mesinAudio && this.dataTimeline) {
+                this.mesinAudio.aturDataSesi(this.dataTimeline, this.bpmSesi);
             }
         },
 
-        nudgeBpm(delta) {
-            this.setBpm(this.sessionBpm + delta);
+        geserBpm(selisihBpm) {
+            this.aturBpm(this.bpmSesi + selisihBpm);
         },
 
         resetBpm() {
-            this.setBpm(this.songBpm);
+            this.aturBpm(this.bpmLagu);
         },
 
         /**
          * Mengubah transpose nada sesi latihan (-11 s/d +11 semitone).
          * Hanya dapat diubah saat lagu berhenti.
          *
-         * @param {number|string} steps
+         * @param {number|string} langkahSemitone
          */
-        setTranspose(steps) {
-            if (this.isPlaying) return;
+        aturTranspose(langkahSemitone) {
+            if (this.sedangMemutar) return;
 
-            const clamped = Math.min(11, Math.max(-11, parseInt(steps, 10) || 0));
-            if (clamped === this.currentTranspose) return;
+            const transposeTerbatas = Math.min(11, Math.max(-11, parseInt(langkahSemitone, 10) || 0));
+            if (transposeTerbatas === this.transposeSaatIni) return;
 
-            this.currentTranspose = clamped;
-            this.fetchTimeline();
+            this.transposeSaatIni = transposeTerbatas;
+            this.ambilTimeline();
         },
 
-        stepTranspose(delta) {
-            this.setTranspose(this.currentTranspose + delta);
+        geserTranspose(selisihSemitone) {
+            this.aturTranspose(this.transposeSaatIni + selisihSemitone);
         },
 
         resetTranspose() {
-            this.setTranspose(0);
+            this.aturTranspose(0);
         },
 
         /**
          * Mengatur status mute pada metronom.
          */
-        toggleMuteMetronome() {
-            this.isMetronomeMuted = !this.isMetronomeMuted;
-            if (this.engine) {
-                this.engine.setMuteMetronome(this.isMetronomeMuted);
+        ubahBisuMetronom() {
+            this.apakahMetronomBisu = !this.apakahMetronomBisu;
+            if (this.mesinAudio) {
+                this.mesinAudio.aturBisuMetronom(this.apakahMetronomBisu);
             }
         },
 
         /**
          * Mengatur status mute pada suara aba-aba chord.
          */
-        toggleMuteChordVoice() {
-            if (!this.hasCompletePlacements || this.chordAudioUnavailable) return;
-            this.isChordVoiceMuted = !this.isChordVoiceMuted;
-            if (this.engine) {
-                this.engine.setMuteChordVoice(this.isChordVoiceMuted);
+        ubahBisuSuaraChord() {
+            if (!this.punyaPenempatanLengkap || this.apakahAudioChordTakTersedia) return;
+            this.apakahSuaraChordBisu = !this.apakahSuaraChordBisu;
+            if (this.mesinAudio) {
+                this.mesinAudio.aturBisuSuaraChord(this.apakahSuaraChordBisu);
             }
         },
 
@@ -663,11 +663,11 @@ export function chordsheetPlayer(config = {}) {
          * Mengatur status mute pada musik pengiring (backing track).
          * Tidak dapat diaktifkan jika tempo sesi ≠ BPM lagu, tanpa backing track, atau gagal dimuat.
          */
-        toggleMuteBackingTrack() {
-            if (!this.hasBackingTrack || this.backingTrackFailed || this.sessionBpm !== this.songBpm) return;
-            this.isBackingTrackMuted = !this.isBackingTrackMuted;
-            if (this.engine) {
-                this.engine.setMuteBackingTrack(this.isBackingTrackMuted);
+        ubahBisuBackingTrack() {
+            if (!this.punyaBackingTrack || this.apakahBackingTrackGagal || this.bpmSesi !== this.bpmLagu) return;
+            this.apakahBackingTrackBisu = !this.apakahBackingTrackBisu;
+            if (this.mesinAudio) {
+                this.mesinAudio.aturBisuBackingTrack(this.apakahBackingTrackBisu);
             }
         },
 
@@ -675,25 +675,25 @@ export function chordsheetPlayer(config = {}) {
          * Mengaktifkan/menonaktifkan Gulir Otomatis sebelum pemutaran dimulai.
          * Terkunci selama lagu sedang diputar dan disimpan ke localStorage.
          */
-        toggleAutoScroll() {
-            if (this.isPlaying) return;
-            this.autoScrollEnabled = !this.autoScrollEnabled;
-            writeStoredAutoScroll(this.autoScrollEnabled);
+        ubahGulirOtomatis() {
+            if (this.sedangMemutar) return;
+            this.gulirOtomatisAktif = !this.gulirOtomatisAktif;
+            simpanGulirOtomatis(this.gulirOtomatisAktif);
         },
 
         /**
          * Mengambil data placement lengkap untuk sebuah baris lirik.
          *
-         * @param {number} lineId
+         * @param {number} idBaris
          * @returns {Array}
          */
-        getLinePlacements(lineId) {
-            if (!this.timelineData || !this.timelineData.sections) return [];
-            for (const section of this.timelineData.sections) {
-                if (section.lines) {
-                    for (const line of section.lines) {
-                        if (line.id === lineId) {
-                            return line.placements || [];
+        ambilPenempatanBaris(idBaris) {
+            if (!this.dataTimeline || !this.dataTimeline.sections) return [];
+            for (const itemSection of this.dataTimeline.sections) {
+                if (itemSection.lines) {
+                    for (const itemBaris of itemSection.lines) {
+                        if (itemBaris.id === idBaris) {
+                            return itemBaris.placements || [];
                         }
                     }
                 }
@@ -704,16 +704,16 @@ export function chordsheetPlayer(config = {}) {
         /**
          * Membentuk unit berpasangan (chord + potongan lirik di bawahnya) untuk baris lirik tertentu.
          *
-         * @param {number} lineId
+         * @param {number} idBaris
          * @returns {Array}
          */
-        buildLineUnitsForLine(lineId) {
-            if (!this.timelineData || !this.timelineData.sections) return [];
-            for (const section of this.timelineData.sections) {
-                if (section.lines) {
-                    for (const line of section.lines) {
-                        if (line.id === lineId) {
-                            return this.buildLineUnits(line);
+        susunUnitBarisUntukId(idBaris) {
+            if (!this.dataTimeline || !this.dataTimeline.sections) return [];
+            for (const itemSection of this.dataTimeline.sections) {
+                if (itemSection.lines) {
+                    for (const itemBaris of itemSection.lines) {
+                        if (itemBaris.id === idBaris) {
+                            return this.susunUnitBaris(itemBaris);
                         }
                     }
                 }
@@ -727,15 +727,15 @@ export function chordsheetPlayer(config = {}) {
          * - Aktif: sorotan biru aksen solid saat beat berlangsung
          * - Sudah Dimainkan: redup transparan setelah beat lewat
          *
-         * @param {number} placementId
+         * @param {number} idPenempatan
          * @returns {string}
          */
-        getChordClass(placementId) {
-            const state = this.chordStates[placementId] || 'normal';
-            if (state === 'active') {
+        ambilKelasChord(idPenempatan) {
+            const statusChord = this.petaStatusChord[idPenempatan] || 'normal';
+            if (statusChord === 'active') {
                 return 'bg-accent border border-accent text-accent-on font-mono text-body font-medium px-6 py-4 rounded-sm leading-none mb-4 shadow-md transition-colors';
             }
-            if (state === 'played') {
+            if (statusChord === 'played') {
                 return 'bg-transparent border border-transparent text-ink-tertiary opacity-60 font-mono text-body font-medium px-6 py-4 rounded-sm leading-none mb-4 transition-colors';
             }
             return 'bg-surface-2 border border-subtle text-accent font-mono text-body font-medium px-6 py-4 rounded-sm leading-none mb-4 cursor-default transition-colors';
@@ -745,10 +745,10 @@ export function chordsheetPlayer(config = {}) {
          * Menentukan kelas CSS visual untuk potongan lirik tepat di bawah chord.
          * Sesuai ketentuan: warna teks lirik tidak berubah warna saat pergantian chord dan selalu putih terang kontras.
          *
-         * @param {number} placementId
+         * @param {number} idPenempatan
          * @returns {string}
          */
-        getLyricSliceClass(placementId) {
+        ambilKelasPotonganLirik(idPenempatan) {
             return 'text-white';
         },
 
@@ -757,68 +757,68 @@ export function chordsheetPlayer(config = {}) {
          * berdasarkan indeks karakter `position`, sehingga setiap chord menempel tepat
          * di atas huruf target tanpa pernah terdorong melenceng ke kanan oleh panjang chord/padding.
          *
-         * @param {Object} line
+         * @param {Object} itemBaris
          * @returns {Array}
          */
-        buildLineUnits(line) {
-            const content = line?.content ?? '';
-            const placements = (line?.placements ?? []).filter(
-                (p) => p && p.position !== null && p.position !== undefined
+        susunUnitBaris(itemBaris) {
+            const isiLirik = itemBaris?.content ?? '';
+            const daftarPenempatan = (itemBaris?.placements ?? []).filter(
+                (itemPenempatan) => itemPenempatan && itemPenempatan.position !== null && itemPenempatan.position !== undefined
             );
 
-            if (placements.length === 0) {
+            if (daftarPenempatan.length === 0) {
                 return [];
             }
 
-            const sorted = [...placements].sort((a, b) => Number(a.position) - Number(b.position));
-            const units = [];
-            let cursor = 0;
+            const daftarTerurut = [...daftarPenempatan].sort((itemA, itemB) => Number(itemA.position) - Number(itemB.position));
+            const daftarUnit = [];
+            let posisiKursor = 0;
 
-            for (let i = 0; i < sorted.length; i++) {
-                const placement = sorted[i];
-                const pos = Math.max(cursor, Number(placement.position));
-                const nextPos = (i + 1 < sorted.length)
-                    ? Math.max(pos, Number(sorted[i + 1].position))
-                    : content.length;
+            for (let indeksUnit = 0; indeksUnit < daftarTerurut.length; indeksUnit++) {
+                const itemPenempatan = daftarTerurut[indeksUnit];
+                const posisiSaatIni = Math.max(posisiKursor, Number(itemPenempatan.position));
+                const posisiBerikutnya = (indeksUnit + 1 < daftarTerurut.length)
+                    ? Math.max(posisiSaatIni, Number(daftarTerurut[indeksUnit + 1].position))
+                    : isiLirik.length;
 
                 // Teks lirik sebelum placement pertama (tanpa badge chord)
-                if (pos > cursor) {
-                    const gapEnd = Math.min(pos, content.length);
-                    let leadText = content.slice(cursor, gapEnd);
-                    if (pos > content.length) {
-                        leadText += ' '.repeat(pos - Math.max(cursor, content.length));
+                if (posisiSaatIni > posisiKursor) {
+                    const akhirCelah = Math.min(posisiSaatIni, isiLirik.length);
+                    let teksAwal = isiLirik.slice(posisiKursor, akhirCelah);
+                    if (posisiSaatIni > isiLirik.length) {
+                        teksAwal += ' '.repeat(posisiSaatIni - Math.max(posisiKursor, isiLirik.length));
                     }
-                    units.push({
-                        key: `lead-${line.id}-${cursor}`,
-                        placement: null,
-                        text: leadText.length > 0 ? leadText : '\u00A0',
+                    daftarUnit.push({
+                        kunci: `lead-${itemBaris.id}-${posisiKursor}`,
+                        penempatan: null,
+                        teks: teksAwal.length > 0 ? teksAwal : '\u00A0',
                     });
-                    cursor = pos;
+                    posisiKursor = posisiSaatIni;
                 }
 
                 // Potongan lirik milik chord ini sampai tepat sebelum chord berikutnya
-                const sliceStart = Math.min(pos, content.length);
-                const sliceEnd = Math.min(nextPos, content.length);
-                let lyricSlice = content.slice(sliceStart, sliceEnd);
+                const awalPotongan = Math.min(posisiSaatIni, isiLirik.length);
+                const akhirPotongan = Math.min(posisiBerikutnya, isiLirik.length);
+                let potonganLirik = isiLirik.slice(awalPotongan, akhirPotongan);
 
-                if (nextPos > Math.max(pos, content.length)) {
-                    lyricSlice += ' '.repeat(nextPos - Math.max(pos, content.length));
+                if (posisiBerikutnya > Math.max(posisiSaatIni, isiLirik.length)) {
+                    potonganLirik += ' '.repeat(posisiBerikutnya - Math.max(posisiSaatIni, isiLirik.length));
                 }
 
-                if (lyricSlice.length === 0) {
-                    lyricSlice = '\u00A0';
+                if (potonganLirik.length === 0) {
+                    potonganLirik = '\u00A0';
                 }
 
-                units.push({
-                    key: `p-${placement.id}`,
-                    placement,
-                    text: lyricSlice,
+                daftarUnit.push({
+                    kunci: `p-${itemPenempatan.id}`,
+                    penempatan: itemPenempatan,
+                    teks: potonganLirik,
                 });
 
-                cursor = nextPos;
+                posisiKursor = posisiBerikutnya;
             }
 
-            return units;
+            return daftarUnit;
         },
     };
 }

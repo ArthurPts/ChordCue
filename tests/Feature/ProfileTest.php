@@ -3,65 +3,65 @@
 use App\Models\User;
 
 test('profile page is displayed', function () {
-    $user = User::factory()->create();
+    $pengguna = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
+    $respons = $this
+        ->actingAs($pengguna)
         ->get('/profile');
 
-    $response->assertOk();
+    $respons->assertOk();
 });
 
 test('profile information can be updated', function () {
-    $user = User::factory()->create();
+    $pengguna = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
+    $respons = $this
+        ->actingAs($pengguna)
         ->patch('/profile', [
             'username' => 'newusername',
             'email' => 'test@example.com',
         ]);
 
-    $response
+    $respons
         ->assertSessionHasNoErrors()
         ->assertRedirect('/profile');
 
-    $user->refresh();
+    $pengguna->refresh();
 
-    $this->assertSame('newusername', $user->username);
-    $this->assertSame('test@example.com', $user->email);
+    $this->assertSame('newusername', $pengguna->username);
+    $this->assertSame('test@example.com', $pengguna->email);
 });
 
 test('user can delete their account', function () {
-    $user = User::factory()->create();
+    $pengguna = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
+    $respons = $this
+        ->actingAs($pengguna)
         ->delete('/profile', [
             'password' => 'password',
         ]);
 
-    $response
+    $respons
         ->assertSessionHasNoErrors()
         ->assertRedirect('/');
 
     $this->assertGuest();
-    $this->assertNull($user->fresh());
+    $this->assertNull($pengguna->fresh());
 });
 
 test('correct password must be provided to delete account', function () {
-    $user = User::factory()->create();
+    $pengguna = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
+    $respons = $this
+        ->actingAs($pengguna)
         ->from('/profile')
         ->delete('/profile', [
             'password' => 'wrong-password',
         ]);
 
-    $response
+    $respons
         ->assertSessionHasErrorsIn('userDeletion', 'password')
         ->assertRedirect('/profile');
 
-    $this->assertNotNull($user->fresh());
+    $this->assertNotNull($pengguna->fresh());
 });

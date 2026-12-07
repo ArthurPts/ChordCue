@@ -3,42 +3,42 @@
 use App\Models\User;
 
 test('chords library page can be rendered', function () {
-    $response = $this->get('/chords');
+    $respons = $this->get('/chords');
 
-    $response->assertStatus(200);
+    $respons->assertStatus(200);
 });
 
 test('my songs requires authentication', function () {
-    $response = $this->get('/my/songs');
+    $respons = $this->get('/my/songs');
 
-    $response->assertRedirect('/login');
+    $respons->assertRedirect('/login');
 });
 
 test('my songs can be rendered for authenticated user', function () {
-    $user = User::factory()->create();
+    $pengguna = User::factory()->create();
 
-    $response = $this->actingAs($user)->get('/my/songs');
+    $respons = $this->actingAs($pengguna)->get('/my/songs');
 
-    $response->assertStatus(200);
+    $respons->assertStatus(200);
 });
 
 test('regular users cannot access admin area', function () {
-    $user = User::factory()->create(['role' => 'user']);
+    $pengguna = User::factory()->create(['role' => 'user']);
 
-    $response = $this->actingAs($user)->get('/admin/users');
-    $response->assertStatus(403);
+    $respons = $this->actingAs($pengguna)->get('/admin/users');
+    $respons->assertStatus(403);
 
-    $response = $this->actingAs($user)->get('/admin/songs');
-    $response->assertStatus(403);
+    $respons = $this->actingAs($pengguna)->get('/admin/songs');
+    $respons->assertStatus(403);
 });
 
 test('admin can access admin area', function () {
-    $admin = User::factory()->create(['role' => 'admin']);
+    $penggunaAdmin = User::factory()->create(['role' => 'admin']);
 
-    $response = $this->actingAs($admin)->get('/admin/users');
-    $response->assertStatus(200);
+    $respons = $this->actingAs($penggunaAdmin)->get('/admin/users');
+    $respons->assertStatus(200);
 
-    $response = $this->actingAs($admin)->get('/admin/songs');
-    $response->assertStatus(200);
+    $respons = $this->actingAs($penggunaAdmin)->get('/admin/songs');
+    $respons->assertStatus(200);
 });
 

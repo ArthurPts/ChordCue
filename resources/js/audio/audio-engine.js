@@ -11,380 +11,375 @@
  * Mengukur detik ketika suara ucapan benar-benar selesai di dalam AudioBuffer
  * menggunakan pemindaian RMS per 10 ms dari akhir buffer untuk membuang trailing silence MP3.
  *
- * @param {AudioBuffer|{getChannelData:Function, sampleRate:number, duration:number}} buffer
- * @param {number} thresholdDb
+ * @param {AudioBuffer|{getChannelData:Function, sampleRate:number, duration:number}} bufferAudio
+ * @param {number} ambangDb
  * @returns {number}
  */
-export function measureSpeechEnd(buffer, thresholdDb = -40.0) {
-    if (!buffer || typeof buffer.getChannelData !== 'function' || !buffer.sampleRate) {
-        return Number(buffer?.duration || 0);
+export function ukurAkhirUcapan(bufferAudio, ambangDb = -40.0) {
+    if (!bufferAudio || typeof bufferAudio.getChannelData !== 'function' || !bufferAudio.sampleRate) {
+        return Number(bufferAudio?.duration || 0);
     }
 
-    const data = buffer.getChannelData(0);
-    if (!data || data.length === 0) {
-        return Number(buffer.duration || 0);
+    const dataSampel = bufferAudio.getChannelData(0);
+    if (!dataSampel || dataSampel.length === 0) {
+        return Number(bufferAudio.duration || 0);
     }
 
-    const thresholdAmp = Math.pow(10, Number(thresholdDb) / 20);
-    const win = Math.max(1, Math.round(buffer.sampleRate * 0.01));
+    const ambangAmplitudo = Math.pow(10, Number(ambangDb) / 20);
+    const ukuranJendela = Math.max(1, Math.round(bufferAudio.sampleRate * 0.01));
 
-    for (let end = data.length; end > 0; end -= win) {
-        const start = Math.max(0, end - win);
-        let sum = 0;
-        for (let i = start; i < end; i++) {
-            const sample = data[i];
-            sum += sample * sample;
+    for (let indeksAkhir = dataSampel.length; indeksAkhir > 0; indeksAkhir -= ukuranJendela) {
+        const indeksAwal = Math.max(0, indeksAkhir - ukuranJendela);
+        let jumlahKuadrat = 0;
+        for (let indeksSampel = indeksAwal; indeksSampel < indeksAkhir; indeksSampel++) {
+            const nilaiSampel = dataSampel[indeksSampel];
+            jumlahKuadrat += nilaiSampel * nilaiSampel;
         }
-        const rms = Math.sqrt(sum / (end - start));
-        if (rms > thresholdAmp) {
-            return end / buffer.sampleRate;
+        const nilaiRms = Math.sqrt(jumlahKuadrat / (indeksAkhir - indeksAwal));
+        if (nilaiRms > ambangAmplitudo) {
+            return indeksAkhir / bufferAudio.sampleRate;
         }
     }
 
-    return Number(buffer.duration || 0);
+    return Number(bufferAudio.duration || 0);
 }
 
 /**
  * Menghitung seluruh anchor waktu sinkronisasi antara countdown offset, count-in metronom 1 bar,
  * dan Beat 1 lagu agar kedua hitungan mundur selalu selesai bersamaan di Beat 1.
  *
- * @param {Object} params
+ * @param {Object} paramAnchor
  * @returns {Object}
  */
-export function computeAnchors({
-    t0 = 0,
-    bpm = 80,
-    beatsPerBar = 4,
-    offset = 0,
-    hasBacking = false,
-    isBackingTrackMuted = false,
-    songBpm = null,
+export function hitungAnchorWaktu({
+    waktuDasar = 0,
+    nilaiBpm = 80,
+    beatPerBar = 4,
+    nilaiOffset = 0,
+    adaFileBacking = false,
+    apakahBackingTrackBisu = false,
+    bpmLagu = null,
 } = {}) {
-    const safeBeatsPerBar = Number(beatsPerBar || 4);
-    const safeBpm = Number(bpm || 80);
-    const secondsPerBeat = 60.0 / safeBpm;
-    const barDuration = safeBeatsPerBar * secondsPerBeat;
-    const countInDurationSec = barDuration;
+    const beatPerBarAman = Number(beatPerBar || 4);
+    const bpmAman = Number(nilaiBpm || 80);
+    const detikPerBeat = 60.0 / bpmAman;
+    const durasiBar = beatPerBarAman * detikPerBeat;
+    const durasiCountInDetik = durasiBar;
 
-    const numericOffset = Number(offset || 0);
-    const originalSongBpm = Number(songBpm || safeBpm);
-    const bpmMatches = Math.abs(safeBpm - originalSongBpm) < 0.01;
+    const offsetAngka = Number(nilaiOffset || 0);
+    const bpmLaguAsli = Number(bpmLagu || bpmAman);
+    const apakahBpmCocok = Math.abs(bpmAman - bpmLaguAsli) < 0.01;
     // Penjadwalan backing track hanya bergantung pada keberadaan file dan kesesuaian BPM;
-    // status mute dikendalikan melalui backingTrackGain agar pengguna bebas mute/unmute kapan saja.
-    const adaBacking = Boolean(hasBacking) && bpmMatches;
+    // status mute dikendalikan melalui gainBackingTrack agar pengguna bebas mute/unmute kapan saja.
+    const adaBacking = Boolean(adaFileBacking) && apakahBpmCocok;
 
-    let leadTime = countInDurationSec;
-    let mulaiLagu = t0 + countInDurationSec;
-    let mulaiCountIn = t0;
-    let offsetStartTime = t0 + countInDurationSec;
-    let backingStartAudioTime = t0 + countInDurationSec;
-    let backingBufferOffset = 0;
+    let waktuLead = durasiCountInDetik;
+    let mulaiLagu = waktuDasar + durasiCountInDetik;
+    let mulaiCountIn = waktuDasar;
+    let waktuMulaiOffset = waktuDasar + durasiCountInDetik;
+    let waktuAudioMulaiBacking = waktuDasar + durasiCountInDetik;
+    let offsetBufferBacking = 0;
 
-    if (numericOffset >= 0) {
+    if (offsetAngka >= 0) {
         // Offset >= 0 selalu menggerakkan countdown menuju Beat 1 (dengan atau tanpa backing track).
-        leadTime = Math.max(numericOffset, countInDurationSec);
-        mulaiLagu = t0 + leadTime;
-        mulaiCountIn = mulaiLagu - countInDurationSec;
-        offsetStartTime = mulaiLagu - numericOffset;
-        backingStartAudioTime = adaBacking ? offsetStartTime : mulaiLagu;
-        backingBufferOffset = 0;
+        waktuLead = Math.max(offsetAngka, durasiCountInDetik);
+        mulaiLagu = waktuDasar + waktuLead;
+        mulaiCountIn = mulaiLagu - durasiCountInDetik;
+        waktuMulaiOffset = mulaiLagu - offsetAngka;
+        waktuAudioMulaiBacking = adaBacking ? waktuMulaiOffset : mulaiLagu;
+        offsetBufferBacking = 0;
     } else {
         // Offset negatif: awalan audio backing track dipotong mulai dari Beat 1.
-        leadTime = countInDurationSec;
-        mulaiLagu = t0 + leadTime;
-        mulaiCountIn = t0;
-        offsetStartTime = mulaiLagu;
-        backingStartAudioTime = mulaiLagu;
-        backingBufferOffset = adaBacking ? Math.abs(numericOffset) : 0;
+        waktuLead = durasiCountInDetik;
+        mulaiLagu = waktuDasar + waktuLead;
+        mulaiCountIn = waktuDasar;
+        waktuMulaiOffset = mulaiLagu;
+        waktuAudioMulaiBacking = mulaiLagu;
+        offsetBufferBacking = adaBacking ? Math.abs(offsetAngka) : 0;
     }
 
     return {
-        spb: secondsPerBeat,
-        secondsPerBeat,
-        barDuration,
-        countInDuration: countInDurationSec,
-        countInDurationSec,
-        leadTime,
+        detikPerBeat,
+        durasiBar,
+        durasiCountInDetik,
+        waktuLead,
         mulaiLagu,
         mulaiCountIn,
-        offsetStartTime,
-        backingStartAudioTime,
-        backingBufferOffset,
+        waktuMulaiOffset,
+        waktuAudioMulaiBacking,
+        offsetBufferBacking,
         adaBacking,
-        isBackingTrackMuted: Boolean(isBackingTrackMuted),
+        apakahBackingTrackBisu: Boolean(apakahBackingTrackBisu),
     };
 }
 
 /**
  * Menghitung waktu mulai dan akhir ucapan aba-aba chord (Tstart = Tbeat - Dspeech - Mcue)
- * dengan batas bawah minStartTime = max(t0, prevBeatTime) agar chord rapat tidak
+ * dengan batas bawah batasMulaiMinimal = max(waktuDasar, waktuBeatSebelumnya) agar chord rapat tidak
  * bersuara mendahului ketukan chord sebelumnya.
  *
- * @param {Object} params
+ * @param {Object} paramJadwal
  * @returns {Object}
  */
-export function computeChordScheduleTime({
+export function hitungWaktuJadwalChord({
     waktuBeat,
-    speechDuration,
-    cueMarginSec = 1.0,
-    minStartTime = 0,
+    durasiUcapan,
+    marginAbaAbaDetik = 1.0,
+    batasMulaiMinimal = 0,
 }) {
-    const safeMargin = Math.max(0, Number(cueMarginSec || 0));
-    const safeSpeech = Math.max(0, Number(speechDuration || 0));
-    const idealStart = waktuBeat - safeSpeech - safeMargin;
-    const startTime = Math.max(idealStart, minStartTime);
-    const speechEndTime = startTime + safeSpeech;
+    const marginAman = Math.max(0, Number(marginAbaAbaDetik || 0));
+    const durasiUcapanAman = Math.max(0, Number(durasiUcapan || 0));
+    const waktuMulaiIdeal = waktuBeat - durasiUcapanAman - marginAman;
+    const waktuMulai = Math.max(waktuMulaiIdeal, batasMulaiMinimal);
+    const waktuAkhirUcapan = waktuMulai + durasiUcapanAman;
 
     return {
-        startTime,
-        speechEndTime,
-        actualMarginSec: waktuBeat - speechEndTime,
+        waktuMulai,
+        waktuAkhirUcapan,
+        marginAktualDetik: waktuBeat - waktuAkhirUcapan,
     };
 }
 
 /**
- * Menambahkan waktu persiapan awal untuk chord pertama tanpa mengubah mekanisme dasar computeAnchors().
+ * Menambahkan waktu persiapan awal untuk chord pertama tanpa mengubah mekanisme dasar hitungAnchorWaktu().
  * Persamaan (4.1): T_persiapan = max(T_countIn, D1 + M_cue)
  * Persamaan (4.2): delta       = max(0, T_persiapan - T_lead_dasar)
  * Relasi waktu antara Beat 1, offset backing track, dan posisi start backing tetap dipertahankan.
  *
- * @param {Object} params
+ * @param {Object} paramPersiapan
  * @returns {Object}
  */
-export function adjustAnchorsForInitialPreparation({
-    anchors,
-    countInDurationSec,
-    countInDuration,
-    firstCuePreparationSec,
+export function sesuaikanAnchorPersiapanAwal({
+    anchorDasar,
+    durasiCountInDetik,
+    persiapanAbaAbaPertamaDetik,
 } = {}) {
-    if (!anchors) {
-        return anchors;
+    if (!anchorDasar) {
+        return anchorDasar;
     }
 
-    const baseLeadTimeSec = Math.max(0, Number(anchors.leadTime || 0));
-    const resolvedCountInSec = Math.max(
+    const waktuLeadDasarDetik = Math.max(0, Number(anchorDasar.waktuLead || 0));
+    const durasiCountInAktif = Math.max(
         0,
-        Number(countInDurationSec ?? countInDuration ?? anchors.countInDurationSec ?? anchors.countInDuration ?? 0)
+        Number(durasiCountInDetik ?? anchorDasar.durasiCountInDetik ?? 0)
     );
-    const firstCueNeedSec = Math.max(0, Number(firstCuePreparationSec || 0));
-    const requiredPreparationSec = Math.max(resolvedCountInSec, firstCueNeedSec);
-    const preparationShiftSec = Math.max(0, requiredPreparationSec - baseLeadTimeSec);
+    const kebutuhanAbaAbaPertamaDetik = Math.max(0, Number(persiapanAbaAbaPertamaDetik || 0));
+    const persiapanDibutuhkanDetik = Math.max(durasiCountInAktif, kebutuhanAbaAbaPertamaDetik);
+    const geseranPersiapanDetik = Math.max(0, persiapanDibutuhkanDetik - waktuLeadDasarDetik);
 
-    if (preparationShiftSec <= 0) {
+    if (geseranPersiapanDetik <= 0) {
         return {
-            ...anchors,
-            preparationShift: 0,
-            preparationShiftSec: 0,
+            ...anchorDasar,
+            geseranPersiapanDetik: 0,
         };
     }
 
     return {
-        ...anchors,
-        leadTime: baseLeadTimeSec + preparationShiftSec,
-        mulaiLagu: anchors.mulaiLagu + preparationShiftSec,
-        mulaiCountIn: anchors.mulaiCountIn + preparationShiftSec,
-        offsetStartTime: anchors.offsetStartTime + preparationShiftSec,
-        backingStartAudioTime: anchors.backingStartAudioTime + preparationShiftSec,
-        preparationShift: preparationShiftSec,
-        preparationShiftSec,
+        ...anchorDasar,
+        waktuLead: waktuLeadDasarDetik + geseranPersiapanDetik,
+        mulaiLagu: anchorDasar.mulaiLagu + geseranPersiapanDetik,
+        mulaiCountIn: anchorDasar.mulaiCountIn + geseranPersiapanDetik,
+        waktuMulaiOffset: anchorDasar.waktuMulaiOffset + geseranPersiapanDetik,
+        waktuAudioMulaiBacking: anchorDasar.waktuAudioMulaiBacking + geseranPersiapanDetik,
+        geseranPersiapanDetik,
     };
 }
 
-export class AudioEngine {
-    constructor(options = {}) {
-        this.cueMarginMs = Number(options.cueMarginMs ?? 1000);
-        this.speechSilenceThresholdDb = Number(options.speechSilenceThresholdDb ?? -40.0);
-        this.chordCueTrimMs = Number(options.chordCueTrimMs ?? 0);
-        this.onChordStateChange = options.onChordStateChange || null;
-        this.onBeatTick = options.onBeatTick || null;
-        this.onIntroTick = options.onIntroTick || null;
-        this.onCountInTick = options.onCountInTick || null;
-        this.onPlaybackStateChange = options.onPlaybackStateChange || null;
-        this.onSongEnded = options.onSongEnded || null;
-        this.onAssetStatusChange = options.onAssetStatusChange || null;
+export class MesinAudio {
+    constructor(opsiMesin = {}) {
+        this.marginAbaAbaMs = Number(opsiMesin.cueMarginMs ?? 1000);
+        this.ambangSunyiSuaraDb = Number(opsiMesin.speechSilenceThresholdDb ?? -40.0);
+        this.potongAbaAbaChordMs = Number(opsiMesin.chordCueTrimMs ?? 0);
+        this.saatStatusChordBerubah = opsiMesin.saatStatusChordBerubah || null;
+        this.saatDetakBeat = opsiMesin.saatDetakBeat || null;
+        this.saatDetakIntro = opsiMesin.saatDetakIntro || null;
+        this.saatDetakCountIn = opsiMesin.saatDetakCountIn || null;
+        this.saatStatusPutarBerubah = opsiMesin.saatStatusPutarBerubah || null;
+        this.saatLaguSelesai = opsiMesin.saatLaguSelesai || null;
+        this.saatStatusAsetBerubah = opsiMesin.saatStatusAsetBerubah || null;
 
-        this.audioContext = null;
-        this.masterGain = null;
-        this.metronomeGain = null;
-        this.chordVoiceGain = null;
-        this.backingTrackGain = null;
+        this.konteksAudio = null;
+        this.gainUtama = null;
+        this.gainMetronom = null;
+        this.gainSuaraChord = null;
+        this.gainBackingTrack = null;
 
         // Status Mute & Ketersediaan Aset Opsional
-        this.isMetronomeMuted = false;
-        this.isChordVoiceMuted = false;
-        this.isBackingTrackMuted = false;
-        this.backingTrackFailed = false;
-        this.chordAudioUnavailable = false;
+        this.apakahMetronomBisu = false;
+        this.apakahSuaraChordBisu = false;
+        this.apakahBackingTrackBisu = false;
+        this.apakahBackingTrackGagal = false;
+        this.apakahAudioChordTakTersedia = false;
 
         // Buffer audio yang di-cache
-        this.rawChordBuffers = new Map(); // audio_url -> ArrayBuffer
-        this.chordBuffers = new Map(); // audio_url -> AudioBuffer
-        this.speechEndSec = new Map(); // audio_url -> detik akhir ucapan aktif
-        this.rawBackingTrackBuffer = null; // ArrayBuffer
-        this.backingTrackBuffer = null; // AudioBuffer
-        this.loadedBackingTrackUrl = null;
+        this.petaBufferChordMentah = new Map(); // audio_url -> ArrayBuffer
+        this.petaBufferChord = new Map(); // audio_url -> AudioBuffer
+        this.petaAkhirUcapanDetik = new Map(); // audio_url -> detik akhir ucapan aktif
+        this.bufferBackingTrackMentah = null; // ArrayBuffer
+        this.bufferBackingTrack = null; // AudioBuffer
+        this.urlBackingTrackTermuat = null;
 
         // Data Sesi Aktif
-        this.timelineData = null;
-        this.bpm = 80;
-        this.timeSignatureNumerator = 4;
-        this.timeSignatureDenominator = 4;
-        this.backingTrackOffset = 0.0; // Detik
+        this.dataTimeline = null;
+        this.nilaiBpm = 80;
+        this.pembilangBar = 4;
+        this.penyebutBar = 4;
+        this.offsetBackingTrack = 0.0; // Detik
 
         // State Penjadwalan
-        this.isPlaying = false;
-        this.isContinuousMetronome = false;
-        this.t0 = 0; // Waktu audioContext saat sesi dimulai
+        this.sedangMemutar = false;
+        this.apakahMetronomKontinyu = false;
+        this.waktuDasar = 0; // Waktu konteksAudio saat sesi dimulai
         this.mulaiLagu = 0;
         this.mulaiCountIn = 0;
-        this.offsetStartTime = 0;
-        this.leadTime = 0;
+        this.waktuMulaiOffset = 0;
+        this.waktuLead = 0;
         this.waktuSelesaiLagu = 0;
-        this.endBeat = 0;
+        this.beatAkhir = 0;
 
-        this.lookaheadMs = 25.0; // Interval pemeriksaan timer (ms)
-        this.scheduleAheadTime = 0.5; // Jendela lookahead scheduling (detik)
-        this.schedulerIntervalId = null;
-        this.visualRafId = null;
-        this.lastVisualBeatNumber = null;
-        this.lastCountdownTenths = null;
-        this.currentCountBeat = 0;
+        this.intervalJagaMs = 25.0; // Interval pemeriksaan timer (ms)
+        this.jendelaJadwalDetik = 0.5; // Jendela lookahead scheduling (detik)
+        this.idIntervalPenjadwal = null;
+        this.idFrameVisual = null;
+        this.nomorBeatVisualTerakhir = null;
+        this.persepuluhDetikTerakhir = null;
+        this.hitunganBeatSaatIni = 0;
 
         // Antrean kejadian penjadwalan
-        this.scheduledBeats = [];
-        this.scheduledChords = [];
-        this.activeBackingSource = null;
-        this.activeSources = [];
+        this.daftarBeatTerjadwal = [];
+        this.daftarChordTerjadwal = [];
+        this.sumberBackingAktif = null;
+        this.daftarSumberAktif = [];
     }
 
     /**
      * Inisialisasi AudioContext dan node routing.
      */
-    initContext() {
-        if (!this.audioContext) {
-            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            this.audioContext = new AudioContextClass();
+    inisialisasiKonteks() {
+        if (!this.konteksAudio) {
+            const KelasKonteksAudio = window.AudioContext || window.webkitAudioContext;
+            this.konteksAudio = new KelasKonteksAudio();
 
-            this.masterGain = this.audioContext.createGain();
-            this.masterGain.connect(this.audioContext.destination);
+            this.gainUtama = this.konteksAudio.createGain();
+            this.gainUtama.connect(this.konteksAudio.destination);
 
-            this.metronomeGain = this.audioContext.createGain();
-            this.metronomeGain.connect(this.masterGain);
+            this.gainMetronom = this.konteksAudio.createGain();
+            this.gainMetronom.connect(this.gainUtama);
 
-            this.chordVoiceGain = this.audioContext.createGain();
-            this.chordVoiceGain.connect(this.masterGain);
+            this.gainSuaraChord = this.konteksAudio.createGain();
+            this.gainSuaraChord.connect(this.gainUtama);
 
-            this.backingTrackGain = this.audioContext.createGain();
-            this.backingTrackGain.connect(this.masterGain);
+            this.gainBackingTrack = this.konteksAudio.createGain();
+            this.gainBackingTrack.connect(this.gainUtama);
 
-            this.updateMuteGains();
+            this.perbaruiGainBisu();
         }
 
-        if (this.audioContext.state === 'suspended') {
-            this.audioContext.resume();
+        if (this.konteksAudio.state === 'suspended') {
+            this.konteksAudio.resume();
         }
     }
 
     /**
      * Mengatur nilai mute pada masing-masing gain node.
      */
-    updateMuteGains() {
-        if (!this.audioContext) return;
-        const now = this.audioContext.currentTime;
+    perbaruiGainBisu() {
+        if (!this.konteksAudio) return;
+        const waktuSekarang = this.konteksAudio.currentTime;
 
-        if (this.metronomeGain) {
-            this.metronomeGain.gain.setValueAtTime(this.isMetronomeMuted ? 0 : 1, now);
+        if (this.gainMetronom) {
+            this.gainMetronom.gain.setValueAtTime(this.apakahMetronomBisu ? 0 : 1, waktuSekarang);
         }
-        if (this.chordVoiceGain) {
-            this.chordVoiceGain.gain.setValueAtTime(this.isChordVoiceMuted ? 0 : 1, now);
+        if (this.gainSuaraChord) {
+            this.gainSuaraChord.gain.setValueAtTime(this.apakahSuaraChordBisu ? 0 : 1, waktuSekarang);
         }
-        if (this.backingTrackGain) {
-            this.backingTrackGain.gain.setValueAtTime(this.isBackingTrackMuted ? 0 : 1, now);
+        if (this.gainBackingTrack) {
+            this.gainBackingTrack.gain.setValueAtTime(this.apakahBackingTrackBisu ? 0 : 1, waktuSekarang);
         }
     }
 
-    setMuteMetronome(muted) {
-        this.isMetronomeMuted = Boolean(muted);
-        this.updateMuteGains();
+    aturBisuMetronom(apakahBisu) {
+        this.apakahMetronomBisu = Boolean(apakahBisu);
+        this.perbaruiGainBisu();
     }
 
-    setMuteChordVoice(muted) {
-        this.isChordVoiceMuted = Boolean(muted);
-        this.updateMuteGains();
+    aturBisuSuaraChord(apakahBisu) {
+        this.apakahSuaraChordBisu = Boolean(apakahBisu);
+        this.perbaruiGainBisu();
     }
 
-    setMuteBackingTrack(muted) {
-        this.isBackingTrackMuted = Boolean(muted);
-        this.updateMuteGains();
+    aturBisuBackingTrack(apakahBisu) {
+        this.apakahBackingTrackBisu = Boolean(apakahBisu);
+        this.perbaruiGainBisu();
     }
 
     /**
      * Mengunduh data biner audio dari URL tanpa membuat atau mengaktifkan AudioContext.
      * Mencegah peringatan kebijakan autoplay browser sebelum ada interaksi klik Putar.
      *
-     * @param {string} url
+     * @param {string} urlAudio
      * @returns {Promise<ArrayBuffer>}
      */
-    async fetchAudioArrayBuffer(url) {
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`Gagal mengunduh audio dari ${url} (status: ${response.status})`);
+    async ambilBufferAudio(urlAudio) {
+        const responsAudio = await fetch(urlAudio);
+        if (!responsAudio.ok) {
+            throw new Error(`Gagal mengunduh audio dari ${urlAudio} (status: ${responsAudio.status})`);
         }
-        const arrayBuffer = await response.arrayBuffer();
-        if (!arrayBuffer || arrayBuffer.byteLength === 0) {
-            throw new Error(`Berkas audio kosong dari ${url}`);
+        const bufferArray = await responsAudio.arrayBuffer();
+        if (!bufferArray || bufferArray.byteLength === 0) {
+            throw new Error(`Berkas audio kosong dari ${urlAudio}`);
         }
-        return arrayBuffer;
+        return bufferArray;
     }
 
     /**
      * Mendecode seluruh ArrayBuffer hasil preload menjadi Web Audio AudioBuffer.
      * Wajib dipanggil setelah AudioContext diinisialisasi oleh user gesture (klik Putar).
      */
-    async ensureBuffersDecoded() {
-        this.initContext();
+    async pastikanBufferTerdekode() {
+        this.inisialisasiKonteks();
 
-        for (const [url, rawBuffer] of this.rawChordBuffers.entries()) {
+        for (const [urlAudio, bufferMentah] of this.petaBufferChordMentah.entries()) {
             try {
-                if (!this.chordBuffers.has(url)) {
-                    const decoded = await this.audioContext.decodeAudioData(rawBuffer.slice(0));
-                    this.chordBuffers.set(url, decoded);
+                if (!this.petaBufferChord.has(urlAudio)) {
+                    const bufferTerdekode = await this.konteksAudio.decodeAudioData(bufferMentah.slice(0));
+                    this.petaBufferChord.set(urlAudio, bufferTerdekode);
                 }
-                if (!this.speechEndSec.has(url)) {
-                    const buf = this.chordBuffers.get(url);
-                    this.speechEndSec.set(url, measureSpeechEnd(buf, this.speechSilenceThresholdDb));
+                if (!this.petaAkhirUcapanDetik.has(urlAudio)) {
+                    const bufferChord = this.petaBufferChord.get(urlAudio);
+                    this.petaAkhirUcapanDetik.set(urlAudio, ukurAkhirUcapan(bufferChord, this.ambangSunyiSuaraDb));
                 }
-            } catch (err) {
+            } catch (galat) {
                 // Gagal decode audio TTS per-chord tidak memblokir Play, metronom, maupun backing track.
-                console.warn(`Gagal mendecode audio TTS chord (${url}), chord dilewati:`, err);
-                this.chordBuffers.delete(url);
-                this.speechEndSec.delete(url);
+                console.warn(`Gagal mendecode audio TTS chord (${urlAudio}), chord dilewati:`, galat);
+                this.petaBufferChord.delete(urlAudio);
+                this.petaAkhirUcapanDetik.delete(urlAudio);
             }
         }
 
-        if (this.rawBackingTrackBuffer && !this.backingTrackBuffer) {
+        if (this.bufferBackingTrackMentah && !this.bufferBackingTrack) {
             try {
-                this.backingTrackBuffer = await this.audioContext.decodeAudioData(
-                    this.rawBackingTrackBuffer.slice(0)
+                this.bufferBackingTrack = await this.konteksAudio.decodeAudioData(
+                    this.bufferBackingTrackMentah.slice(0)
                 );
-                this.backingTrackFailed = false;
-            } catch (err) {
+                this.apakahBackingTrackGagal = false;
+            } catch (galat) {
                 // Kegagalan decode backing track menonaktifkan fitur backing track saja tanpa memblokir Play/metronom.
-                console.warn('Gagal mendecode backing track, musik pengiring dinonaktifkan:', err);
-                this.backingTrackBuffer = null;
-                this.rawBackingTrackBuffer = null;
-                this.backingTrackFailed = true;
+                console.warn('Gagal mendecode backing track, musik pengiring dinonaktifkan:', galat);
+                this.bufferBackingTrack = null;
+                this.bufferBackingTrackMentah = null;
+                this.apakahBackingTrackGagal = true;
             }
         }
 
-        if (this.rawChordBuffers.size > 0 && this.chordBuffers.size === 0) {
-            this.chordAudioUnavailable = true;
+        if (this.petaBufferChordMentah.size > 0 && this.petaBufferChord.size === 0) {
+            this.apakahAudioChordTakTersedia = true;
         }
 
-        if (this.onAssetStatusChange) {
-            this.onAssetStatusChange({
-                backingTrackFailed: this.backingTrackFailed,
-                chordAudioUnavailable: this.chordAudioUnavailable,
+        if (this.saatStatusAsetBerubah) {
+            this.saatStatusAsetBerubah({
+                apakahBackingTrackGagal: this.apakahBackingTrackGagal,
+                apakahAudioChordTakTersedia: this.apakahAudioChordTakTersedia,
             });
         }
     }
@@ -393,29 +388,29 @@ export class AudioEngine {
      * Melakukan preload unduhan audio untuk semua suara chord dan backing track
      * tanpa menyentuh AudioContext sebelum tombol Putar diklik.
      *
-     * @param {Object} timelineData
-     * @param {Function} onProgress (loaded, total)
+     * @param {Object} dataTimelineMasuk
+     * @param {Function} saatProgres (jumlahTermuat, totalAset)
      * @returns {Promise<Object>}
      */
-    async preloadTimelineAssets(timelineData, onProgress = null) {
-        this.timelineData = timelineData;
+    async pramuatAsetTimeline(dataTimelineMasuk, saatProgres = null) {
+        this.dataTimeline = dataTimelineMasuk;
 
-        const uniqueUrls = new Set();
-        let hasMissingAudioUrl = false;
-        let completePlacementCount = 0;
+        const daftarUrlUnik = new Set();
+        let adaUrlAudioKosong = false;
+        let jumlahPenempatanLengkap = 0;
 
-        if (timelineData.sections) {
-            for (const section of timelineData.sections) {
-                if (section.lines) {
-                    for (const line of section.lines) {
-                        if (line.placements) {
-                            for (const placement of line.placements) {
-                                if (placement.position !== null && placement.start_beat !== null) {
-                                    completePlacementCount++;
-                                    if (placement.chord && placement.chord.audio_url) {
-                                        uniqueUrls.add(placement.chord.audio_url);
+        if (dataTimelineMasuk.sections) {
+            for (const itemSection of dataTimelineMasuk.sections) {
+                if (itemSection.lines) {
+                    for (const itemBaris of itemSection.lines) {
+                        if (itemBaris.placements) {
+                            for (const itemPenempatan of itemBaris.placements) {
+                                if (itemPenempatan.position !== null && itemPenempatan.start_beat !== null) {
+                                    jumlahPenempatanLengkap++;
+                                    if (itemPenempatan.chord && itemPenempatan.chord.audio_url) {
+                                        daftarUrlUnik.add(itemPenempatan.chord.audio_url);
                                     } else {
-                                        hasMissingAudioUrl = true;
+                                        adaUrlAudioKosong = true;
                                     }
                                 }
                             }
@@ -425,150 +420,150 @@ export class AudioEngine {
             }
         }
 
-        const backingTrackUrl = timelineData.song?.backing_track?.url;
-        const totalItems = uniqueUrls.size + (backingTrackUrl ? 1 : 0);
-        let loadedItems = 0;
-        const failedUrls = [];
-        const failedChordUrls = [];
+        const urlBackingTrack = dataTimelineMasuk.song?.backing_track?.url;
+        const totalAset = daftarUrlUnik.size + (urlBackingTrack ? 1 : 0);
+        let jumlahTermuat = 0;
+        const daftarUrlGagal = [];
+        const daftarUrlChordGagal = [];
 
         // Preload seluruh file audio chord ke memori ArrayBuffer
-        for (const url of uniqueUrls) {
-            if (!this.chordBuffers.has(url) && !this.rawChordBuffers.has(url)) {
+        for (const urlAudio of daftarUrlUnik) {
+            if (!this.petaBufferChord.has(urlAudio) && !this.petaBufferChordMentah.has(urlAudio)) {
                 try {
-                    const rawBuffer = await this.fetchAudioArrayBuffer(url);
-                    this.rawChordBuffers.set(url, rawBuffer);
-                } catch (err) {
-                    console.error(`Gagal preload chord audio: ${url}`, err);
-                    failedUrls.push(url);
-                    failedChordUrls.push(url);
+                    const bufferMentah = await this.ambilBufferAudio(urlAudio);
+                    this.petaBufferChordMentah.set(urlAudio, bufferMentah);
+                } catch (galat) {
+                    console.error(`Gagal preload chord audio: ${urlAudio}`, galat);
+                    daftarUrlGagal.push(urlAudio);
+                    daftarUrlChordGagal.push(urlAudio);
                 }
             }
-            loadedItems++;
-            if (onProgress) onProgress(loadedItems, totalItems);
+            jumlahTermuat++;
+            if (saatProgres) saatProgres(jumlahTermuat, totalAset);
         }
 
         // Preload backing track jika ada
-        if (backingTrackUrl) {
-            const needsBackingFetch =
-                this.loadedBackingTrackUrl !== backingTrackUrl ||
-                (!this.rawBackingTrackBuffer && !this.backingTrackBuffer);
+        if (urlBackingTrack) {
+            const perluUnduhBacking =
+                this.urlBackingTrackTermuat !== urlBackingTrack ||
+                (!this.bufferBackingTrackMentah && !this.bufferBackingTrack);
 
-            if (needsBackingFetch) {
+            if (perluUnduhBacking) {
                 try {
-                    this.rawBackingTrackBuffer = await this.fetchAudioArrayBuffer(backingTrackUrl);
-                    this.backingTrackBuffer = null;
-                    this.loadedBackingTrackUrl = backingTrackUrl;
-                } catch (err) {
-                    console.error(`Gagal preload backing track: ${backingTrackUrl}`, err);
-                    this.rawBackingTrackBuffer = null;
-                    this.backingTrackBuffer = null;
-                    this.loadedBackingTrackUrl = null;
-                    failedUrls.push(backingTrackUrl);
+                    this.bufferBackingTrackMentah = await this.ambilBufferAudio(urlBackingTrack);
+                    this.bufferBackingTrack = null;
+                    this.urlBackingTrackTermuat = urlBackingTrack;
+                } catch (galat) {
+                    console.error(`Gagal preload backing track: ${urlBackingTrack}`, galat);
+                    this.bufferBackingTrackMentah = null;
+                    this.bufferBackingTrack = null;
+                    this.urlBackingTrackTermuat = null;
+                    daftarUrlGagal.push(urlBackingTrack);
                 }
             }
-            loadedItems++;
-            if (onProgress) onProgress(loadedItems, totalItems);
+            jumlahTermuat++;
+            if (saatProgres) saatProgres(jumlahTermuat, totalAset);
         } else {
-            this.rawBackingTrackBuffer = null;
-            this.backingTrackBuffer = null;
-            this.loadedBackingTrackUrl = null;
+            this.bufferBackingTrackMentah = null;
+            this.bufferBackingTrack = null;
+            this.urlBackingTrackTermuat = null;
         }
 
-        let loadedChordCount = 0;
-        for (const url of uniqueUrls) {
-            if (this.chordBuffers.has(url) || this.rawChordBuffers.has(url)) {
-                loadedChordCount++;
+        let jumlahChordTermuat = 0;
+        for (const urlAudio of daftarUrlUnik) {
+            if (this.petaBufferChord.has(urlAudio) || this.petaBufferChordMentah.has(urlAudio)) {
+                jumlahChordTermuat++;
             }
         }
 
-        const backingTrackFailed = Boolean(
-            backingTrackUrl && !this.backingTrackBuffer && !this.rawBackingTrackBuffer
+        const apakahBackingTrackGagal = Boolean(
+            urlBackingTrack && !this.bufferBackingTrack && !this.bufferBackingTrackMentah
         );
-        const chordAudioUnavailable = completePlacementCount > 0 && (
-            !Boolean(timelineData.audio_ready) || loadedChordCount === 0
+        const apakahAudioChordTakTersedia = jumlahPenempatanLengkap > 0 && (
+            !Boolean(dataTimelineMasuk.audio_ready) || jumlahChordTermuat === 0
         );
 
-        this.backingTrackFailed = backingTrackFailed;
-        this.chordAudioUnavailable = chordAudioUnavailable;
+        this.apakahBackingTrackGagal = apakahBackingTrackGagal;
+        this.apakahAudioChordTakTersedia = apakahAudioChordTakTersedia;
 
-        if (this.onAssetStatusChange) {
-            this.onAssetStatusChange({
-                backingTrackFailed,
-                chordAudioUnavailable,
+        if (this.saatStatusAsetBerubah) {
+            this.saatStatusAsetBerubah({
+                apakahBackingTrackGagal,
+                apakahAudioChordTakTersedia,
             });
         }
 
         // Kebijakan degradasi anggun: kegagalan audio TTS chord maupun backing track tidak memblokir tombol Putar;
         // hanya fitur audio terkait yang dinonaktifkan, sementara metronom dan auto-scroll tetap aktif.
-        const success = true;
+        const berhasil = true;
 
         return {
-            loaded: loadedItems,
-            total: totalItems,
-            failedUrls,
-            failedChordUrls,
-            hasMissingAudioUrl,
-            completePlacementCount,
-            backingTrackFailed,
-            chordAudioUnavailable,
-            success,
+            jumlahTermuat,
+            totalAset,
+            daftarUrlGagal,
+            daftarUrlChordGagal,
+            adaUrlAudioKosong,
+            jumlahPenempatanLengkap,
+            apakahBackingTrackGagal,
+            apakahAudioChordTakTersedia,
+            berhasil,
         };
     }
 
     /**
-     * Memeriksa apakah syarat minimum pemutaran terpenuhi pada AudioEngine.
+     * Memeriksa apakah syarat minimum pemutaran terpenuhi pada MesinAudio.
      * Kegagalan audio chord TTS maupun backing track hanya menonaktifkan jalur audio terkait
      * tanpa memblokir tombol Putar, metronom, sorotan chord, maupun auto-scroll.
      *
      * @returns {boolean}
      */
-    canPlay() {
-        return Boolean(this.timelineData);
+    bisaDiputar() {
+        return Boolean(this.dataTimeline);
     }
 
     /**
      * Memperbarui data timeline dan parameter sesi (BPM, Transpose).
      */
-    setSessionData(timelineData, sessionBpm = null) {
-        this.timelineData = timelineData;
-        const song = timelineData.song || {};
-        this.bpm = Number(sessionBpm || song.bpm || 80);
-        this.timeSignatureNumerator = Number(song.time_signature?.numerator || 4);
-        this.timeSignatureDenominator = Number(song.time_signature?.denominator || 4);
+    aturDataSesi(dataTimelineMasuk, bpmSesi = null) {
+        this.dataTimeline = dataTimelineMasuk;
+        const dataLagu = dataTimelineMasuk.song || {};
+        this.nilaiBpm = Number(bpmSesi || dataLagu.bpm || 80);
+        this.pembilangBar = Number(dataLagu.time_signature?.numerator || 4);
+        this.penyebutBar = Number(dataLagu.time_signature?.denominator || 4);
 
-        const rawOffset = song.backing_track_offset ?? song.backing_track?.offset;
-        this.backingTrackOffset = rawOffset !== null && rawOffset !== undefined ? Number(rawOffset) : 0.0;
+        const offsetMentah = dataLagu.backing_track_offset ?? dataLagu.backing_track?.offset;
+        this.offsetBackingTrack = offsetMentah !== null && offsetMentah !== undefined ? Number(offsetMentah) : 0.0;
     }
 
     /**
      * Mengambil durasi efektif akhir ucapan chord (D_speech) dengan trim opsional.
      *
-     * @param {string|null} url
-     * @param {AudioBuffer|null} buffer
+     * @param {string|null} urlAudio
+     * @param {AudioBuffer|null} bufferAudio
      * @returns {number}
      */
-    getEffectiveCueDuration(url, buffer) {
-        const detected = url && this.speechEndSec.has(url)
-            ? this.speechEndSec.get(url)
-            : (buffer ? measureSpeechEnd(buffer, this.speechSilenceThresholdDb) : 0.6);
+    ambilDurasiAbaAbaEfektif(urlAudio, bufferAudio) {
+        const akhirTerdeteksi = urlAudio && this.petaAkhirUcapanDetik.has(urlAudio)
+            ? this.petaAkhirUcapanDetik.get(urlAudio)
+            : (bufferAudio ? ukurAkhirUcapan(bufferAudio, this.ambangSunyiSuaraDb) : 0.6);
 
-        return Math.max(0.05, detected - (this.chordCueTrimMs / 1000.0));
+        return Math.max(0.05, akhirTerdeteksi - (this.potongAbaAbaChordMs / 1000.0));
     }
 
     /**
-     * Menghitung anchor penjadwalan aktif saat ini menggunakan computeAnchors().
+     * Menghitung anchor penjadwalan aktif saat ini menggunakan hitungAnchorWaktu().
      *
      * @returns {Object}
      */
-    getCurrentAnchors() {
-        return computeAnchors({
-            t0: this.t0,
-            bpm: this.bpm,
-            beatsPerBar: this.timeSignatureNumerator,
-            offset: this.backingTrackOffset,
-            hasBacking: Boolean(this.backingTrackBuffer),
-            isBackingTrackMuted: this.isBackingTrackMuted,
-            songBpm: Number(this.timelineData?.song?.bpm || this.bpm),
+    ambilAnchorSaatIni() {
+        return hitungAnchorWaktu({
+            waktuDasar: this.waktuDasar,
+            nilaiBpm: this.nilaiBpm,
+            beatPerBar: this.pembilangBar,
+            nilaiOffset: this.offsetBackingTrack,
+            adaFileBacking: Boolean(this.bufferBackingTrack),
+            apakahBackingTrackBisu: this.apakahBackingTrackBisu,
+            bpmLagu: Number(this.dataTimeline?.song?.bpm || this.nilaiBpm),
         });
     }
 
@@ -577,30 +572,30 @@ export class AudioEngine {
      *
      * @returns {Object}
      */
-    getClockSnapshot() {
-        const lastChord = this.scheduledChords.length > 0
-            ? this.scheduledChords[this.scheduledChords.length - 1]
+    ambilCuplikanJam() {
+        const chordTerakhir = this.daftarChordTerjadwal.length > 0
+            ? this.daftarChordTerjadwal[this.daftarChordTerjadwal.length - 1]
             : null;
 
-        const chordAnchors = [];
-        for (const c of this.scheduledChords) {
-            chordAnchors.push({
-                placementId: c.placementId,
-                start_beat: c.start_beat,
+        const daftarAnchorChord = [];
+        for (const itemChordTerjadwal of this.daftarChordTerjadwal) {
+            daftarAnchorChord.push({
+                idPenempatan: itemChordTerjadwal.idPenempatan,
+                start_beat: itemChordTerjadwal.start_beat,
             });
         }
 
         return {
-            isPlaying: this.isPlaying,
-            currentTime: this.audioContext ? this.audioContext.currentTime : 0,
-            beatOneTime: this.mulaiLagu,
-            bpm: this.bpm,
-            endBeat: this.endBeat,
-            songEndTime: this.waktuSelesaiLagu,
-            isContinuousMetronome: this.isContinuousMetronome,
-            hasChords: this.scheduledChords.length > 0,
-            lastChordSpeechEndTime: lastChord ? (lastChord.waktuMulai + lastChord.duration) : null,
-            chordAnchors,
+            sedangMemutar: this.sedangMemutar,
+            waktuSaatIni: this.konteksAudio ? this.konteksAudio.currentTime : 0,
+            waktuBeatSatu: this.mulaiLagu,
+            nilaiBpm: this.nilaiBpm,
+            beatAkhir: this.beatAkhir,
+            waktuSelesaiLagu: this.waktuSelesaiLagu,
+            apakahMetronomKontinyu: this.apakahMetronomKontinyu,
+            adaChord: this.daftarChordTerjadwal.length > 0,
+            waktuAkhirUcapanChordTerakhir: chordTerakhir ? (chordTerakhir.waktuMulai + chordTerakhir.durasiUcapan) : null,
+            daftarAnchorChord,
         };
     }
 
@@ -608,92 +603,92 @@ export class AudioEngine {
      * Menyesuaikan nilai offset backing track secara dinamis.
      * Jika sesi sedang berjalan, anchor penjadwalan dikalibrasi ulang tanpa memutus audio context.
      *
-     * @param {number} newOffset
+     * @param {number} offsetBaru
      */
-    setBackingTrackOffset(newOffset) {
-        this.backingTrackOffset = Number(newOffset);
+    aturOffsetBackingTrack(offsetBaru) {
+        this.offsetBackingTrack = Number(offsetBaru);
 
-        if (this.isPlaying && this.timelineData) {
-            const baseAnchors = this.getCurrentAnchors();
-            const cueMarginSec = Math.max(0, Number(this.cueMarginMs ?? 1000) / 1000.0);
-            const firstScheduled = this.scheduledChords.length > 0 ? this.scheduledChords[0] : null;
-            const firstCuePreparationSec = firstScheduled
-                ? (firstScheduled.duration + cueMarginSec)
+        if (this.sedangMemutar && this.dataTimeline) {
+            const anchorDasar = this.ambilAnchorSaatIni();
+            const marginAbaAbaDetik = Math.max(0, Number(this.marginAbaAbaMs ?? 1000) / 1000.0);
+            const jadwalPertama = this.daftarChordTerjadwal.length > 0 ? this.daftarChordTerjadwal[0] : null;
+            const persiapanAbaAbaPertamaDetik = jadwalPertama
+                ? (jadwalPertama.durasiUcapan + marginAbaAbaDetik)
                 : 0;
 
-            const anchors = adjustAnchorsForInitialPreparation({
-                anchors: baseAnchors,
-                countInDurationSec: baseAnchors.countInDurationSec,
-                firstCuePreparationSec,
+            const anchorAktif = sesuaikanAnchorPersiapanAwal({
+                anchorDasar,
+                durasiCountInDetik: anchorDasar.durasiCountInDetik,
+                persiapanAbaAbaPertamaDetik,
             });
 
-            this.mulaiLagu = anchors.mulaiLagu;
-            this.mulaiCountIn = anchors.mulaiCountIn;
-            this.offsetStartTime = anchors.offsetStartTime;
-            this.leadTime = anchors.leadTime;
+            this.mulaiLagu = anchorAktif.mulaiLagu;
+            this.mulaiCountIn = anchorAktif.mulaiCountIn;
+            this.waktuMulaiOffset = anchorAktif.waktuMulaiOffset;
+            this.waktuLead = anchorAktif.waktuLead;
 
             // Update remaining events in queue
-            this.recalibrateScheduledEvents();
+            this.kalibrasiUlangJadwal();
         }
     }
 
     /**
      * Mengatur ulang anchor waktu event yang belum berbunyi ketika offset berubah live.
      */
-    recalibrateScheduledEvents() {
-        if (!this.timelineData) return;
-        const spb = 60.0 / this.bpm;
-        const cueMarginSec = Math.max(0, Number(this.cueMarginMs ?? 1000) / 1000.0);
-        let prevBeatTime = this.t0;
+    kalibrasiUlangJadwal() {
+        if (!this.dataTimeline) return;
+        const detikPerBeat = 60.0 / this.nilaiBpm;
+        const marginAbaAbaDetik = Math.max(0, Number(this.marginAbaAbaMs ?? 1000) / 1000.0);
+        let waktuBeatSebelumnya = this.waktuDasar;
 
-        for (let i = 0; i < this.scheduledChords.length; i++) {
-            const chordEvent = this.scheduledChords[i];
-            const waktuBeat = this.mulaiLagu + (chordEvent.start_beat - 1) * spb;
-            const minStartTime = i === 0 ? this.t0 : Math.max(this.t0, prevBeatTime);
-            const { startTime } = computeChordScheduleTime({
+        for (let indeksChord = 0; indeksChord < this.daftarChordTerjadwal.length; indeksChord++) {
+            const acaraChord = this.daftarChordTerjadwal[indeksChord];
+            const waktuBeat = this.mulaiLagu + (acaraChord.start_beat - 1) * detikPerBeat;
+            const batasMulaiMinimal = indeksChord === 0 ? this.waktuDasar : Math.max(this.waktuDasar, waktuBeatSebelumnya);
+            const { waktuMulai } = hitungWaktuJadwalChord({
                 waktuBeat,
-                speechDuration: chordEvent.duration,
-                cueMarginSec,
-                minStartTime,
+                durasiUcapan: acaraChord.durasiUcapan,
+                marginAbaAbaDetik,
+                batasMulaiMinimal,
             });
 
-            chordEvent.waktuBeat = waktuBeat;
-            chordEvent.waktuMulai = startTime;
+            acaraChord.waktuBeat = waktuBeat;
+            acaraChord.waktuMulai = waktuMulai;
 
-            const nextChord = this.scheduledChords[i + 1];
-            const nextBeat = nextChord ? nextChord.start_beat : (this.endBeat || chordEvent.start_beat) + 1;
-            chordEvent.waktuSelesaiAktif = this.mulaiLagu + (nextBeat - 1) * spb;
-            prevBeatTime = waktuBeat;
+            const chordBerikutnya = this.daftarChordTerjadwal[indeksChord + 1];
+            const beatBerikutnya = chordBerikutnya ? chordBerikutnya.start_beat : (this.beatAkhir || acaraChord.start_beat) + 1;
+            acaraChord.waktuSelesaiAktif = this.mulaiLagu + (beatBerikutnya - 1) * detikPerBeat;
+            waktuBeatSebelumnya = waktuBeat;
         }
 
-        for (const beatEvent of this.scheduledBeats) {
-            beatEvent.time = this.mulaiLagu + (beatEvent.beatNumber - 1) * spb;
+        for (const acaraBeat of this.daftarBeatTerjadwal) {
+            acaraBeat.waktuDetak = this.mulaiLagu + (acaraBeat.nomorBeat - 1) * detikPerBeat;
         }
     }
 
     /**
      * Menghasilkan bunyi klik sintetis metronom berkualitas tinggi (synthesized Web Audio).
      */
-    playMetronomeClick(time, isAccent = false) {
-        if (!this.audioContext || !this.isPlaying) return;
+    bunyikanKlikMetronom(waktuKlik, apakahAksen = false) {
+        if (!this.konteksAudio || !this.sedangMemutar) return;
 
-        const osc = this.audioContext.createOscillator();
-        const envelope = this.audioContext.createGain();
+        const osilatorKlik = this.konteksAudio.createOscillator();
+        const amplopGain = this.konteksAudio.createGain();
 
         // Frekuensi lebih tinggi untuk downbeat (beat 1 bar)
-        osc.frequency.setValueAtTime(isAccent ? 1200 : 800, time);
-        osc.type = 'triangle';
+        osilatorKlik.frequency.setValueAtTime(apakahAksen ? 1200 : 800, waktuKlik);
+        osilatorKlik.type = 'triangle';
 
-        envelope.gain.setValueAtTime(1.0, time);
-        envelope.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+        amplopGain.gain.setValueAtTime(1.0, waktuKlik);
+        amplopGain.gain.exponentialRampToValueAtTime(0.001, waktuKlik + 0.04);
 
-        osc.connect(envelope);
-        envelope.connect(this.metronomeGain);
+        osilatorKlik.connect(amplopGain);
+        amplopGain.connect(this.gainMetronom);
 
-        osc.start(time);
-        osc.stop(time + 0.05);
+        osilatorKlik.start(waktuKlik);
+        osilatorKlik.stop(waktuKlik + 0.05);
 
-        this.activeSources.push(osc);
+        this.daftarSumberAktif.push(osilatorKlik);
     }
 
     /**
@@ -702,52 +697,52 @@ export class AudioEngine {
      *
      * @returns {Promise<boolean>}
      */
-    async play() {
-        if (!this.timelineData) {
+    async putar() {
+        if (!this.dataTimeline) {
             return false;
         }
 
-        if (!this.canPlay()) {
-            this.stop();
+        if (!this.bisaDiputar()) {
+            this.hentikan();
             return false;
         }
 
         // Inisialisasi dan resume AudioContext secara sinkron dari interaksi klik Putar
-        this.initContext();
-        this.stop(); // Hentikan jika sedang berjalan
+        this.inisialisasiKonteks();
+        this.hentikan(); // Hentikan jika sedang berjalan
 
-        if (this.audioContext.state === 'suspended') {
-            await this.audioContext.resume();
+        if (this.konteksAudio.state === 'suspended') {
+            await this.konteksAudio.resume();
         }
 
         try {
-            await this.ensureBuffersDecoded();
-        } catch (err) {
-            console.error('Gagal mendecode aset audio:', err);
-            this.stop();
+            await this.pastikanBufferTerdekode();
+        } catch (galat) {
+            console.error('Gagal mendecode aset audio:', galat);
+            this.hentikan();
             return false;
         }
 
-        this.isPlaying = true;
-        this.lastVisualBeatNumber = null;
-        this.lastCountdownTenths = null;
-        this.currentCountBeat = 0;
-        const bufferSafety = 0.1; // Buffer awal audio context
-        this.t0 = this.audioContext.currentTime + bufferSafety;
+        this.sedangMemutar = true;
+        this.nomorBeatVisualTerakhir = null;
+        this.persepuluhDetikTerakhir = null;
+        this.hitunganBeatSaatIni = 0;
+        const jedaAmanBuffer = 0.1; // Buffer awal audio context
+        this.waktuDasar = this.konteksAudio.currentTime + jedaAmanBuffer;
 
-        const beatsPerBar = this.timeSignatureNumerator;
-        const baseAnchors = this.getCurrentAnchors();
+        const beatPerBar = this.pembilangBar;
+        const anchorDasar = this.ambilAnchorSaatIni();
 
         // Persiapkan daftar semua placement lengkap
-        const allPlacements = [];
-        if (this.timelineData.sections) {
-            for (const section of this.timelineData.sections) {
-                if (section.lines) {
-                    for (const line of section.lines) {
-                        if (line.placements) {
-                            for (const p of line.placements) {
-                                if (p.position !== null && p.start_beat !== null) {
-                                    allPlacements.push(p);
+        const semuaPenempatan = [];
+        if (this.dataTimeline.sections) {
+            for (const itemSection of this.dataTimeline.sections) {
+                if (itemSection.lines) {
+                    for (const itemBaris of itemSection.lines) {
+                        if (itemBaris.placements) {
+                            for (const itemPenempatan of itemBaris.placements) {
+                                if (itemPenempatan.position !== null && itemPenempatan.start_beat !== null) {
+                                    semuaPenempatan.push(itemPenempatan);
                                 }
                             }
                         }
@@ -757,166 +752,166 @@ export class AudioEngine {
         }
 
         // Urutkan placement berdasarkan nomor beat global
-        allPlacements.sort((a, b) => a.start_beat - b.start_beat);
+        semuaPenempatan.sort((itemA, itemB) => itemA.start_beat - itemB.start_beat);
 
-        const cueMarginSec = Math.max(0, Number(this.cueMarginMs ?? 1000) / 1000.0);
+        const marginAbaAbaDetik = Math.max(0, Number(this.marginAbaAbaMs ?? 1000) / 1000.0);
 
-        // Persiapan awal chord pertama terpisah dari computeAnchors():
+        // Persiapan awal chord pertama terpisah dari hitungAnchorWaktu():
         // T_persiapan = max(T_countIn, D1 + M_cue), tanpa mengubah relasi offset backing terhadap Beat 1.
-        const firstPlacement = allPlacements.length > 0 ? allPlacements[0] : null;
-        const firstUrl = firstPlacement?.chord?.audio_url || null;
-        const firstBuffer = firstUrl ? this.chordBuffers.get(firstUrl) : null;
-        const firstDuration = (firstPlacement && firstBuffer)
-            ? this.getEffectiveCueDuration(firstUrl, firstBuffer)
+        const penempatanPertama = semuaPenempatan.length > 0 ? semuaPenempatan[0] : null;
+        const urlPertama = penempatanPertama?.chord?.audio_url || null;
+        const bufferPertama = urlPertama ? this.petaBufferChord.get(urlPertama) : null;
+        const durasiPertama = (penempatanPertama && bufferPertama)
+            ? this.ambilDurasiAbaAbaEfektif(urlPertama, bufferPertama)
             : 0;
-        const firstCuePreparationSec = (firstPlacement && firstBuffer)
-            ? (firstDuration + cueMarginSec)
+        const persiapanAbaAbaPertamaDetik = (penempatanPertama && bufferPertama)
+            ? (durasiPertama + marginAbaAbaDetik)
             : 0;
 
-        const adjustedAnchors = adjustAnchorsForInitialPreparation({
-            anchors: baseAnchors,
-            countInDurationSec: baseAnchors.countInDurationSec,
-            firstCuePreparationSec,
+        const anchorTersesuai = sesuaikanAnchorPersiapanAwal({
+            anchorDasar,
+            durasiCountInDetik: anchorDasar.durasiCountInDetik,
+            persiapanAbaAbaPertamaDetik,
         });
 
         const {
-            secondsPerBeat,
-            leadTime,
+            detikPerBeat,
+            waktuLead,
             mulaiLagu,
             mulaiCountIn,
-            offsetStartTime,
-            backingStartAudioTime,
-            backingBufferOffset,
+            waktuMulaiOffset,
+            waktuAudioMulaiBacking,
+            offsetBufferBacking,
             adaBacking,
-        } = adjustedAnchors;
+        } = anchorTersesuai;
 
-        this.leadTime = leadTime;
+        this.waktuLead = waktuLead;
         this.mulaiLagu = mulaiLagu;
         this.mulaiCountIn = mulaiCountIn;
-        this.offsetStartTime = offsetStartTime;
+        this.waktuMulaiOffset = waktuMulaiOffset;
 
         // Hitung akhir lagu (§7.4):
         // - Jika ada placement chord: akhir bar yang memuat start_beat tertinggi
         // - Jika tanpa chord & ada backing track: panjang durasi backing track
         // - Jika tanpa chord & tanpa backing track: mode metronom kontinyu hingga Stop ditekan
-        let endBeat = beatsPerBar;
-        if (allPlacements.length > 0) {
-            this.isContinuousMetronome = false;
-            let highestBeat = 1;
-            for (const p of allPlacements) {
-                if (p.start_beat > highestBeat) {
-                    highestBeat = p.start_beat;
+        let beatAkhir = beatPerBar;
+        if (semuaPenempatan.length > 0) {
+            this.apakahMetronomKontinyu = false;
+            let beatTertinggi = 1;
+            for (const itemPenempatan of semuaPenempatan) {
+                if (itemPenempatan.start_beat > beatTertinggi) {
+                    beatTertinggi = itemPenempatan.start_beat;
                 }
             }
-            const totalBars = Math.ceil(highestBeat / beatsPerBar);
-            endBeat = totalBars * beatsPerBar;
-            this.waktuSelesaiLagu = this.mulaiLagu + endBeat * secondsPerBeat;
-        } else if (adaBacking && this.backingTrackBuffer) {
-            this.isContinuousMetronome = false;
-            const remainingBackingSeconds = Math.max(secondsPerBeat, this.backingTrackBuffer.duration - this.backingTrackOffset);
-            const totalBars = Math.max(1, Math.ceil((remainingBackingSeconds / secondsPerBeat) / beatsPerBar));
-            endBeat = totalBars * beatsPerBar;
-            this.waktuSelesaiLagu = this.mulaiLagu + endBeat * secondsPerBeat;
+            const totalBar = Math.ceil(beatTertinggi / beatPerBar);
+            beatAkhir = totalBar * beatPerBar;
+            this.waktuSelesaiLagu = this.mulaiLagu + beatAkhir * detikPerBeat;
+        } else if (adaBacking && this.bufferBackingTrack) {
+            this.apakahMetronomKontinyu = false;
+            const sisaDetikBacking = Math.max(detikPerBeat, this.bufferBackingTrack.duration - this.offsetBackingTrack);
+            const totalBar = Math.max(1, Math.ceil((sisaDetikBacking / detikPerBeat) / beatPerBar));
+            beatAkhir = totalBar * beatPerBar;
+            this.waktuSelesaiLagu = this.mulaiLagu + beatAkhir * detikPerBeat;
         } else {
-            this.isContinuousMetronome = true;
-            endBeat = beatsPerBar * 2;
+            this.apakahMetronomKontinyu = true;
+            beatAkhir = beatPerBar * 2;
             this.waktuSelesaiLagu = Infinity;
         }
 
-        // 1. Persiapkan & jadwalkan beat metronom dari count-in (-beatsPerBar+1 sampai endBeat)
-        this.scheduledBeats = [];
-        for (let n = -beatsPerBar + 1; n <= endBeat; n++) {
-            const beatTime = this.mulaiLagu + (n - 1) * secondsPerBeat;
-            const isCountIn = n <= 0;
-            const barNumber = isCountIn ? 0 : Math.floor((n - 1) / beatsPerBar) + 1;
-            const beatInBar = isCountIn ? (n + beatsPerBar) : ((n - 1) % beatsPerBar) + 1;
-            const isAccent = beatInBar === 1;
+        // 1. Persiapkan & jadwalkan beat metronom dari count-in (-beatPerBar+1 sampai beatAkhir)
+        this.daftarBeatTerjadwal = [];
+        for (let nomorBeat = -beatPerBar + 1; nomorBeat <= beatAkhir; nomorBeat++) {
+            const waktuDetak = this.mulaiLagu + (nomorBeat - 1) * detikPerBeat;
+            const apakahCountIn = nomorBeat <= 0;
+            const nomorBar = apakahCountIn ? 0 : Math.floor((nomorBeat - 1) / beatPerBar) + 1;
+            const beatDalamBar = apakahCountIn ? (nomorBeat + beatPerBar) : ((nomorBeat - 1) % beatPerBar) + 1;
+            const apakahAksen = beatDalamBar === 1;
 
-            const shouldScheduleUpfront = !this.isContinuousMetronome && beatTime >= this.t0 - 0.001;
-            if (shouldScheduleUpfront) {
-                this.playMetronomeClick(Math.max(beatTime, this.t0), isAccent);
+            const jadwalkanDiAwal = !this.apakahMetronomKontinyu && waktuDetak >= this.waktuDasar - 0.001;
+            if (jadwalkanDiAwal) {
+                this.bunyikanKlikMetronom(Math.max(waktuDetak, this.waktuDasar), apakahAksen);
             }
 
-            this.scheduledBeats.push({
-                beatNumber: n,
-                time: beatTime,
-                barNumber: barNumber,
-                beatInBar: beatInBar,
-                isAccent: isAccent,
-                hasTriggered: shouldScheduleUpfront,
+            this.daftarBeatTerjadwal.push({
+                nomorBeat,
+                waktuDetak,
+                nomorBar,
+                beatDalamBar,
+                apakahAksen,
+                sudahDipicu: jadwalkanDiAwal,
             });
         }
 
         // 2. Putar backing track jika ada
         if (adaBacking) {
-            this.activeBackingSource = this.audioContext.createBufferSource();
-            this.activeBackingSource.buffer = this.backingTrackBuffer;
-            this.activeBackingSource.connect(this.backingTrackGain);
+            this.sumberBackingAktif = this.konteksAudio.createBufferSource();
+            this.sumberBackingAktif.buffer = this.bufferBackingTrack;
+            this.sumberBackingAktif.connect(this.gainBackingTrack);
 
-            // Backing track mulai tepat pada backingStartAudioTime (offset selesai bersamaan dengan count-in)
-            this.activeBackingSource.start(backingStartAudioTime, backingBufferOffset);
+            // Backing track mulai tepat pada waktuAudioMulaiBacking (offset selesai bersamaan dengan count-in)
+            this.sumberBackingAktif.start(waktuAudioMulaiBacking, offsetBufferBacking);
         }
 
         // 3. Jadwalkan seluruh suara chord TTS: Tstart = Tbeat - D_speech - Mcue
-        this.endBeat = endBeat;
-        this.scheduledChords = [];
-        let prevBeatTime = this.t0;
+        this.beatAkhir = beatAkhir;
+        this.daftarChordTerjadwal = [];
+        let waktuBeatSebelumnya = this.waktuDasar;
 
-        for (let i = 0; i < allPlacements.length; i++) {
-            const placement = allPlacements[i];
-            const url = placement.chord?.audio_url || null;
-            const buffer = url ? this.chordBuffers.get(url) : null;
-            const duration = this.getEffectiveCueDuration(url, buffer);
+        for (let indeksPenempatan = 0; indeksPenempatan < semuaPenempatan.length; indeksPenempatan++) {
+            const itemPenempatan = semuaPenempatan[indeksPenempatan];
+            const urlAudio = itemPenempatan.chord?.audio_url || null;
+            const bufferChord = urlAudio ? this.petaBufferChord.get(urlAudio) : null;
+            const durasiUcapan = this.ambilDurasiAbaAbaEfektif(urlAudio, bufferChord);
 
-            const waktuBeat = this.mulaiLagu + (placement.start_beat - 1) * secondsPerBeat;
-            const minStartTime = i === 0 ? this.t0 : Math.max(this.t0, prevBeatTime);
-            const { startTime: scheduleTime } = computeChordScheduleTime({
+            const waktuBeat = this.mulaiLagu + (itemPenempatan.start_beat - 1) * detikPerBeat;
+            const batasMulaiMinimal = indeksPenempatan === 0 ? this.waktuDasar : Math.max(this.waktuDasar, waktuBeatSebelumnya);
+            const { waktuMulai: waktuJadwal } = hitungWaktuJadwalChord({
                 waktuBeat,
-                speechDuration: duration,
-                cueMarginSec,
-                minStartTime,
+                durasiUcapan,
+                marginAbaAbaDetik,
+                batasMulaiMinimal,
             });
 
-            const nextPlacement = allPlacements[i + 1];
-            const nextBeat = nextPlacement ? nextPlacement.start_beat : endBeat + 1;
-            const waktuSelesaiAktif = this.mulaiLagu + (nextBeat - 1) * secondsPerBeat;
+            const penempatanBerikutnya = semuaPenempatan[indeksPenempatan + 1];
+            const beatBerikutnya = penempatanBerikutnya ? penempatanBerikutnya.start_beat : beatAkhir + 1;
+            const waktuSelesaiAktif = this.mulaiLagu + (beatBerikutnya - 1) * detikPerBeat;
 
-            if (buffer && scheduleTime < this.waktuSelesaiLagu) {
-                const source = this.audioContext.createBufferSource();
-                source.buffer = buffer;
-                source.connect(this.chordVoiceGain);
-                source.start(scheduleTime);
-                this.activeSources.push(source);
+            if (bufferChord && waktuJadwal < this.waktuSelesaiLagu) {
+                const sumberAudio = this.konteksAudio.createBufferSource();
+                sumberAudio.buffer = bufferChord;
+                sumberAudio.connect(this.gainSuaraChord);
+                sumberAudio.start(waktuJadwal);
+                this.daftarSumberAktif.push(sumberAudio);
             }
 
-            this.scheduledChords.push({
-                placementId: placement.id,
-                chordName: placement.chord?.name || '',
-                audioUrl: url,
-                start_beat: placement.start_beat,
-                buffer: buffer,
-                duration: duration,
-                waktuMulai: scheduleTime,
-                waktuBeat: waktuBeat,
-                waktuSelesaiAktif: waktuSelesaiAktif,
-                currentState: 'normal',
+            this.daftarChordTerjadwal.push({
+                idPenempatan: itemPenempatan.id,
+                namaChord: itemPenempatan.chord?.name || '',
+                urlAudio,
+                start_beat: itemPenempatan.start_beat,
+                bufferChord,
+                durasiUcapan,
+                waktuMulai: waktuJadwal,
+                waktuBeat,
+                waktuSelesaiAktif,
+                statusSaatIni: 'normal',
             });
 
-            prevBeatTime = waktuBeat;
+            waktuBeatSebelumnya = waktuBeat;
         }
 
-        if (this.onPlaybackStateChange) {
-            this.onPlaybackStateChange('playing');
+        if (this.saatStatusPutarBerubah) {
+            this.saatStatusPutarBerubah('playing');
         }
 
         // Jalankan loop lookahead segera hanya jika mode metronom kontinyu aktif
-        if (this.isContinuousMetronome) {
-            this.runSchedulerLoop();
-            this.schedulerIntervalId = setInterval(() => this.runSchedulerLoop(), this.lookaheadMs);
+        if (this.apakahMetronomKontinyu) {
+            this.jalankanLoopPenjadwal();
+            this.idIntervalPenjadwal = setInterval(() => this.jalankanLoopPenjadwal(), this.intervalJagaMs);
         }
 
         // Jalankan loop visual 60fps tersinkronisasi langsung dengan AudioContext.currentTime
-        this.visualRafId = requestAnimationFrame(() => this.runVisualLoop());
+        this.idFrameVisual = requestAnimationFrame(() => this.jalankanLoopVisual());
 
         return true;
     }
@@ -924,47 +919,47 @@ export class AudioEngine {
     /**
      * Loop lookahead khusus untuk memperpanjang ketukan pada mode metronom kontinyu.
      */
-    runSchedulerLoop() {
-        if (!this.isPlaying || !this.audioContext || !this.isContinuousMetronome) return;
+    jalankanLoopPenjadwal() {
+        if (!this.sedangMemutar || !this.konteksAudio || !this.apakahMetronomKontinyu) return;
 
-        const currentTime = this.audioContext.currentTime;
-        const horizon = currentTime + this.scheduleAheadTime;
-        const secondsPerBeat = 60.0 / this.bpm;
-        const beatsPerBar = this.timeSignatureNumerator;
+        const waktuSaatIni = this.konteksAudio.currentTime;
+        const batasJadwal = waktuSaatIni + this.jendelaJadwalDetik;
+        const detikPerBeat = 60.0 / this.nilaiBpm;
+        const beatPerBar = this.pembilangBar;
 
-        if (this.scheduledBeats.length > 0) {
-            let lastBeat = this.scheduledBeats[this.scheduledBeats.length - 1];
+        if (this.daftarBeatTerjadwal.length > 0) {
+            let beatTerakhir = this.daftarBeatTerjadwal[this.daftarBeatTerjadwal.length - 1];
 
-            while (lastBeat.time <= horizon + 1.0) {
-                const nextNum = lastBeat.beatNumber + 1;
-                const beatTime = this.mulaiLagu + (nextNum - 1) * secondsPerBeat;
-                const barNumber = Math.floor((nextNum - 1) / beatsPerBar) + 1;
-                const beatInBar = ((nextNum - 1) % beatsPerBar) + 1;
-                const nextBeatObj = {
-                    beatNumber: nextNum,
-                    time: beatTime,
-                    barNumber: barNumber,
-                    beatInBar: beatInBar,
-                    isAccent: beatInBar === 1,
-                    hasTriggered: false,
+            while (beatTerakhir.waktuDetak <= batasJadwal + 1.0) {
+                const nomorBerikutnya = beatTerakhir.nomorBeat + 1;
+                const waktuDetak = this.mulaiLagu + (nomorBerikutnya - 1) * detikPerBeat;
+                const nomorBar = Math.floor((nomorBerikutnya - 1) / beatPerBar) + 1;
+                const beatDalamBar = ((nomorBerikutnya - 1) % beatPerBar) + 1;
+                const objekBeatBerikutnya = {
+                    nomorBeat: nomorBerikutnya,
+                    waktuDetak,
+                    nomorBar,
+                    beatDalamBar,
+                    apakahAksen: beatDalamBar === 1,
+                    sudahDipicu: false,
                 };
-                this.scheduledBeats.push(nextBeatObj);
-                lastBeat = nextBeatObj;
+                this.daftarBeatTerjadwal.push(objekBeatBerikutnya);
+                beatTerakhir = objekBeatBerikutnya;
             }
         }
 
-        for (const beat of this.scheduledBeats) {
-            if (!beat.hasTriggered && beat.time <= horizon) {
-                if (beat.time >= currentTime - 0.05) {
-                    this.playMetronomeClick(Math.max(beat.time, currentTime), beat.isAccent);
+        for (const itemBeat of this.daftarBeatTerjadwal) {
+            if (!itemBeat.sudahDipicu && itemBeat.waktuDetak <= batasJadwal) {
+                if (itemBeat.waktuDetak >= waktuSaatIni - 0.05) {
+                    this.bunyikanKlikMetronom(Math.max(itemBeat.waktuDetak, waktuSaatIni), itemBeat.apakahAksen);
                 }
-                beat.hasTriggered = true;
+                itemBeat.sudahDipicu = true;
             }
         }
 
         // Bersihkan ketukan yang sudah terlewati agar memori tetap stabil
-        while (this.scheduledBeats.length > 32 && this.scheduledBeats[0].hasTriggered && this.scheduledBeats[0].time < currentTime - secondsPerBeat) {
-            this.scheduledBeats.shift();
+        while (this.daftarBeatTerjadwal.length > 32 && this.daftarBeatTerjadwal[0].sudahDipicu && this.daftarBeatTerjadwal[0].waktuDetak < waktuSaatIni - detikPerBeat) {
+            this.daftarBeatTerjadwal.shift();
         }
     }
 
@@ -972,146 +967,145 @@ export class AudioEngine {
      * Loop pembaruan antarmuka visual (counter birama/ketukan, highlight chord, akhir lagu)
      * yang membaca AudioContext.currentTime langsung agar bebas timer drift.
      */
-    runVisualLoop() {
-        if (!this.isPlaying || !this.audioContext) return;
+    jalankanLoopVisual() {
+        if (!this.sedangMemutar || !this.konteksAudio) return;
 
-        const currentTime = this.audioContext.currentTime;
+        const waktuSaatIni = this.konteksAudio.currentTime;
 
         // 1. Akhiri sesi tepat di akhir birama terakhir lagu (untuk lagu berdurasi terbatas)
-        if (!this.isContinuousMetronome && currentTime >= this.waktuSelesaiLagu) {
-            this.stop();
-            if (this.onSongEnded) {
-                this.onSongEnded();
+        if (!this.apakahMetronomKontinyu && waktuSaatIni >= this.waktuSelesaiLagu) {
+            this.hentikan();
+            if (this.saatLaguSelesai) {
+                this.saatLaguSelesai();
             }
             return;
         }
 
         // 2. Perbarui indikator beat/birama aktif berdasarkan AudioContext.currentTime
-        const effectiveNow = Math.max(currentTime, this.t0);
-        const tenthTick = Math.round(Math.max(0, this.mulaiLagu - effectiveNow) * 10);
+        const waktuEfektif = Math.max(waktuSaatIni, this.waktuDasar);
+        const detakPersepuluh = Math.round(Math.max(0, this.mulaiLagu - waktuEfektif) * 10);
 
-        if (currentTime < this.mulaiCountIn) {
-            if (this.onIntroTick && tenthTick !== this.lastCountdownTenths) {
-                this.lastCountdownTenths = tenthTick;
-                const remainingToCountIn = Math.max(0, this.mulaiCountIn - effectiveNow);
-                const remainingToSong = Math.max(0, this.mulaiLagu - effectiveNow);
-                this.onIntroTick(remainingToCountIn, remainingToSong, this.backingTrackOffset > 0);
+        if (waktuSaatIni < this.mulaiCountIn) {
+            if (this.saatDetakIntro && detakPersepuluh !== this.persepuluhDetikTerakhir) {
+                this.persepuluhDetikTerakhir = detakPersepuluh;
+                const sisaKeCountIn = Math.max(0, this.mulaiCountIn - waktuEfektif);
+                const sisaKeLagu = Math.max(0, this.mulaiLagu - waktuEfektif);
+                this.saatDetakIntro(sisaKeCountIn, sisaKeLagu, this.offsetBackingTrack > 0);
             }
-        } else if (this.onBeatTick && this.scheduledBeats.length > 0) {
-            let activeBeat = null;
-            for (let i = 0; i < this.scheduledBeats.length; i++) {
-                const beat = this.scheduledBeats[i];
-                if (currentTime >= beat.time) {
-                    activeBeat = beat;
+        } else if (this.saatDetakBeat && this.daftarBeatTerjadwal.length > 0) {
+            let beatAktif = null;
+            for (let indeksBeat = 0; indeksBeat < this.daftarBeatTerjadwal.length; indeksBeat++) {
+                const itemBeat = this.daftarBeatTerjadwal[indeksBeat];
+                if (waktuSaatIni >= itemBeat.waktuDetak) {
+                    beatAktif = itemBeat;
                 } else {
                     break;
                 }
             }
 
-            if (activeBeat && activeBeat.beatNumber !== this.lastVisualBeatNumber) {
-                this.lastVisualBeatNumber = activeBeat.beatNumber;
-                this.currentCountBeat = activeBeat.beatNumber <= 0
-                    ? activeBeat.beatNumber + this.timeSignatureNumerator
-                    : activeBeat.beatInBar;
-                this.onBeatTick(activeBeat.beatNumber, activeBeat.barNumber, activeBeat.isAccent);
+            if (beatAktif && beatAktif.nomorBeat !== this.nomorBeatVisualTerakhir) {
+                this.nomorBeatVisualTerakhir = beatAktif.nomorBeat;
+                this.hitunganBeatSaatIni = beatAktif.nomorBeat <= 0
+                    ? beatAktif.nomorBeat + this.pembilangBar
+                    : beatAktif.beatDalamBar;
+                this.saatDetakBeat(beatAktif.nomorBeat, beatAktif.nomorBar, beatAktif.apakahAksen);
             }
 
             if (
-                currentTime < this.mulaiLagu &&
-                this.backingTrackOffset > 0 &&
-                this.onCountInTick &&
-                tenthTick !== this.lastCountdownTenths
+                waktuSaatIni < this.mulaiLagu &&
+                this.offsetBackingTrack > 0 &&
+                this.saatDetakCountIn &&
+                detakPersepuluh !== this.persepuluhDetikTerakhir
             ) {
-                this.lastCountdownTenths = tenthTick;
-                const remainingOffset = Math.max(0, this.mulaiLagu - effectiveNow);
-                const offsetStarted = effectiveNow >= this.offsetStartTime;
-                const timeUntilOffsetStarts = Math.max(0, this.offsetStartTime - effectiveNow);
-                this.onCountInTick(
-                    this.currentCountBeat || 1,
-                    this.timeSignatureNumerator,
-                    remainingOffset,
-                    offsetStarted,
-                    timeUntilOffsetStarts
+                this.persepuluhDetikTerakhir = detakPersepuluh;
+                const sisaOffset = Math.max(0, this.mulaiLagu - waktuEfektif);
+                const offsetSudahMulai = waktuEfektif >= this.waktuMulaiOffset;
+                const waktuMenujuMulaiOffset = Math.max(0, this.waktuMulaiOffset - waktuEfektif);
+                this.saatDetakCountIn(
+                    this.hitunganBeatSaatIni || 1,
+                    this.pembilangBar,
+                    sisaOffset,
+                    offsetSudahMulai,
+                    waktuMenujuMulaiOffset
                 );
             }
         }
 
         // 3. Perbarui sorotan visual chord aktif dan sudah dimainkan
-        for (const chord of this.scheduledChords) {
-            if (currentTime >= chord.waktuBeat && currentTime < chord.waktuSelesaiAktif) {
-                if (chord.currentState !== 'active') {
-                    chord.currentState = 'active';
-                    if (this.onChordStateChange) {
-                        this.onChordStateChange(chord.placementId, 'active');
+        for (const itemChordTerjadwal of this.daftarChordTerjadwal) {
+            if (waktuSaatIni >= itemChordTerjadwal.waktuBeat && waktuSaatIni < itemChordTerjadwal.waktuSelesaiAktif) {
+                if (itemChordTerjadwal.statusSaatIni !== 'active') {
+                    itemChordTerjadwal.statusSaatIni = 'active';
+                    if (this.saatStatusChordBerubah) {
+                        this.saatStatusChordBerubah(itemChordTerjadwal.idPenempatan, 'active');
                     }
                 }
-            } else if (currentTime >= chord.waktuSelesaiAktif) {
-                if (chord.currentState !== 'played') {
-                    chord.currentState = 'played';
-                    if (this.onChordStateChange) {
-                        this.onChordStateChange(chord.placementId, 'played');
+            } else if (waktuSaatIni >= itemChordTerjadwal.waktuSelesaiAktif) {
+                if (itemChordTerjadwal.statusSaatIni !== 'played') {
+                    itemChordTerjadwal.statusSaatIni = 'played';
+                    if (this.saatStatusChordBerubah) {
+                        this.saatStatusChordBerubah(itemChordTerjadwal.idPenempatan, 'played');
                     }
                 }
             }
         }
 
-        this.visualRafId = requestAnimationFrame(() => this.runVisualLoop());
+        this.idFrameVisual = requestAnimationFrame(() => this.jalankanLoopVisual());
     }
 
     /**
      * Menghentikan seluruh audio playback dan mereset status.
      */
-    stop() {
-        if (this.schedulerIntervalId) {
-            clearInterval(this.schedulerIntervalId);
-            this.schedulerIntervalId = null;
+    hentikan() {
+        if (this.idIntervalPenjadwal) {
+            clearInterval(this.idIntervalPenjadwal);
+            this.idIntervalPenjadwal = null;
         }
 
-        if (this.visualRafId) {
-            cancelAnimationFrame(this.visualRafId);
-            this.visualRafId = null;
+        if (this.idFrameVisual) {
+            cancelAnimationFrame(this.idFrameVisual);
+            this.idFrameVisual = null;
         }
 
-        this.lastVisualBeatNumber = null;
-        this.lastCountdownTenths = null;
-        this.currentCountBeat = 0;
+        this.nomorBeatVisualTerakhir = null;
+        this.persepuluhDetikTerakhir = null;
+        this.hitunganBeatSaatIni = 0;
 
-        if (this.activeBackingSource) {
+        if (this.sumberBackingAktif) {
             try {
-                this.activeBackingSource.stop();
-                this.activeBackingSource.disconnect();
-            } catch (e) {
+                this.sumberBackingAktif.stop();
+                this.sumberBackingAktif.disconnect();
+            } catch (galat) {
                 // Ignore if already stopped
             }
-            this.activeBackingSource = null;
+            this.sumberBackingAktif = null;
         }
 
-        for (const src of this.activeSources) {
+        for (const sumberAktif of this.daftarSumberAktif) {
             try {
-                src.stop();
-                src.disconnect();
-            } catch (e) {
+                sumberAktif.stop();
+                sumberAktif.disconnect();
+            } catch (galat) {
                 // Ignore
             }
         }
-        this.activeSources = [];
+        this.daftarSumberAktif = [];
 
-        this.isPlaying = false;
-        this.isContinuousMetronome = false;
+        this.sedangMemutar = false;
+        this.apakahMetronomKontinyu = false;
 
         // Reset status chord visual ke normal
-        if (this.scheduledChords) {
-            for (const c of this.scheduledChords) {
-                if (c.currentState !== 'normal' && this.onChordStateChange) {
-                    this.onChordStateChange(c.placementId, 'normal');
+        if (this.daftarChordTerjadwal) {
+            for (const itemChordTerjadwal of this.daftarChordTerjadwal) {
+                if (itemChordTerjadwal.statusSaatIni !== 'normal' && this.saatStatusChordBerubah) {
+                    this.saatStatusChordBerubah(itemChordTerjadwal.idPenempatan, 'normal');
                 }
-                c.currentState = 'normal';
+                itemChordTerjadwal.statusSaatIni = 'normal';
             }
         }
 
-        if (this.onPlaybackStateChange) {
-            this.onPlaybackStateChange('stopped');
+        if (this.saatStatusPutarBerubah) {
+            this.saatStatusPutarBerubah('stopped');
         }
     }
 }
-

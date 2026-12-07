@@ -53,22 +53,22 @@
         </h1>
 
         <div class="flex flex-wrap items-center gap-8">
-            <template x-if="metaMessage">
-                <span class="text-caption text-success font-medium" x-text="metaMessage"></span>
+            <template x-if="pesanMeta">
+                <span class="text-caption text-success font-medium" x-text="pesanMeta"></span>
             </template>
-            <template x-if="metaError">
-                <span class="text-caption text-error font-medium" x-text="metaError"></span>
+            <template x-if="galatMeta">
+                <span class="text-caption text-error font-medium" x-text="galatMeta"></span>
             </template>
-            <template x-if="audioMessage">
-                <span class="text-caption text-success font-medium" x-text="audioMessage"></span>
+            <template x-if="pesanAudio">
+                <span class="text-caption text-success font-medium" x-text="pesanAudio"></span>
             </template>
-            <template x-if="audioError">
-                <span class="text-caption text-error font-medium" x-text="audioError"></span>
+            <template x-if="galatAudio">
+                <span class="text-caption text-error font-medium" x-text="galatAudio"></span>
             </template>
         </div>
     </div>
 
-    <form @submit.prevent="saveMetadata()" class="space-y-10">
+    <form @submit.prevent="simpanMetadata()" class="space-y-10">
         <!-- Baris 1: Metadata Lagu + Tombol Simpan Gabungan -->
         <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-end">
             <!-- Judul Lagu -->
@@ -79,7 +79,7 @@
                 <input
                     id="editor_song_title"
                     type="text"
-                    x-model="metaForm.title"
+                    x-model="formMetadata.title"
                     maxlength="120"
                     required
                     class="w-full h-[32px] px-10 rounded-sm bg-surface-2 border border-subtle text-ink placeholder:text-ink-tertiary focus:border-accent focus:outline-none text-caption"
@@ -95,7 +95,7 @@
                 <input
                     id="editor_song_artist"
                     type="text"
-                    x-model="metaForm.artist"
+                    x-model="formMetadata.artist"
                     list="editor-artists-list"
                     class="w-full h-[32px] px-10 rounded-sm bg-surface-2 border border-subtle text-ink placeholder:text-ink-tertiary focus:border-accent focus:outline-none text-caption"
                     placeholder="Nama artist"
@@ -115,7 +115,7 @@
                 <input
                     id="editor_song_key"
                     type="text"
-                    x-model="metaForm.default_key"
+                    x-model="formMetadata.default_key"
                     maxlength="45"
                     class="w-full h-[32px] px-8 rounded-sm bg-surface-2 border border-subtle text-ink font-mono placeholder:text-ink-tertiary focus:border-accent focus:outline-none text-caption"
                     placeholder="C / Am"
@@ -132,7 +132,7 @@
                     type="number"
                     min="40"
                     max="240"
-                    x-model.number="metaForm.bpm"
+                    x-model.number="formMetadata.bpm"
                     required
                     class="w-full h-[32px] px-8 rounded-sm bg-surface-2 border border-subtle text-ink font-mono focus:border-accent focus:outline-none text-caption"
                 >
@@ -146,7 +146,7 @@
                 <div class="relative">
                     <select
                         id="editor_song_time_signature"
-                        x-model="metaForm.time_signature"
+                        x-model="formMetadata.time_signature"
                         required
                         class="w-full h-[32px] px-10 pr-[28px] rounded-sm bg-surface-2 border border-subtle text-ink font-mono text-caption appearance-none focus:border-accent focus:outline-none cursor-pointer"
                     >
@@ -167,16 +167,16 @@
                 <div class="grid grid-cols-2 gap-4 p-4 rounded-sm bg-surface-2 border border-subtle h-[32px]">
                     <button
                         type="button"
-                        @click="metaForm.visibility = 'public'"
-                        :class="metaForm.visibility === 'public' ? 'bg-accent text-accent-on font-medium' : 'text-ink-secondary hover:text-ink'"
+                        @click="formMetadata.visibility = 'public'"
+                        :class="formMetadata.visibility === 'public' ? 'bg-accent text-accent-on font-medium' : 'text-ink-secondary hover:text-ink'"
                         class="rounded-sm text-caption inline-flex items-center justify-center transition-colors cursor-pointer"
                     >
                         Publik
                     </button>
                     <button
                         type="button"
-                        @click="metaForm.visibility = 'private'"
-                        :class="metaForm.visibility === 'private' ? 'bg-accent text-accent-on font-medium' : 'text-ink-secondary hover:text-ink'"
+                        @click="formMetadata.visibility = 'private'"
+                        :class="formMetadata.visibility === 'private' ? 'bg-accent text-accent-on font-medium' : 'text-ink-secondary hover:text-ink'"
                         class="rounded-sm text-caption inline-flex items-center justify-center transition-colors cursor-pointer"
                     >
                         Privat
@@ -188,10 +188,10 @@
             <div class="md:col-span-1">
                 <button
                     type="submit"
-                    :disabled="isSavingMeta"
+                    :disabled="sedangSimpanMeta"
                     class="w-full h-[32px] px-10 rounded-sm bg-accent hover:bg-accent-hover text-accent-on font-medium text-caption inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                 >
-                    <span x-text="isSavingMeta ? '...' : 'Simpan'">Simpan</span>
+                    <span x-text="sedangSimpanMeta ? '...' : 'Simpan'">Simpan</span>
                 </button>
             </div>
         </div>
@@ -207,7 +207,7 @@
                     </span>
                 </div>
 
-                <template x-if="backingTrackUrl">
+                <template x-if="urlBackingTrack">
                     <div class="flex items-center gap-8 flex-wrap">
                         <span class="px-8 py-4 rounded-sm bg-success-tint text-success text-caption font-medium inline-flex items-center gap-4">
                             <x-icon name="check" class="w-icon-chip h-icon-chip" />
@@ -215,12 +215,12 @@
                         </span>
 
                         <audio
-                            x-ref="backingAudioEl"
-                            :src="backingTrackUrl"
+                            x-ref="elemenAudioBacking"
+                            :src="urlBackingTrack"
                             preload="metadata"
-                            @loadedmetadata="onAudioMetadataLoaded($event)"
-                            @timeupdate="onAudioTimeUpdate($event)"
-                            @ended="onAudioEnded()"
+                            @loadedmetadata="saatMetadataAudioDimuat($event)"
+                            @timeupdate="saatWaktuAudioBerubah($event)"
+                            @ended="saatAudioSelesai()"
                             class="hidden"
                         ></audio>
 
@@ -228,50 +228,50 @@
                         <div class="h-[28px] px-8 rounded-sm bg-surface-2 border border-subtle inline-flex items-center gap-8">
                             <button
                                 type="button"
-                                @click="togglePreviewAudio()"
+                                @click="ubahPratinjauAudio()"
                                 class="text-accent hover:text-accent-hover inline-flex items-center justify-center cursor-pointer transition-colors"
-                                :aria-label="audioIsPlaying ? 'Jeda audio' : 'Putar audio'"
+                                :aria-label="audioSedangPutar ? 'Jeda audio' : 'Putar audio'"
                             >
-                                <span x-show="!audioIsPlaying" class="inline-flex">
+                                <span x-show="!audioSedangPutar" class="inline-flex">
                                     <x-icon name="play" class="w-icon-chip h-icon-chip" />
                                 </span>
-                                <span x-show="audioIsPlaying" class="inline-flex">
+                                <span x-show="audioSedangPutar" class="inline-flex">
                                     <x-icon name="pause" class="w-icon-chip h-icon-chip" />
                                 </span>
                             </button>
 
                             <span
                                 class="font-mono text-caption text-ink-secondary whitespace-nowrap"
-                                x-text="formatAudioTime(audioCurrentTime) + ' / ' + formatAudioTime(audioDuration)"
+                                x-text="formatWaktuAudio(waktuAudioSaatIni) + ' / ' + formatWaktuAudio(durasiAudio)"
                             >0:00 / 0:00</span>
 
                             <div class="ui-slider w-[84px]">
                                 <progress
                                     class="ui-progress"
-                                    :max="Math.max(1, audioDuration)"
-                                    :value="audioCurrentTime"
+                                    :max="Math.max(1, durasiAudio)"
+                                    :value="waktuAudioSaatIni"
                                 ></progress>
                                 <input
                                     type="range"
                                     min="0"
-                                    :max="Math.max(1, audioDuration)"
+                                    :max="Math.max(1, durasiAudio)"
                                     step="0.1"
-                                    :value="audioCurrentTime"
-                                    @input="seekPreviewAudio($event.target.value)"
+                                    :value="waktuAudioSaatIni"
+                                    @input="geserPratinjauAudio($event.target.value)"
                                     aria-label="Posisi audio backing track"
                                 >
                             </div>
 
                             <button
                                 type="button"
-                                @click="toggleMutePreviewAudio()"
+                                @click="ubahBisuPratinjauAudio()"
                                 class="text-ink-secondary hover:text-ink inline-flex items-center justify-center cursor-pointer transition-colors"
-                                :aria-label="audioIsMuted ? 'Nyalakan suara audio' : 'Bisukan audio'"
+                                :aria-label="audioSedangBisu ? 'Nyalakan suara audio' : 'Bisukan audio'"
                             >
-                                <span x-show="!audioIsMuted" class="inline-flex">
+                                <span x-show="!audioSedangBisu" class="inline-flex">
                                     <x-icon name="volume" class="w-icon-chip h-icon-chip" />
                                 </span>
-                                <span x-show="audioIsMuted" class="inline-flex">
+                                <span x-show="audioSedangBisu" class="inline-flex">
                                     <x-icon name="volume-off" class="w-icon-chip h-icon-chip text-ink-tertiary" />
                                 </span>
                             </button>
@@ -279,7 +279,7 @@
                     </div>
                 </template>
 
-                <template x-if="!backingTrackUrl">
+                <template x-if="!urlBackingTrack">
                     <span class="px-8 py-4 rounded-sm bg-surface-2 border border-subtle text-ink-tertiary text-caption">
                         Belum ada audio
                     </span>
@@ -294,27 +294,27 @@
                     <x-icon name="upload" class="w-icon-chip h-icon-chip text-accent" />
                     <span
                         class="max-w-[180px] truncate"
-                        x-text="selectedAudioName ? selectedAudioName : (backingTrackUrl ? 'Ganti MP3...' : 'Pilih MP3...')"
+                        x-text="namaAudioTerpilih ? namaAudioTerpilih : (urlBackingTrack ? 'Ganti MP3...' : 'Pilih MP3...')"
                     >Pilih MP3...</span>
                     <input
                         id="editor_backing_track_input"
                         type="file"
-                        x-ref="backingTrackInput"
+                        x-ref="inputBackingTrack"
                         accept=".mp3,audio/mpeg"
-                        @change="onBackingTrackSelected($refs.backingTrackInput)"
+                        @change="saatBackingTrackDipilih($refs.inputBackingTrack)"
                         class="sr-only"
                     >
                 </label>
 
-                <template x-if="selectedAudioName">
+                <template x-if="namaAudioTerpilih">
                     <span class="text-caption text-accent font-medium">Klik Simpan untuk menyimpan audio</span>
                 </template>
 
-                <template x-if="backingTrackUrl">
+                <template x-if="urlBackingTrack">
                     <button
                         type="button"
-                        @click="deleteBackingTrack()"
-                        :disabled="isUploadingAudio || isSavingMeta"
+                        @click="hapusBackingTrack()"
+                        :disabled="sedangUnggahAudio || sedangSimpanMeta"
                         class="h-[28px] px-10 rounded-sm bg-error-tint hover:bg-error-tint border border-error/30 text-error text-caption font-medium inline-flex items-center gap-6 transition-colors cursor-pointer disabled:opacity-50"
                     >
                         <x-icon name="trash" class="w-icon-chip h-icon-chip" />
@@ -333,18 +333,18 @@
                         <span class="text-caption font-medium text-ink">Kategori</span>
                     </div>
 
-                    <template x-if="selectedCategories().length === 0">
+                    <template x-if="daftarKategoriTerpilih().length === 0">
                         <span class="px-8 py-4 rounded-sm bg-surface-2 border border-subtle text-ink-tertiary text-caption">
                             Belum ada kategori
                         </span>
                     </template>
 
-                    <template x-if="selectedCategories().length > 0">
+                    <template x-if="daftarKategoriTerpilih().length > 0">
                         <div class="flex flex-wrap items-center gap-4">
-                            <template x-for="cat in selectedCategories()" :key="cat.id">
+                            <template x-for="itemKategoriTerpilih in daftarKategoriTerpilih()" :key="itemKategoriTerpilih.id">
                                 <span
                                     class="px-8 py-4 rounded-sm bg-accent-soft-bg border border-accent/30 text-accent-soft-text text-caption font-medium"
-                                    x-text="cat.name"
+                                    x-text="itemKategoriTerpilih.name"
                                 ></span>
                             </template>
                         </div>
@@ -353,16 +353,16 @@
 
                 <button
                     type="button"
-                    @click="showCategories = !showCategories"
+                    @click="tampilkanKategori = !tampilkanKategori"
                     class="h-[28px] px-10 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-caption font-medium inline-flex items-center gap-6 shrink-0 cursor-pointer transition-colors"
                 >
-                    <span x-text="'Atur Kategori (' + metaForm.category_ids.length + ')'">Atur Kategori (0)</span>
+                    <span x-text="'Atur Kategori (' + formMetadata.category_ids.length + ')'">Atur Kategori (0)</span>
                     <x-icon name="chevron-down" class="w-icon-chip h-icon-chip text-ink-secondary" />
                 </button>
             </div>
 
             <div
-                x-show="showCategories"
+                x-show="tampilkanKategori"
                 x-cloak
                 class="p-10 rounded-md bg-surface-2 border border-subtle space-y-8"
             >
@@ -387,8 +387,8 @@
                                 @foreach ($daftarItemKelompok as $itemKategori)
                                     <button
                                         type="button"
-                                        @click="toggleCategory({{ $itemKategori->id }})"
-                                        :class="hasCategory({{ $itemKategori->id }}) ? 'bg-accent border-accent text-accent-on font-medium' : 'bg-surface-1 hover:bg-surface-3 border-subtle text-ink-secondary hover:text-ink'"
+                                        @click="ubahKategori({{ $itemKategori->id }})"
+                                        :class="punyaKategori({{ $itemKategori->id }}) ? 'bg-accent border-accent text-accent-on font-medium' : 'bg-surface-1 hover:bg-surface-3 border-subtle text-ink-secondary hover:text-ink'"
                                         class="h-[28px] px-8 rounded-sm border text-caption inline-flex items-center transition-colors cursor-pointer"
                                     >
                                         {{ $itemKategori->name }}
@@ -412,21 +412,21 @@
         <div class="flex items-center gap-4 overflow-x-auto pb-4 md:pb-0">
             <button
                 type="button"
-                @click="nudgeOffset(-1)"
+                @click="geserOffset(-1)"
                 class="bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-mono text-caption rounded-sm px-8 h-[28px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
                 -1s
             </button>
             <button
                 type="button"
-                @click="nudgeOffset(-0.1)"
+                @click="geserOffset(-0.1)"
                 class="bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-mono text-caption rounded-sm px-8 h-[28px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
                 -100ms
             </button>
             <button
                 type="button"
-                @click="nudgeOffset(-0.01)"
+                @click="geserOffset(-0.01)"
                 class="bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-mono text-caption rounded-sm px-8 h-[28px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
                 -10ms
@@ -437,9 +437,9 @@
                     type="number"
                     min="0"
                     step="0.001"
-                    x-model="offsetInput"
-                    @input="onOffsetInputTyped()"
-                    @change="commitOffsetInput()"
+                    x-model="inputOffset"
+                    @input="saatInputOffsetDiketik()"
+                    @change="terapkanInputOffset()"
                     aria-label="Offset Backing Track dalam detik"
                     class="h-[28px] w-[84px] px-8 rounded-sm bg-surface-2 border border-subtle text-ink font-mono text-caption text-center focus:border-accent focus:outline-none"
                 >
@@ -448,21 +448,21 @@
 
             <button
                 type="button"
-                @click="nudgeOffset(0.01)"
+                @click="geserOffset(0.01)"
                 class="bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-mono text-caption rounded-sm px-8 h-[28px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
                 +10ms
             </button>
             <button
                 type="button"
-                @click="nudgeOffset(0.1)"
+                @click="geserOffset(0.1)"
                 class="bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-mono text-caption rounded-sm px-8 h-[28px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
                 +100ms
             </button>
             <button
                 type="button"
-                @click="nudgeOffset(1)"
+                @click="geserOffset(1)"
                 class="bg-surface-2 hover:bg-surface-3 border border-subtle text-ink font-mono text-caption rounded-sm px-8 h-[28px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
                 +1s
@@ -477,22 +477,22 @@
         </div>
     </div>
 
-    <template x-if="offsetStatus || offsetError">
+    <template x-if="statusOffset || galatOffset">
         <div class="text-caption font-mono">
-            <span x-show="offsetStatus" class="text-success" x-text="offsetStatus"></span>
-            <span x-show="offsetError" class="text-error" x-text="offsetError"></span>
+            <span x-show="statusOffset" class="text-success" x-text="statusOffset"></span>
+            <span x-show="galatOffset" class="text-error" x-text="galatOffset"></span>
         </div>
     </template>
 </section>
 
 <!-- Umpan Balik Aksi Lirik / Beat / Placement -->
-<template x-if="editorMessage || editorError">
+<template x-if="pesanEditor || galatEditor">
     <div
         class="p-12 rounded-md border text-caption font-medium flex items-center justify-between"
-        :class="editorError ? 'bg-error-tint border-error/30 text-error' : 'bg-success-tint border-success/30 text-success'"
+        :class="galatEditor ? 'bg-error-tint border-error/30 text-error' : 'bg-success-tint border-success/30 text-success'"
     >
-        <span x-text="editorError || editorMessage"></span>
-        <button type="button" @click="clearFeedback()" class="text-ink-secondary hover:text-ink cursor-pointer">
+        <span x-text="galatEditor || pesanEditor"></span>
+        <button type="button" @click="bersihkanUmpanBalik()" class="text-ink-secondary hover:text-ink cursor-pointer">
             <x-icon name="x" class="w-icon-chip h-icon-chip" />
         </button>
     </div>

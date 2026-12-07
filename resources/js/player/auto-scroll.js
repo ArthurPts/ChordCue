@@ -10,13 +10,13 @@
  * Mematuhi CHORDCUE_RULES.md §8 (terpisah dari Alpine.js) dan AUTOSCROLL_PLAN.md.
  */
 
-export const AUTO_SCROLL_STORAGE_KEY = 'chordcue.player.autoScroll';
-export const DEFAULT_PX_PER_BEAT = 12;
-const SCROLL_EPSILON_PX = 0.5;
-const MANUAL_SCROLL_TOLERANCE_PX = 12;
-const ROW_MERGE_TOLERANCE_PX = 8;
-const RESIZE_DEBOUNCE_MS = 150;
-const MANUAL_SCROLL_KEYS = new Set([
+export const KUNCI_PENYIMPANAN_GULIR_OTOMATIS = 'chordcue.player.autoScroll';
+export const PIKSEL_PER_BEAT_BAWAAN = 12;
+const EPSILON_GULIR_PX = 0.5;
+const TOLERANSI_GULIR_MANUAL_PX = 12;
+const TOLERANSI_GABUNG_BARIS_PX = 8;
+const JEDA_UBAH_UKURAN_MS = 150;
+const TOMBOL_GULIR_MANUAL = new Set([
     'ArrowUp',
     'ArrowDown',
     'PageUp',
@@ -27,15 +27,15 @@ const MANUAL_SCROLL_KEYS = new Set([
 ]);
 
 /**
- * Membatasi nilai numerik ke dalam rentang [min, max].
+ * Membatasi nilai numerik ke dalam rentang [batasBawah, batasAtas].
  *
- * @param {number} value
- * @param {number} min
- * @param {number} max
+ * @param {number} nilaiAngka
+ * @param {number} batasBawah
+ * @param {number} batasAtas
  * @returns {number}
  */
-function clamp(value, min, max) {
-    return Math.min(max, Math.max(min, value));
+function batasiNilai(nilaiAngka, batasBawah, batasAtas) {
+    return Math.min(batasAtas, Math.max(batasBawah, nilaiAngka));
 }
 
 /**
@@ -43,17 +43,17 @@ function clamp(value, min, max) {
  * - Jika ada preferensi tersimpan di localStorage ('true' / 'false'), pakai itu.
  * - Jika belum ada: default ON, namun otomatis OFF bila `prefers-reduced-motion: reduce`.
  *
- * @param {Object} params
+ * @param {Object} paramAwal
  * @returns {boolean}
  */
-export function resolveInitialAutoScroll({ storedValue = null, prefersReducedMotion = false } = {}) {
-    if (storedValue === 'true') {
+export function tentukanGulirOtomatisAwal({ nilaiTersimpan = null, preferensiKurangiGerak = false } = {}) {
+    if (nilaiTersimpan === 'true') {
         return true;
     }
-    if (storedValue === 'false') {
+    if (nilaiTersimpan === 'false') {
         return false;
     }
-    return !Boolean(prefersReducedMotion);
+    return !Boolean(preferensiKurangiGerak);
 }
 
 /**
@@ -61,389 +61,389 @@ export function resolveInitialAutoScroll({ storedValue = null, prefersReducedMot
  *
  * @returns {boolean}
  */
-export function readStoredAutoScroll() {
-    let storedValue = null;
+export function bacaGulirOtomatisTersimpan() {
+    let nilaiTersimpan = null;
     try {
         if (typeof window !== 'undefined' && window.localStorage) {
-            storedValue = window.localStorage.getItem(AUTO_SCROLL_STORAGE_KEY);
+            nilaiTersimpan = window.localStorage.getItem(KUNCI_PENYIMPANAN_GULIR_OTOMATIS);
         }
-    } catch (e) {
-        storedValue = null;
+    } catch (galat) {
+        nilaiTersimpan = null;
     }
 
-    let prefersReducedMotion = false;
+    let preferensiKurangiGerak = false;
     try {
         if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-            prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            preferensiKurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         }
-    } catch (e) {
-        prefersReducedMotion = false;
+    } catch (galat) {
+        preferensiKurangiGerak = false;
     }
 
-    return resolveInitialAutoScroll({ storedValue, prefersReducedMotion });
+    return tentukanGulirOtomatisAwal({ nilaiTersimpan, preferensiKurangiGerak });
 }
 
 /**
  * Menyimpan preferensi Gulir Otomatis ke localStorage.
  *
- * @param {boolean} enabled
+ * @param {boolean} apakahAktif
  */
-export function writeStoredAutoScroll(enabled) {
+export function simpanGulirOtomatis(apakahAktif) {
     try {
         if (typeof window !== 'undefined' && window.localStorage) {
-            window.localStorage.setItem(AUTO_SCROLL_STORAGE_KEY, enabled ? 'true' : 'false');
+            window.localStorage.setItem(KUNCI_PENYIMPANAN_GULIR_OTOMATIS, apakahAktif ? 'true' : 'false');
         }
-    } catch (e) {
+    } catch (galat) {
         // Abaikan bila localStorage diblokir mode privasi browser
     }
 }
 
 /**
- * Menyusun daftar jangkar monotonik `[{ beat, y }, ...]` dari posisi DOM placement chord:
+ * Menyusun daftar anchor monotonik `[{ nilaiBeat, posisiY }, ...]` dari posisi DOM placement chord:
  * - Menggunakan filter suffix-minimum agar satu chord yang beat-nya tidak berurutan terhadap
- *   posisi baris tidak merusak seluruh jangkar berikutnya.
+ *   posisi baris tidak merusak seluruh anchor berikutnya.
  * - Menggabungkan chord pada baris horizontal yang sama (`±8px`) agar gulir halus tanpa stop-and-go.
  *
- * @param {Object} params
- * @returns {Array<{beat: number, y: number}>}
+ * @param {Object} paramAnchor
+ * @returns {Array<{nilaiBeat: number, posisiY: number}>}
  */
-export function buildBeatScrollAnchors({
-    placementPositions = [],
-    yStart = 0,
-    yEnd = 0,
-    readingAnchorY = 0,
-    endScrollBeat = 1,
+export function susunAnchorGulirBeat({
+    daftarPosisiPenempatan = [],
+    posisiYAwal = 0,
+    posisiYAkhir = 0,
+    anchorBacaY = 0,
+    beatAkhirGulir = 1,
 } = {}) {
-    const safeEndBeat = Math.max(1.01, Number(endScrollBeat || 1.01));
-    const anchors = [{ beat: 1, y: yStart }];
+    const beatAkhirAman = Math.max(1.01, Number(beatAkhirGulir || 1.01));
+    const daftarAnchor = [{ nilaiBeat: 1, posisiY: posisiYAwal }];
 
-    if (yEnd <= yStart) {
-        return anchors;
+    if (posisiYAkhir <= posisiYAwal) {
+        return daftarAnchor;
     }
 
-    // Urutkan placement berdasarkan start_beat naik dan hitung rawY ter-clamp
-    const sorted = [...placementPositions]
-        .filter((item) => item && Number.isFinite(Number(item.beat)) && Number.isFinite(Number(item.docTop)))
-        .sort((a, b) => Number(a.beat) - Number(b.beat))
-        .map((item) => ({
-            beat: Number(item.beat),
-            rawY: clamp(Number(item.docTop) - Number(readingAnchorY), yStart, yEnd),
+    // Urutkan placement berdasarkan start_beat naik dan hitung posisiYMentah ter-clamp
+    const daftarTerurut = [...daftarPosisiPenempatan]
+        .filter((itemPosisi) => itemPosisi && Number.isFinite(Number(itemPosisi.nilaiBeat)) && Number.isFinite(Number(itemPosisi.posisiAtasDokumen)))
+        .sort((itemA, itemB) => Number(itemA.nilaiBeat) - Number(itemB.nilaiBeat))
+        .map((itemPosisi) => ({
+            nilaiBeat: Number(itemPosisi.nilaiBeat),
+            posisiYMentah: batasiNilai(Number(itemPosisi.posisiAtasDokumen) - Number(anchorBacaY), posisiYAwal, posisiYAkhir),
         }));
 
-    // Suffix-minimum mencegah satu placement out-of-order melonjak ke bawah dan menelan sisa jangkar
-    const smoothedY = new Array(sorted.length);
-    for (let i = sorted.length - 1; i >= 0; i--) {
-        smoothedY[i] = i === sorted.length - 1
-            ? sorted[i].rawY
-            : Math.min(sorted[i].rawY, smoothedY[i + 1]);
+    // Suffix-minimum mencegah satu placement out-of-order melonjak ke bawah dan menelan sisa anchor
+    const daftarPosisiYHalus = new Array(daftarTerurut.length);
+    for (let indeks = daftarTerurut.length - 1; indeks >= 0; indeks--) {
+        daftarPosisiYHalus[indeks] = indeks === daftarTerurut.length - 1
+            ? daftarTerurut[indeks].posisiYMentah
+            : Math.min(daftarTerurut[indeks].posisiYMentah, daftarPosisiYHalus[indeks + 1]);
     }
 
-    let lastY = yStart;
+    let posisiYTerakhir = posisiYAwal;
 
-    for (let i = 0; i < sorted.length; i++) {
-        const beat = sorted[i].beat;
-        if (beat <= 1 || beat >= safeEndBeat) {
+    for (let indeks = 0; indeks < daftarTerurut.length; indeks++) {
+        const nilaiBeat = daftarTerurut[indeks].nilaiBeat;
+        if (nilaiBeat <= 1 || nilaiBeat >= beatAkhirAman) {
             continue;
         }
 
-        const candidateY = smoothedY[i];
+        const kandidatY = daftarPosisiYHalus[indeks];
 
-        // Hanya tambahkan jangkar baru bila posisi Y benar-benar turun melewati toleransi 1 baris,
+        // Hanya tambahkan anchor baru bila posisi Y benar-benar turun melewati toleransi 1 baris,
         // agar chord pada baris yang sama tidak menciptakan segmen datar (stop-and-go).
-        if (candidateY > lastY + ROW_MERGE_TOLERANCE_PX) {
-            const prevAnchor = anchors[anchors.length - 1];
-            if (beat > prevAnchor.beat) {
-                anchors.push({ beat, y: candidateY });
-                lastY = candidateY;
+        if (kandidatY > posisiYTerakhir + TOLERANSI_GABUNG_BARIS_PX) {
+            const anchorSebelumnya = daftarAnchor[daftarAnchor.length - 1];
+            if (nilaiBeat > anchorSebelumnya.nilaiBeat) {
+                daftarAnchor.push({ nilaiBeat, posisiY: kandidatY });
+                posisiYTerakhir = kandidatY;
             }
         }
     }
 
-    // Pastikan jangkar akhir selalu berakhir di yEnd tepat pada endScrollBeat (atau sebelumnya jika sudah mencapai yEnd)
-    const lastAnchor = anchors[anchors.length - 1];
-    if (lastAnchor.y < yEnd - 0.5) {
-        anchors.push({ beat: safeEndBeat, y: yEnd });
+    // Pastikan anchor akhir selalu berakhir di posisiYAkhir tepat pada beatAkhirGulir (atau sebelumnya jika sudah mencapai posisiYAkhir)
+    const anchorTerakhir = daftarAnchor[daftarAnchor.length - 1];
+    if (anchorTerakhir.posisiY < posisiYAkhir - 0.5) {
+        daftarAnchor.push({ nilaiBeat: beatAkhirAman, posisiY: posisiYAkhir });
     }
 
-    return anchors;
+    return daftarAnchor;
 }
 
 /**
- * Menghitung metrik & tabel jangkar auto-scroll (Opsi C) dengan fallback otomatis ke Opsi B/A:
+ * Menghitung metrik & tabel anchor auto-scroll (Opsi C) dengan fallback otomatis ke Opsi B/A:
  * - Lagu dengan chord + elemen DOM `#placement-{id}`:
- *   - Garis baca (`readingAnchorY`) diselaraskan dengan posisi awal chord pertama agar tidak macet di awal lagu.
- *   - Batas akhir gulir (`yEnd`) dibatasi pada posisi chord beat terakhir (bukan lirik tanpa beat di bawahnya),
+ *   - Garis baca (`anchorBacaY`) diselaraskan dengan posisi awal chord pertama agar tidak macet di awal lagu.
+ *   - Batas akhir gulir (`posisiYAkhir`) dibatasi pada posisi chord beat terakhir (bukan lirik tanpa beat di bawahnya),
  *     sehingga lagu dengan chord parsial tidak melompat liar di akhir.
- *   - Dimulai di Beat 1 (`yStart`) dan berakhir tepat saat chord terakhir selesai dibacakan (`lastChordSpeechEndTime`).
- * - Lagu tanpa chord + backing track: 2 jangkar `[(1, yStart), (1 + endBeat, yEnd)]` (linear penuh).
- * - Metronom kontinyu tanpa chord/backing track: kecepatan konstan `defaultPxPerBeat`.
+ *   - Dimulai di Beat 1 (`posisiYAwal`) dan berakhir tepat saat chord terakhir selesai dibacakan (`waktuAkhirUcapanChordTerakhir`).
+ * - Lagu tanpa chord + backing track: 2 anchor `[(1, posisiYAwal), (1 + beatAkhir, posisiYAkhir)]` (linear penuh).
+ * - Metronom kontinyu tanpa chord/backing track: kecepatan konstan `pikselPerBeatBawaan`.
  *
- * @param {Object} params
+ * @param {Object} paramMetrik
  * @returns {Object}
  */
-export function computeAutoScrollMetrics({
-    sheetTop = 0,
-    sheetBottom = 0,
-    stickyBottom = 0,
-    viewportHeight = 0,
-    scrollHeight = 0,
-    placementPositions = [],
-    clock = {},
-    defaultPxPerBeat = DEFAULT_PX_PER_BEAT,
+export function hitungMetrikGulirOtomatis({
+    atasLembar = 0,
+    bawahLembar = 0,
+    bawahSticky = 0,
+    tinggiViewport = 0,
+    tinggiDokumen = 0,
+    daftarPosisiPenempatan = [],
+    cuplikanJam = {},
+    pikselPerBeatBawaan = PIKSEL_PER_BEAT_BAWAAN,
 } = {}) {
-    const maxScrollY = Math.max(0, Number(scrollHeight) - Number(viewportHeight));
-    const yStart = clamp(Number(sheetTop) - Number(stickyBottom) - 12, 0, maxScrollY);
-    const sheetEndY = clamp(Number(sheetBottom) - Number(viewportHeight) + 24, yStart, maxScrollY);
+    const batasGulirMaks = Math.max(0, Number(tinggiDokumen) - Number(tinggiViewport));
+    const posisiYAwal = batasiNilai(Number(atasLembar) - Number(bawahSticky) - 12, 0, batasGulirMaks);
+    const posisiAkhirLembarY = batasiNilai(Number(bawahLembar) - Number(tinggiViewport) + 24, posisiYAwal, batasGulirMaks);
 
-    const bpm = Math.max(1, Number(clock?.bpm || 80));
-    const beatOneTime = Number(clock?.beatOneTime || 0);
-    const spb = 60.0 / bpm;
+    const nilaiBpm = Math.max(1, Number(cuplikanJam?.nilaiBpm || 80));
+    const waktuBeatSatu = Number(cuplikanJam?.waktuBeatSatu || 0);
+    const detikPerBeat = 60.0 / nilaiBpm;
 
-    const validPlacements = Array.isArray(placementPositions)
-        ? placementPositions
-            .filter((item) => item && Number.isFinite(Number(item.beat)) && Number.isFinite(Number(item.docTop)))
-            .sort((a, b) => Number(a.beat) - Number(b.beat))
+    const daftarPenempatanValid = Array.isArray(daftarPosisiPenempatan)
+        ? daftarPosisiPenempatan
+            .filter((itemPosisi) => itemPosisi && Number.isFinite(Number(itemPosisi.nilaiBeat)) && Number.isFinite(Number(itemPosisi.posisiAtasDokumen)))
+            .sort((itemA, itemB) => Number(itemA.nilaiBeat) - Number(itemB.nilaiBeat))
         : [];
 
-    const visibleHeight = Math.max(120, Number(viewportHeight) - Number(stickyBottom));
-    const defaultReadingBand = clamp(visibleHeight * 0.22, 32, 120);
-    let readingAnchorY = Number(stickyBottom) + defaultReadingBand;
+    const tinggiTerlihat = Math.max(120, Number(tinggiViewport) - Number(bawahSticky));
+    const zonaBacaBawaan = batasiNilai(tinggiTerlihat * 0.22, 32, 120);
+    let anchorBacaY = Number(bawahSticky) + zonaBacaBawaan;
 
-    // Selaraskan readingAnchorY dengan posisi awal chord pertama di layar saat scrollY = yStart
+    // Selaraskan anchorBacaY dengan posisi awal chord pertama di layar saat scrollY = posisiYAwal
     // agar transisi dari baris 1 ke baris 2 langsung mulus tanpa perlambatan awal.
-    if (clock?.hasChords && validPlacements.length > 0) {
-        const firstChordViewportY = Number(validPlacements[0].docTop) - yStart;
-        const minReadingY = Number(stickyBottom) + 24;
-        const maxReadingY = Number(stickyBottom) + Math.min(120, Math.max(48, visibleHeight * 0.28));
-        readingAnchorY = clamp(firstChordViewportY, minReadingY, maxReadingY);
+    if (cuplikanJam?.adaChord && daftarPenempatanValid.length > 0) {
+        const posisiYChordPertama = Number(daftarPenempatanValid[0].posisiAtasDokumen) - posisiYAwal;
+        const batasBacaMinY = Number(bawahSticky) + 24;
+        const batasBacaMaksY = Number(bawahSticky) + Math.min(120, Math.max(48, tinggiTerlihat * 0.28));
+        anchorBacaY = batasiNilai(posisiYChordPertama, batasBacaMinY, batasBacaMaksY);
     }
 
-    // Untuk lagu ber-chord, akhiri target gulir di posisi chord beat terakhir (ter-clamp ke sheetEndY)
+    // Untuk lagu ber-chord, akhiri target gulir di posisi chord beat terakhir (ter-clamp ke posisiAkhirLembarY)
     // agar lagu yang hanya sebagian barisnya diberi beat tidak melompat melewati lirik tanpa beat di bawahnya.
-    let yEnd = sheetEndY;
-    if (clock?.hasChords && validPlacements.length > 0) {
-        const lastChordDocTop = Number(validPlacements[validPlacements.length - 1].docTop);
-        const lastChordTargetY = clamp(lastChordDocTop - readingAnchorY, yStart, sheetEndY);
-        yEnd = lastChordTargetY;
+    let posisiYAkhir = posisiAkhirLembarY;
+    if (cuplikanJam?.adaChord && daftarPenempatanValid.length > 0) {
+        const posisiAtasChordTerakhir = Number(daftarPenempatanValid[daftarPenempatanValid.length - 1].posisiAtasDokumen);
+        const targetYChordTerakhir = batasiNilai(posisiAtasChordTerakhir - anchorBacaY, posisiYAwal, posisiAkhirLembarY);
+        posisiYAkhir = targetYChordTerakhir;
     }
 
-    const totalDistance = Math.max(0, yEnd - yStart);
+    const jarakTotalGulir = Math.max(0, posisiYAkhir - posisiYAwal);
 
-    if (totalDistance <= 0) {
+    if (jarakTotalGulir <= 0) {
         return {
-            canScroll: false,
-            needsInitialAlign: yStart > 0 && Number(sheetBottom) > Number(viewportHeight),
-            yStart,
-            yEnd,
-            totalDistance: 0,
-            readingAnchorY,
-            totalScrollBeats: 0,
-            targetEndTime: beatOneTime,
-            anchors: [{ beat: 1, y: yStart }],
+            bisaDigulir: false,
+            perluPenyelarasanAwal: posisiYAwal > 0 && Number(bawahLembar) > Number(tinggiViewport),
+            posisiYAwal,
+            posisiYAkhir,
+            jarakTotalGulir: 0,
+            anchorBacaY,
+            totalBeatGulir: 0,
+            waktuTargetAkhir: waktuBeatSatu,
+            daftarAnchor: [{ nilaiBeat: 1, posisiY: posisiYAwal }],
         };
     }
 
-    let totalScrollBeats = 0;
-    let targetEndTime = beatOneTime;
+    let totalBeatGulir = 0;
+    let waktuTargetAkhir = waktuBeatSatu;
 
-    if (clock?.hasChords) {
-        const speechEnd = Number(clock.lastChordSpeechEndTime);
-        const songEnd = Number(clock.songEndTime);
+    if (cuplikanJam?.adaChord) {
+        const akhirUcapan = Number(cuplikanJam.waktuAkhirUcapanChordTerakhir);
+        const akhirLagu = Number(cuplikanJam.waktuSelesaiLagu);
 
-        if (Number.isFinite(speechEnd) && speechEnd > beatOneTime) {
-            targetEndTime = speechEnd;
-        } else if (Number.isFinite(songEnd) && songEnd > beatOneTime) {
-            targetEndTime = songEnd;
+        if (Number.isFinite(akhirUcapan) && akhirUcapan > waktuBeatSatu) {
+            waktuTargetAkhir = akhirUcapan;
+        } else if (Number.isFinite(akhirLagu) && akhirLagu > waktuBeatSatu) {
+            waktuTargetAkhir = akhirLagu;
         } else {
-            const fallbackBeats = Math.max(1, Number(clock.endBeat || 1));
-            targetEndTime = beatOneTime + fallbackBeats * spb;
+            const beatCadangan = Math.max(1, Number(cuplikanJam.beatAkhir || 1));
+            waktuTargetAkhir = waktuBeatSatu + beatCadangan * detikPerBeat;
         }
 
-        totalScrollBeats = Math.max(0.01, (targetEndTime - beatOneTime) * (bpm / 60.0));
-    } else if (!clock?.isContinuousMetronome) {
-        totalScrollBeats = Math.max(1, Number(clock?.endBeat || 1));
-        targetEndTime = beatOneTime + totalScrollBeats * spb;
+        totalBeatGulir = Math.max(0.01, (waktuTargetAkhir - waktuBeatSatu) * (nilaiBpm / 60.0));
+    } else if (!cuplikanJam?.apakahMetronomKontinyu) {
+        totalBeatGulir = Math.max(1, Number(cuplikanJam?.beatAkhir || 1));
+        waktuTargetAkhir = waktuBeatSatu + totalBeatGulir * detikPerBeat;
     } else {
-        const pxPerBeat = Math.max(1, Number(defaultPxPerBeat || DEFAULT_PX_PER_BEAT));
-        totalScrollBeats = totalDistance / pxPerBeat;
-        targetEndTime = beatOneTime + totalScrollBeats * spb;
+        const pikselPerBeat = Math.max(1, Number(pikselPerBeatBawaan || PIKSEL_PER_BEAT_BAWAAN));
+        totalBeatGulir = jarakTotalGulir / pikselPerBeat;
+        waktuTargetAkhir = waktuBeatSatu + totalBeatGulir * detikPerBeat;
     }
 
-    const endScrollBeat = 1 + totalScrollBeats;
-    const anchors = buildBeatScrollAnchors({
-        placementPositions: clock?.hasChords ? validPlacements : [],
-        yStart,
-        yEnd,
-        readingAnchorY,
-        endScrollBeat,
+    const beatAkhirGulir = 1 + totalBeatGulir;
+    const daftarAnchor = susunAnchorGulirBeat({
+        daftarPosisiPenempatan: cuplikanJam?.adaChord ? daftarPenempatanValid : [],
+        posisiYAwal,
+        posisiYAkhir,
+        anchorBacaY,
+        beatAkhirGulir,
     });
 
     return {
-        canScroll: anchors.length >= 2,
-        needsInitialAlign: yStart > 0 && Number(sheetBottom) > Number(viewportHeight),
-        yStart,
-        yEnd,
-        totalDistance,
-        readingAnchorY,
-        totalScrollBeats,
-        targetEndTime,
-        anchors,
+        bisaDigulir: daftarAnchor.length >= 2,
+        perluPenyelarasanAwal: posisiYAwal > 0 && Number(bawahLembar) > Number(tinggiViewport),
+        posisiYAwal,
+        posisiYAkhir,
+        jarakTotalGulir,
+        anchorBacaY,
+        totalBeatGulir,
+        waktuTargetAkhir,
+        daftarAnchor,
     };
 }
 
 /**
  * Menghitung posisi gulir Y pada frame saat ini menggunakan interpolasi linear
- * di antara dua jangkar `(beat_i, y_i)` dan `(beat_{i+1}, y_{i+1})`.
- * Selama pre-roll (`currentTime < beatOneTime`), mengembalikan `yStart` tanpa pergerakan.
+ * di antara dua anchor `(beat_i, y_i)` dan `(beat_{i+1}, y_{i+1})`.
+ * Selama pre-roll (`waktuSaatIni < waktuBeatSatu`), mengembalikan `posisiYAwal` tanpa pergerakan.
  *
- * @param {Object} params
+ * @param {Object} paramInterpolasi
  * @returns {Object}
  */
-export function computeAnchoredScrollY({
-    currentTime = 0,
-    beatOneTime = 0,
-    bpm = 80,
-    anchors = [],
+export function hitungPosisiYGulirAnchor({
+    waktuSaatIni = 0,
+    waktuBeatSatu = 0,
+    nilaiBpm = 80,
+    daftarAnchor = [],
 } = {}) {
-    if (!Array.isArray(anchors) || anchors.length === 0) {
-        return { elapsedSec: 0, elapsedBeats: 0, currentBeat: 1, targetY: 0, reachedEnd: true };
+    if (!Array.isArray(daftarAnchor) || daftarAnchor.length === 0) {
+        return { waktuBerlaluDetik: 0, beatBerlalu: 0, beatSaatIni: 1, targetPosisiY: 0, sudahMencapaiAkhir: true };
     }
 
-    const first = anchors[0];
-    const last = anchors[anchors.length - 1];
-    const elapsedSec = Math.max(0, Number(currentTime) - Number(beatOneTime));
-    const safeBpm = Math.max(1, Number(bpm || 80));
-    const elapsedBeats = elapsedSec * (safeBpm / 60.0);
-    const currentBeat = 1 + elapsedBeats;
+    const anchorPertama = daftarAnchor[0];
+    const anchorTerakhir = daftarAnchor[daftarAnchor.length - 1];
+    const waktuBerlaluDetik = Math.max(0, Number(waktuSaatIni) - Number(waktuBeatSatu));
+    const bpmAman = Math.max(1, Number(nilaiBpm || 80));
+    const beatBerlalu = waktuBerlaluDetik * (bpmAman / 60.0);
+    const beatSaatIni = 1 + beatBerlalu;
 
-    if (anchors.length === 1 || currentBeat <= first.beat) {
+    if (daftarAnchor.length === 1 || beatSaatIni <= anchorPertama.nilaiBeat) {
         return {
-            elapsedSec,
-            elapsedBeats,
-            currentBeat,
-            targetY: first.y,
-            reachedEnd: anchors.length === 1,
+            waktuBerlaluDetik,
+            beatBerlalu,
+            beatSaatIni,
+            targetPosisiY: anchorPertama.posisiY,
+            sudahMencapaiAkhir: daftarAnchor.length === 1,
         };
     }
 
-    if (currentBeat >= last.beat) {
+    if (beatSaatIni >= anchorTerakhir.nilaiBeat) {
         return {
-            elapsedSec,
-            elapsedBeats,
-            currentBeat,
-            targetY: last.y,
-            reachedEnd: true,
+            waktuBerlaluDetik,
+            beatBerlalu,
+            beatSaatIni,
+            targetPosisiY: anchorTerakhir.posisiY,
+            sudahMencapaiAkhir: true,
         };
     }
 
-    for (let i = 0; i < anchors.length - 1; i++) {
-        const a = anchors[i];
-        const b = anchors[i + 1];
-        if (currentBeat >= a.beat && currentBeat <= b.beat) {
-            const beatSpan = Math.max(1e-6, b.beat - a.beat);
-            const ratio = (currentBeat - a.beat) / beatSpan;
-            const targetY = a.y + ratio * (b.y - a.y);
-            const reachedEnd = targetY >= last.y - 0.001 && i === anchors.length - 2;
+    for (let indeks = 0; indeks < daftarAnchor.length - 1; indeks++) {
+        const anchorA = daftarAnchor[indeks];
+        const anchorB = daftarAnchor[indeks + 1];
+        if (beatSaatIni >= anchorA.nilaiBeat && beatSaatIni <= anchorB.nilaiBeat) {
+            const rentangBeat = Math.max(1e-6, anchorB.nilaiBeat - anchorA.nilaiBeat);
+            const rasioProgres = (beatSaatIni - anchorA.nilaiBeat) / rentangBeat;
+            const targetPosisiY = anchorA.posisiY + rasioProgres * (anchorB.posisiY - anchorA.posisiY);
+            const sudahMencapaiAkhir = targetPosisiY >= anchorTerakhir.posisiY - 0.001 && indeks === daftarAnchor.length - 2;
 
             return {
-                elapsedSec,
-                elapsedBeats,
-                currentBeat,
-                targetY,
-                reachedEnd,
+                waktuBerlaluDetik,
+                beatBerlalu,
+                beatSaatIni,
+                targetPosisiY,
+                sudahMencapaiAkhir,
             };
         }
     }
 
     return {
-        elapsedSec,
-        elapsedBeats,
-        currentBeat,
-        targetY: last.y,
-        reachedEnd: true,
+        waktuBerlaluDetik,
+        beatBerlalu,
+        beatSaatIni,
+        targetPosisiY: anchorTerakhir.posisiY,
+        sudahMencapaiAkhir: true,
     };
 }
 
 /**
  * Pengendali Auto-Scroll berbasis `requestAnimationFrame` yang membaca jam
- * `AudioContext.currentTime` secara pasif dari `AudioEngine.getClockSnapshot()`.
+ * `AudioContext.currentTime` secara pasif dari `MesinAudio.ambilCuplikanJam()`.
  */
-export class AutoScrollController {
-    constructor({ getClock, getTapeDeckEl, getChordSheetEl } = {}) {
-        this.getClock = getClock;
-        this.getTapeDeckEl = getTapeDeckEl;
-        this.getChordSheetEl = getChordSheetEl;
+export class PengendaliGulirOtomatis {
+    constructor({ ambilJam, ambilElemenTapeDeck, ambilElemenLembarChord } = {}) {
+        this.ambilJam = ambilJam;
+        this.ambilElemenTapeDeck = ambilElemenTapeDeck;
+        this.ambilElemenLembarChord = ambilElemenLembarChord;
 
-        this.isActive = false;
-        this.isApplyingScroll = false;
-        this.rafId = null;
-        this.resizeTimer = null;
-        this.metrics = null;
-        this.layoutCache = null;
-        this.lastBeatOneTime = null;
-        this.lastSpeechEndTime = null;
-        this.lastProgrammaticY = 0;
+        this.sedangAktif = false;
+        this.sedangMenerapkanGulir = false;
+        this.idFrameAnimasi = null;
+        this.timerUbahUkuran = null;
+        this.metrikGulir = null;
+        this.cacheTataLetak = null;
+        this.waktuBeatSatuTerakhir = null;
+        this.waktuAkhirUcapanTerakhir = null;
+        this.posisiYProgramatikTerakhir = 0;
 
-        this.boundOnManualInput = this.handleManualInput.bind(this);
-        this.boundOnKeyDown = this.handleKeyDown.bind(this);
-        this.boundOnWindowScroll = this.handleWindowScroll.bind(this);
-        this.boundOnResize = this.handleResize.bind(this);
+        this.penanganInputManual = this.tanganiInputManual.bind(this);
+        this.penanganTombolKeyboard = this.tanganiTombolKeyboard.bind(this);
+        this.penanganGulirJendela = this.tanganiGulirJendela.bind(this);
+        this.penanganUbahUkuran = this.tanganiUbahUkuran.bind(this);
     }
 
     /**
      * Mengukur posisi vertikal chord sheet, tinggi sticky Tape Deck, dan posisi DOM
      * setiap `#placement-{id}` sekali saja di luar rAF (bebas layout thrashing).
-     * Memakai `document.documentElement.clientHeight` agar `maxScrollY` identik dengan batas gulir browser.
+     * Memakai `document.documentElement.clientHeight` agar `batasGulirMaks` identik dengan batas gulir browser.
      *
-     * @param {Object|null} clock
+     * @param {Object|null} cuplikanJam
      * @returns {Object|null}
      */
-    measureLayout(clock) {
+    ukurTataLetak(cuplikanJam) {
         if (typeof window === 'undefined' || typeof document === 'undefined') {
             return null;
         }
 
-        const chordSheetEl = this.getChordSheetEl ? this.getChordSheetEl() : null;
-        if (!chordSheetEl) {
+        const elemenLembarChord = this.ambilElemenLembarChord ? this.ambilElemenLembarChord() : null;
+        if (!elemenLembarChord) {
             return null;
         }
 
-        const tapeDeckEl = this.getTapeDeckEl ? this.getTapeDeckEl() : null;
-        let stickyBottom = 0;
-        if (tapeDeckEl) {
-            const computedTop = parseFloat(window.getComputedStyle(tapeDeckEl).top);
-            if (Number.isFinite(computedTop)) {
-                stickyBottom = computedTop + tapeDeckEl.offsetHeight;
+        const elemenTapeDeck = this.ambilElemenTapeDeck ? this.ambilElemenTapeDeck() : null;
+        let bawahSticky = 0;
+        if (elemenTapeDeck) {
+            const posisiAtasTerhitung = parseFloat(window.getComputedStyle(elemenTapeDeck).top);
+            if (Number.isFinite(posisiAtasTerhitung)) {
+                bawahSticky = posisiAtasTerhitung + elemenTapeDeck.offsetHeight;
             } else {
-                stickyBottom = Math.max(0, tapeDeckEl.getBoundingClientRect().bottom);
+                bawahSticky = Math.max(0, elemenTapeDeck.getBoundingClientRect().bottom);
             }
         }
 
-        const sheetRect = chordSheetEl.getBoundingClientRect();
-        const scrollY = window.scrollY || window.pageYOffset || 0;
-        const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
-        const scrollHeight = document.documentElement.scrollHeight;
+        const kotakLembar = elemenLembarChord.getBoundingClientRect();
+        const posisiGulirY = window.scrollY || window.pageYOffset || 0;
+        const tinggiViewport = document.documentElement.clientHeight || window.innerHeight;
+        const tinggiDokumen = document.documentElement.scrollHeight;
 
-        const placementPositions = [];
-        const chordAnchors = Array.isArray(clock?.chordAnchors) ? clock.chordAnchors : [];
-        for (const item of chordAnchors) {
-            const el = document.getElementById(`placement-${item.placementId}`);
-            if (el) {
-                const rect = el.getBoundingClientRect();
-                placementPositions.push({
-                    beat: item.start_beat,
-                    docTop: rect.top + scrollY,
+        const daftarPosisiPenempatan = [];
+        const daftarAnchorChord = Array.isArray(cuplikanJam?.daftarAnchorChord) ? cuplikanJam.daftarAnchorChord : [];
+        for (const itemAnchor of daftarAnchorChord) {
+            const elemenPenempatan = document.getElementById(`placement-${itemAnchor.idPenempatan}`);
+            if (elemenPenempatan) {
+                const kotakPenempatan = elemenPenempatan.getBoundingClientRect();
+                daftarPosisiPenempatan.push({
+                    nilaiBeat: itemAnchor.start_beat,
+                    posisiAtasDokumen: kotakPenempatan.top + posisiGulirY,
                 });
             }
         }
 
         return {
-            sheetTop: sheetRect.top + scrollY,
-            sheetBottom: sheetRect.bottom + scrollY,
-            stickyBottom,
-            viewportHeight,
-            scrollHeight,
-            placementPositions,
+            atasLembar: kotakLembar.top + posisiGulirY,
+            bawahLembar: kotakLembar.bottom + posisiGulirY,
+            bawahSticky,
+            tinggiViewport,
+            tinggiDokumen,
+            daftarPosisiPenempatan,
         };
     }
 
@@ -451,201 +451,201 @@ export class AutoScrollController {
      * Memulai sesi auto-scroll: pindah ke awal chord sheet saat pre-roll,
      * tahan hingga Beat 1, lalu gulir halus antar-baris chord hingga chord terakhir selesai dibacakan.
      */
-    start() {
-        this.stop();
+    mulai() {
+        this.hentikan();
 
-        const clock = this.getClock ? this.getClock() : null;
-        if (!clock || !clock.isPlaying) {
+        const cuplikanJam = this.ambilJam ? this.ambilJam() : null;
+        if (!cuplikanJam || !cuplikanJam.sedangMemutar) {
             return;
         }
 
-        const layout = this.measureLayout(clock);
-        if (!layout) {
+        const tataLetak = this.ukurTataLetak(cuplikanJam);
+        if (!tataLetak) {
             return;
         }
 
-        const metrics = computeAutoScrollMetrics({ ...layout, clock });
-        this.layoutCache = layout;
-        this.metrics = metrics;
-        this.lastBeatOneTime = clock.beatOneTime;
-        this.lastSpeechEndTime = clock.lastChordSpeechEndTime;
+        const metrikGulir = hitungMetrikGulirOtomatis({ ...tataLetak, cuplikanJam });
+        this.cacheTataLetak = tataLetak;
+        this.metrikGulir = metrikGulir;
+        this.waktuBeatSatuTerakhir = cuplikanJam.waktuBeatSatu;
+        this.waktuAkhirUcapanTerakhir = cuplikanJam.waktuAkhirUcapanChordTerakhir;
 
-        if (!metrics.canScroll) {
+        if (!metrikGulir.bisaDigulir) {
             // Untuk lagu pendek-sedang yang terpotong di bawah viewport saat scrollY = 0,
-            // tetap sejajarkan ke yStart saat pre-roll agar seluruh chord sheet tampil penuh.
-            if (metrics.needsInitialAlign) {
-                this.scrollProgrammaticallyTo(metrics.yStart);
+            // tetap sejajarkan ke posisiYAwal saat pre-roll agar seluruh chord sheet tampil penuh.
+            if (metrikGulir.perluPenyelarasanAwal) {
+                this.gulirProgramatikKe(metrikGulir.posisiYAwal);
             }
             return;
         }
 
-        this.isActive = true;
-        this.scrollProgrammaticallyTo(metrics.yStart);
-        this.attachListeners();
-        this.rafId = window.requestAnimationFrame(() => this.tick());
+        this.sedangAktif = true;
+        this.gulirProgramatikKe(metrikGulir.posisiYAwal);
+        this.pasangPendengar();
+        this.idFrameAnimasi = window.requestAnimationFrame(() => this.langkahAnimasi());
     }
 
     /**
      * Menghentikan loop auto-scroll dan melepaskan listener tanpa mengubah posisi scroll.
      */
-    stop() {
-        this.isActive = false;
+    hentikan() {
+        this.sedangAktif = false;
 
-        if (this.rafId !== null) {
-            window.cancelAnimationFrame(this.rafId);
-            this.rafId = null;
+        if (this.idFrameAnimasi !== null) {
+            window.cancelAnimationFrame(this.idFrameAnimasi);
+            this.idFrameAnimasi = null;
         }
 
-        if (this.resizeTimer !== null) {
-            clearTimeout(this.resizeTimer);
-            this.resizeTimer = null;
+        if (this.timerUbahUkuran !== null) {
+            clearTimeout(this.timerUbahUkuran);
+            this.timerUbahUkuran = null;
         }
 
-        this.detachListeners();
+        this.lepasPendengar();
     }
 
-    destroy() {
-        this.stop();
+    hancurkan() {
+        this.hentikan();
     }
 
     /**
      * Memindahkan scroll secara programatik lalu membaca kembali `window.scrollY` aktual
      * agar pembulatan DPI / batas clamp browser tidak pernah salah terdeteksi sebagai gulir manual.
      *
-     * @param {number} targetY
+     * @param {number} targetPosisiY
      */
-    scrollProgrammaticallyTo(targetY) {
-        this.isApplyingScroll = true;
+    gulirProgramatikKe(targetPosisiY) {
+        this.sedangMenerapkanGulir = true;
         try {
-            window.scrollTo({ top: targetY, behavior: 'instant' });
-            this.lastProgrammaticY = window.scrollY || window.pageYOffset || 0;
+            window.scrollTo({ top: targetPosisiY, behavior: 'instant' });
+            this.posisiYProgramatikTerakhir = window.scrollY || window.pageYOffset || 0;
         } finally {
-            this.isApplyingScroll = false;
+            this.sedangMenerapkanGulir = false;
         }
     }
 
-    tick() {
-        if (!this.isActive) {
+    langkahAnimasi() {
+        if (!this.sedangAktif) {
             return;
         }
 
-        const clock = this.getClock ? this.getClock() : null;
-        if (!clock || !clock.isPlaying || !this.metrics) {
-            this.stop();
+        const cuplikanJam = this.ambilJam ? this.ambilJam() : null;
+        if (!cuplikanJam || !cuplikanJam.sedangMemutar || !this.metrikGulir) {
+            this.hentikan();
             return;
         }
 
-        const currentScrollY = window.scrollY || window.pageYOffset || 0;
-        if (Math.abs(currentScrollY - this.lastProgrammaticY) > MANUAL_SCROLL_TOLERANCE_PX) {
-            this.stop();
+        const posisiGulirSaatIni = window.scrollY || window.pageYOffset || 0;
+        if (Math.abs(posisiGulirSaatIni - this.posisiYProgramatikTerakhir) > TOLERANSI_GULIR_MANUAL_PX) {
+            this.hentikan();
             return;
         }
 
         // Kalibrasi ulang metrik ringan bila offset berubah live tanpa reflow DOM
         if (
-            this.layoutCache &&
-            (clock.beatOneTime !== this.lastBeatOneTime || clock.lastChordSpeechEndTime !== this.lastSpeechEndTime)
+            this.cacheTataLetak &&
+            (cuplikanJam.waktuBeatSatu !== this.waktuBeatSatuTerakhir || cuplikanJam.waktuAkhirUcapanChordTerakhir !== this.waktuAkhirUcapanTerakhir)
         ) {
-            this.metrics = computeAutoScrollMetrics({ ...this.layoutCache, clock });
-            this.lastBeatOneTime = clock.beatOneTime;
-            this.lastSpeechEndTime = clock.lastChordSpeechEndTime;
-            if (!this.metrics.canScroll) {
-                this.stop();
+            this.metrikGulir = hitungMetrikGulirOtomatis({ ...this.cacheTataLetak, cuplikanJam });
+            this.waktuBeatSatuTerakhir = cuplikanJam.waktuBeatSatu;
+            this.waktuAkhirUcapanTerakhir = cuplikanJam.waktuAkhirUcapanChordTerakhir;
+            if (!this.metrikGulir.bisaDigulir) {
+                this.hentikan();
                 return;
             }
         }
 
-        const { targetY, reachedEnd } = computeAnchoredScrollY({
-            currentTime: clock.currentTime,
-            beatOneTime: clock.beatOneTime,
-            bpm: clock.bpm,
-            anchors: this.metrics.anchors,
+        const { targetPosisiY, sudahMencapaiAkhir } = hitungPosisiYGulirAnchor({
+            waktuSaatIni: cuplikanJam.waktuSaatIni,
+            waktuBeatSatu: cuplikanJam.waktuBeatSatu,
+            nilaiBpm: cuplikanJam.nilaiBpm,
+            daftarAnchor: this.metrikGulir.daftarAnchor,
         });
 
-        if (Math.abs(targetY - currentScrollY) >= SCROLL_EPSILON_PX) {
-            this.scrollProgrammaticallyTo(targetY);
+        if (Math.abs(targetPosisiY - posisiGulirSaatIni) >= EPSILON_GULIR_PX) {
+            this.gulirProgramatikKe(targetPosisiY);
         }
 
-        if (reachedEnd) {
-            this.stop();
+        if (sudahMencapaiAkhir) {
+            this.hentikan();
             return;
         }
 
-        this.rafId = window.requestAnimationFrame(() => this.tick());
+        this.idFrameAnimasi = window.requestAnimationFrame(() => this.langkahAnimasi());
     }
 
-    attachListeners() {
-        window.addEventListener('wheel', this.boundOnManualInput, { passive: true });
-        window.addEventListener('touchstart', this.boundOnManualInput, { passive: true });
-        window.addEventListener('keydown', this.boundOnKeyDown, { passive: true });
-        window.addEventListener('scroll', this.boundOnWindowScroll, { passive: true });
-        window.addEventListener('resize', this.boundOnResize, { passive: true });
+    pasangPendengar() {
+        window.addEventListener('wheel', this.penanganInputManual, { passive: true });
+        window.addEventListener('touchstart', this.penanganInputManual, { passive: true });
+        window.addEventListener('keydown', this.penanganTombolKeyboard, { passive: true });
+        window.addEventListener('scroll', this.penanganGulirJendela, { passive: true });
+        window.addEventListener('resize', this.penanganUbahUkuran, { passive: true });
     }
 
-    detachListeners() {
+    lepasPendengar() {
         if (typeof window === 'undefined') {
             return;
         }
-        window.removeEventListener('wheel', this.boundOnManualInput);
-        window.removeEventListener('touchstart', this.boundOnManualInput);
-        window.removeEventListener('keydown', this.boundOnKeyDown);
-        window.removeEventListener('scroll', this.boundOnWindowScroll);
-        window.removeEventListener('resize', this.boundOnResize);
+        window.removeEventListener('wheel', this.penanganInputManual);
+        window.removeEventListener('touchstart', this.penanganInputManual);
+        window.removeEventListener('keydown', this.penanganTombolKeyboard);
+        window.removeEventListener('scroll', this.penanganGulirJendela);
+        window.removeEventListener('resize', this.penanganUbahUkuran);
     }
 
-    handleManualInput() {
-        if (!this.isActive) {
+    tanganiInputManual() {
+        if (!this.sedangAktif) {
             return;
         }
-        this.stop();
+        this.hentikan();
     }
 
-    handleKeyDown(event) {
-        if (!this.isActive || !MANUAL_SCROLL_KEYS.has(event.key)) {
+    tanganiTombolKeyboard(acaraKeyboard) {
+        if (!this.sedangAktif || !TOMBOL_GULIR_MANUAL.has(acaraKeyboard.key)) {
             return;
         }
-        const tag = event.target?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        const namaTag = acaraKeyboard.target?.tagName;
+        if (namaTag === 'INPUT' || namaTag === 'TEXTAREA' || namaTag === 'SELECT') {
             return;
         }
-        this.stop();
+        this.hentikan();
     }
 
-    handleWindowScroll() {
-        if (!this.isActive || this.isApplyingScroll) {
+    tanganiGulirJendela() {
+        if (!this.sedangAktif || this.sedangMenerapkanGulir) {
             return;
         }
-        const currentScrollY = window.scrollY || window.pageYOffset || 0;
-        const delta = Math.abs(currentScrollY - this.lastProgrammaticY);
+        const posisiGulirSaatIni = window.scrollY || window.pageYOffset || 0;
+        const selisihPosisi = Math.abs(posisiGulirSaatIni - this.posisiYProgramatikTerakhir);
 
-        if (delta > MANUAL_SCROLL_TOLERANCE_PX) {
-            this.stop();
+        if (selisihPosisi > TOLERANSI_GULIR_MANUAL_PX) {
+            this.hentikan();
         }
     }
 
-    handleResize() {
-        if (!this.isActive) {
+    tanganiUbahUkuran() {
+        if (!this.sedangAktif) {
             return;
         }
-        if (this.resizeTimer !== null) {
-            clearTimeout(this.resizeTimer);
+        if (this.timerUbahUkuran !== null) {
+            clearTimeout(this.timerUbahUkuran);
         }
-        this.resizeTimer = setTimeout(() => {
-            this.resizeTimer = null;
-            if (!this.isActive) {
+        this.timerUbahUkuran = setTimeout(() => {
+            this.timerUbahUkuran = null;
+            if (!this.sedangAktif) {
                 return;
             }
-            const clock = this.getClock ? this.getClock() : null;
-            const layout = this.measureLayout(clock);
-            if (!clock || !clock.isPlaying || !layout) {
+            const cuplikanJam = this.ambilJam ? this.ambilJam() : null;
+            const tataLetak = this.ukurTataLetak(cuplikanJam);
+            if (!cuplikanJam || !cuplikanJam.sedangMemutar || !tataLetak) {
                 return;
             }
-            this.layoutCache = layout;
-            this.metrics = computeAutoScrollMetrics({ ...layout, clock });
-            this.lastProgrammaticY = window.scrollY || window.pageYOffset || 0;
-            if (!this.metrics.canScroll) {
-                this.stop();
+            this.cacheTataLetak = tataLetak;
+            this.metrikGulir = hitungMetrikGulirOtomatis({ ...tataLetak, cuplikanJam });
+            this.posisiYProgramatikTerakhir = window.scrollY || window.pageYOffset || 0;
+            if (!this.metrikGulir.bisaDigulir) {
+                this.hentikan();
             }
-        }, RESIZE_DEBOUNCE_MS);
+        }, JEDA_UBAH_UKURAN_MS);
     }
 }

@@ -1,7 +1,7 @@
 <?php
 
 it('returns a successful response', function () {
-    $response = $this->get('/');
+    $respons = $this->get('/');
 
-    $response->assertStatus(200);
+    $respons->assertStatus(200);
 });

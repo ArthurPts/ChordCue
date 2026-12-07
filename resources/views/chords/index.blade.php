@@ -11,11 +11,11 @@
 
     <div
         x-data="{
-            showCreateModal: false,
-            showEditModal: false,
-            selectedChord: @js($jsonChordAwal),
-            selectChord(chord) {
-                this.selectedChord = chord;
+            tampilModalTambah: false,
+            tampilModalEdit: false,
+            chordTerpilih: @js($jsonChordAwal),
+            pilihChord(itemChord) {
+                this.chordTerpilih = itemChord;
             }
         }"
         class="min-h-screen py-24 sm:py-32 pb-[88px] sm:pb-[88px] mb-24"
@@ -87,7 +87,7 @@
                     @if ($apakahAdmin)
                         <button
                             type="button"
-                            @click="showCreateModal = true"
+                            @click="tampilModalTambah = true"
                             class="h-[40px] px-16 bg-accent hover:bg-accent-hover text-[#080C14] rounded-sm text-xs sm:text-sm font-bold flex items-center gap-6 shrink-0 transition-all shadow-sm cursor-pointer whitespace-nowrap"
                         >
                             <x-icon name="plus" class="w-4 h-4" />
@@ -147,14 +147,14 @@
                             <div>
                                 <h2
                                     class="text-[36px] sm:text-[44px] font-extrabold text-ink tracking-tight font-mono leading-none"
-                                    x-text="selectedChord ? selectedChord.name : '—'"
+                                    x-text="chordTerpilih ? chordTerpilih.name : '—'"
                                 >
                                     {{ $chordTerpilih?->name ?? '—' }}
                                 </h2>
                                 <p
                                     class="text-xs sm:text-sm text-ink-secondary mt-4 font-normal"
-                                    x-show="selectedChord && selectedChord.pronunciation"
-                                    x-text="selectedChord ? selectedChord.pronunciation : ''"
+                                    x-show="chordTerpilih && chordTerpilih.pronunciation"
+                                    x-text="chordTerpilih ? chordTerpilih.pronunciation : ''"
                                 >
                                     {{ $chordTerpilih?->pronunciation }}
                                 </p>
@@ -162,10 +162,10 @@
 
                             {{-- Admin Edit Button --}}
                             @if ($apakahAdmin)
-                                <template x-if="selectedChord">
+                                <template x-if="chordTerpilih">
                                     <button
                                         type="button"
-                                        @click="showEditModal = true"
+                                        @click="tampilModalEdit = true"
                                         class="h-[36px] px-16 bg-surface-2 hover:bg-surface-3 border border-subtle text-ink rounded-sm text-xs font-semibold transition-colors flex items-center justify-center shrink-0 cursor-pointer shadow-sm"
                                     >
                                         Edit
@@ -176,18 +176,18 @@
 
                         {{-- Big Diagram Container (Dark Studio Surface) --}}
                         <div class="bg-white border border-subtle/80 rounded-md p-16 sm:p-20 flex flex-col items-center justify-center min-h-[260px] sm:min-h-[300px] overflow-hidden">
-                            <template x-if="selectedChord">
+                            <template x-if="chordTerpilih">
                                 <div class="w-full flex flex-col items-center justify-center">
                                     <img
-                                        :src="selectedChord.diagram_url || '{{ asset('storage/diagrams/No_Image_Available.jpg') }}'"
-                                        :alt="selectedChord.name"
+                                        :src="chordTerpilih.diagram_url || '{{ asset('storage/diagrams/No_Image_Available.jpg') }}'"
+                                        :alt="chordTerpilih.name"
                                         class="max-h-[240px] max-w-full object-contain opacity-90"
                                     >
                                 </div>
                             </template>
 
                             {{-- Fallback when no chord is selected --}}
-                            <template x-if="!selectedChord">
+                            <template x-if="!chordTerpilih">
                                 <div class="text-center text-ink-secondary text-xs sm:text-sm p-16">
                                     <x-icon name="music" class="w-8 h-8 text-ink-tertiary mx-auto mb-8" />
                                     <span>Pilih chord untuk melihat diagram</span>

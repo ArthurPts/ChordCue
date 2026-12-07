@@ -17,7 +17,7 @@
             </div>
             <input
                 type="text"
-                x-model="chordSearch"
+                x-model="pencarianChord"
                 placeholder="Cari chord..."
                 aria-label="Cari chord"
                 class="w-full h-[36px] pl-[36px] pr-12 rounded-sm bg-surface-2 border border-subtle text-ink placeholder:text-ink-tertiary font-mono text-caption focus:border-accent focus:outline-none"
@@ -26,18 +26,18 @@
 
         <!-- Daftar Chip Chord (Dark Theme Only) -->
         <div class="flex flex-wrap gap-8 max-h-[380px] overflow-y-auto pr-4">
-            <template x-for="chord in filteredChords" :key="chord.id">
+            <template x-for="itemChord in daftarChordTersaring" :key="itemChord.id">
                 <button
                     type="button"
                     draggable="true"
-                    @dragstart="startDragLibraryChord($event, chord)"
-                    @dragend="endDrag()"
+                    @dragstart="mulaiSeretChordPustaka($event, itemChord)"
+                    @dragend="selesaiSeret()"
                     class="bg-surface-2 hover:bg-surface-3 border border-subtle hover:border-accent text-accent font-mono text-caption font-medium px-10 py-6 rounded-sm cursor-grab select-none transition-colors"
-                    x-text="chord.name"
+                    x-text="itemChord.name"
                 ></button>
             </template>
 
-            <template x-if="filteredChords.length === 0">
+            <template x-if="daftarChordTersaring.length === 0">
                 <p class="text-caption text-ink-tertiary py-8">
                     Tidak ada chord yang cocok dengan pencarian.
                 </p>
@@ -47,7 +47,7 @@
 
     <!-- Panel Chord yang Belum Digunakan (Tersembunyi jika kosong) -->
     <div
-        x-show="unusedPlacements.length > 0"
+        x-show="daftarPenempatanBelumDipakai.length > 0"
         x-cloak
         class="bg-surface-1 border border-subtle rounded-lg p-16 sm:p-20 space-y-12"
     >
@@ -57,25 +57,25 @@
         </div>
 
         <div class="flex flex-wrap gap-8">
-            <template x-for="item in unusedPlacements" :key="'unused-' + item.id">
+            <template x-for="itemPenempatan in daftarPenempatanBelumDipakai" :key="'unused-' + itemPenempatan.id">
                 @if ($modeEditor === 'beat')
                     <span
-                        :draggable="item.start_beat === null || item.start_beat === undefined"
-                        @dragstart="if (item.start_beat === null || item.start_beat === undefined) startDragUnbeatedPlacement($event, item)"
-                        @dragend="endDrag()"
-                        :class="(item.start_beat === null || item.start_beat === undefined)
+                        :draggable="itemPenempatan.start_beat === null || itemPenempatan.start_beat === undefined"
+                        @dragstart="if (itemPenempatan.start_beat === null || itemPenempatan.start_beat === undefined) mulaiSeretPenempatanTanpaBeat($event, itemPenempatan)"
+                        @dragend="selesaiSeret()"
+                        :class="(itemPenempatan.start_beat === null || itemPenempatan.start_beat === undefined)
                             ? 'bg-surface-2 hover:bg-surface-3 border-accent/50 text-accent cursor-grab'
                             : 'bg-surface-2 border-subtle text-ink-secondary select-none'"
-                        :title="(item.start_beat === null || item.start_beat === undefined)
+                        :title="(itemPenempatan.start_beat === null || itemPenempatan.start_beat === undefined)
                             ? 'Seret ke kotak beat baris terkait'
                             : 'Sudah memiliki beat, belum ditempatkan di lirik Simple Editor'"
                         class="border font-mono text-caption px-10 py-4 rounded-sm transition-colors"
-                        x-text="item.chord_name"
+                        x-text="itemPenempatan.chord_name"
                     ></span>
                 @else
                     <span
                         class="bg-surface-2 border border-subtle text-ink-secondary font-mono text-caption px-10 py-4 rounded-sm select-none"
-                        x-text="item.chord_name"
+                        x-text="itemPenempatan.chord_name"
                     ></span>
                 @endif
             </template>

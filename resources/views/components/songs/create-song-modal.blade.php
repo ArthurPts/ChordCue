@@ -1,17 +1,17 @@
 @props(['daftarArtis' => []])
 
 <div
-    x-show="showCreateModal"
+    x-show="tampilModalTambah"
     x-cloak
     class="fixed inset-0 z-modal overflow-y-auto"
     aria-labelledby="modal-title"
     role="dialog"
     aria-modal="true"
-    @keydown.escape.window="showCreateModal = false"
+    @keydown.escape.window="tampilModalTambah = false"
 >
     <!-- Backdrop Overlay -->
     <div
-        x-show="showCreateModal"
+        x-show="tampilModalTambah"
         x-transition:enter="ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -19,13 +19,13 @@
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
         class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity"
-        @click="showCreateModal = false"
+        @click="tampilModalTambah = false"
     ></div>
 
     <!-- Modal Content Centering Wrapper -->
     <div class="flex min-h-full items-center justify-center p-16 sm:p-24 text-center">
         <div
-            x-show="showCreateModal"
+            x-show="tampilModalTambah"
             x-transition:enter="ease-out duration-200"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"
@@ -33,7 +33,7 @@
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
             class="relative w-full max-w-[540px] transform rounded-lg bg-surface-1 border border-subtle p-24 sm:p-28 text-left shadow-2xl transition-all"
-            x-data="{ visibility: 'public' }"
+            x-data="{ visibilitasLagu: 'public' }"
         >
             <!-- Modal Header -->
             <div>
@@ -171,26 +171,26 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-12">
                         <!-- Option Public -->
                         <label
-                            @click="visibility = 'public'"
-                            :class="visibility === 'public'
+                            @click="visibilitasLagu = 'public'"
+                            :class="visibilitasLagu === 'public'
                                 ? 'border-accent bg-accent-soft-bg/35 text-ink ring-1 ring-accent'
                                 : 'border-subtle bg-surface-2 text-ink-secondary hover:text-ink hover:border-subtle/80 hover:bg-surface-3'"
                             class="relative rounded-md border p-14 cursor-pointer transition-all flex flex-col justify-between select-none"
                         >
-                            <input type="radio" name="visibility" value="public" x-model="visibility" class="sr-only">
+                            <input type="radio" name="visibility" value="public" x-model="visibilitasLagu" class="sr-only">
                             <div class="flex items-start gap-12">
                                 <div
                                     class="w-[18px] h-[18px] mt-2 rounded-full border flex items-center justify-center shrink-0 transition-all"
-                                    :class="visibility === 'public' ? 'border-accent bg-accent' : 'border-subtle bg-surface-3'"
+                                    :class="visibilitasLagu === 'public' ? 'border-accent bg-accent' : 'border-subtle bg-surface-3'"
                                 >
                                     <div
                                         class="w-[8px] h-[8px] rounded-full transition-all"
-                                        :class="visibility === 'public' ? 'bg-[#0A0F1A]' : 'bg-transparent'"
+                                        :class="visibilitasLagu === 'public' ? 'bg-[#0A0F1A]' : 'bg-transparent'"
                                     ></div>
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center gap-8">
-                                        <span :class="visibility === 'public' ? 'text-accent' : 'text-ink-secondary'" class="transition-colors">
+                                        <span :class="visibilitasLagu === 'public' ? 'text-accent' : 'text-ink-secondary'" class="transition-colors">
                                             <x-icon name="world" class="w-icon-control h-icon-control shrink-0" />
                                         </span>
                                         <span class="text-xs sm:text-sm font-bold text-ink">
@@ -206,26 +206,26 @@
 
                         <!-- Option Private -->
                         <label
-                            @click="visibility = 'private'"
-                            :class="visibility === 'private'
+                            @click="visibilitasLagu = 'private'"
+                            :class="visibilitasLagu === 'private'
                                 ? 'border-accent bg-accent-soft-bg/35 text-ink ring-1 ring-accent'
                                 : 'border-subtle bg-surface-2 text-ink-secondary hover:text-ink hover:border-subtle/80 hover:bg-surface-3'"
                             class="relative rounded-md border p-14 cursor-pointer transition-all flex flex-col justify-between select-none"
                         >
-                            <input type="radio" name="visibility" value="private" x-model="visibility" class="sr-only">
+                            <input type="radio" name="visibility" value="private" x-model="visibilitasLagu" class="sr-only">
                             <div class="flex items-start gap-12">
                                 <div
                                     class="w-[18px] h-[18px] mt-2 rounded-full border flex items-center justify-center shrink-0 transition-all"
-                                    :class="visibility === 'private' ? 'border-accent bg-accent' : 'border-subtle bg-surface-3'"
+                                    :class="visibilitasLagu === 'private' ? 'border-accent bg-accent' : 'border-subtle bg-surface-3'"
                                 >
                                     <div
                                         class="w-[8px] h-[8px] rounded-full transition-all"
-                                        :class="visibility === 'private' ? 'bg-[#0A0F1A]' : 'bg-transparent'"
+                                        :class="visibilitasLagu === 'private' ? 'bg-[#0A0F1A]' : 'bg-transparent'"
                                     ></div>
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center gap-8">
-                                        <span :class="visibility === 'private' ? 'text-accent' : 'text-ink-secondary'" class="transition-colors">
+                                        <span :class="visibilitasLagu === 'private' ? 'text-accent' : 'text-ink-secondary'" class="transition-colors">
                                             <x-icon name="lock" class="w-icon-control h-icon-control shrink-0" />
                                         </span>
                                         <span class="text-xs sm:text-sm font-bold text-ink">
@@ -245,7 +245,7 @@
                 <div class="border-t border-subtle mt-24 pt-20 flex items-center justify-end gap-12">
                     <button
                         type="button"
-                        @click="showCreateModal = false"
+                        @click="tampilModalTambah = false"
                         class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                     >
                         Batal

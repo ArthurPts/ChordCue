@@ -5,32 +5,32 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
 
 test('reset password link screen can be rendered', function () {
-    $response = $this->get('/forgot-password');
+    $respons = $this->get('/forgot-password');
 
-    $response->assertStatus(200);
+    $respons->assertStatus(200);
 });
 
 test('reset password link can be requested', function () {
     Notification::fake();
 
-    $user = User::factory()->create();
+    $pengguna = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $this->post('/forgot-password', ['email' => $pengguna->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertSentTo($pengguna, ResetPassword::class);
 });
 
 test('reset password screen can be rendered', function () {
     Notification::fake();
 
-    $user = User::factory()->create();
+    $pengguna = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $this->post('/forgot-password', ['email' => $pengguna->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-        $response = $this->get('/reset-password/'.$notification->token);
+    Notification::assertSentTo($pengguna, ResetPassword::class, function ($notifikasi) {
+        $respons = $this->get('/reset-password/'.$notifikasi->token);
 
-        $response->assertStatus(200);
+        $respons->assertStatus(200);
 
         return true;
     });
@@ -39,19 +39,19 @@ test('reset password screen can be rendered', function () {
 test('password can be reset with valid token', function () {
     Notification::fake();
 
-    $user = User::factory()->create();
+    $pengguna = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $this->post('/forgot-password', ['email' => $pengguna->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-        $response = $this->post('/reset-password', [
-            'token' => $notification->token,
-            'email' => $user->email,
+    Notification::assertSentTo($pengguna, ResetPassword::class, function ($notifikasi) use ($pengguna) {
+        $respons = $this->post('/reset-password', [
+            'token' => $notifikasi->token,
+            'email' => $pengguna->email,
             'password' => 'password',
             'password_confirmation' => 'password',
         ]);
 
-        $response
+        $respons
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('login'));
 

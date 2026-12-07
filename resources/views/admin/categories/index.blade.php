@@ -9,50 +9,50 @@
 
     <div
         x-data="{
-            showCreateModal: {{ $modalAwal === 'create' ? 'true' : 'false' }},
-            showEditModal: {{ $modalAwal === 'edit' ? 'true' : 'false' }},
-            showDeleteModal: false,
-            submitting: false,
-            editTarget: {
+            tampilModalTambah: {{ $modalAwal === 'create' ? 'true' : 'false' }},
+            tampilModalEdit: {{ $modalAwal === 'edit' ? 'true' : 'false' }},
+            tampilModalHapus: false,
+            sedangMengirim: false,
+            targetEdit: {
                 id: @js($idEditAwal),
                 name: @js($namaEditAwal),
                 type: @js($tipeEditAwal),
             },
-            deleteTarget: {
+            targetHapus: {
                 id: null,
                 name: '',
-                songsCount: 0,
+                jumlahLagu: 0,
             },
-            openCreate() {
-                this.submitting = false;
-                this.showCreateModal = true;
+            bukaModalTambah() {
+                this.sedangMengirim = false;
+                this.tampilModalTambah = true;
             },
-            openEdit(item) {
-                this.submitting = false;
-                this.editTarget = {
-                    id: item.id,
-                    name: item.name,
-                    type: item.type,
+            bukaModalEdit(itemKategori) {
+                this.sedangMengirim = false;
+                this.targetEdit = {
+                    id: itemKategori.id,
+                    name: itemKategori.name,
+                    type: itemKategori.type,
                 };
-                this.showEditModal = true;
+                this.tampilModalEdit = true;
             },
-            openDelete(item) {
-                this.submitting = false;
-                this.deleteTarget = {
-                    id: item.id,
-                    name: item.name,
-                    songsCount: Number(item.songsCount || 0),
+            bukaModalHapus(itemKategori) {
+                this.sedangMengirim = false;
+                this.targetHapus = {
+                    id: itemKategori.id,
+                    name: itemKategori.name,
+                    jumlahLagu: Number(itemKategori.jumlahLagu || 0),
                 };
-                this.showDeleteModal = true;
+                this.tampilModalHapus = true;
             },
-            closeAll() {
-                if (this.submitting) return;
-                this.showCreateModal = false;
-                this.showEditModal = false;
-                this.showDeleteModal = false;
+            tutupSemuaModal() {
+                if (this.sedangMengirim) return;
+                this.tampilModalTambah = false;
+                this.tampilModalEdit = false;
+                this.tampilModalHapus = false;
             },
         }"
-        @keydown.escape.window="closeAll()"
+        @keydown.escape.window="tutupSemuaModal()"
         class="max-w-content mx-auto w-full px-16 md:px-24 py-24 sm:py-32 pb-[88px] sm:pb-[88px] mb-24"
     >
         <!-- Header & Primary Action -->
@@ -68,7 +68,7 @@
 
             <button
                 type="button"
-                @click="openCreate()"
+                @click="bukaModalTambah()"
                 class="h-[40px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium inline-flex items-center justify-center gap-8 transition-colors cursor-pointer shrink-0"
             >
                 <x-icon name="plus" class="w-icon-control h-icon-control shrink-0" />
@@ -206,7 +206,7 @@
                                         <div class="inline-flex items-center gap-8">
                                             <button
                                                 type="button"
-                                                @click="openEdit({
+                                                @click="bukaModalEdit({
                                                     id: {{ $itemKategori->id }},
                                                     name: @js($itemKategori->name),
                                                     type: @js($itemKategori->type)
@@ -219,10 +219,10 @@
 
                                             <button
                                                 type="button"
-                                                @click="openDelete({
+                                                @click="bukaModalHapus({
                                                     id: {{ $itemKategori->id }},
                                                     name: @js($itemKategori->name),
-                                                    songsCount: {{ $itemKategori->songs_count }}
+                                                    jumlahLagu: {{ $itemKategori->songs_count }}
                                                 })"
                                                 class="h-[32px] px-12 rounded-sm bg-error-tint/70 hover:bg-error-tint border border-error/30 text-error text-caption font-medium inline-flex items-center gap-6 transition-colors cursor-pointer"
                                             >
@@ -267,7 +267,7 @@
                         <div class="mt-16">
                             <button
                                 type="button"
-                                @click="openCreate()"
+                                @click="bukaModalTambah()"
                                 class="h-[40px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium inline-flex items-center gap-8 transition-colors cursor-pointer"
                             >
                                 <x-icon name="plus" class="w-icon-control h-icon-control" />
@@ -284,14 +284,14 @@
 
         <!-- Modal Tambah Kategori -->
         <div
-            x-show="showCreateModal"
+            x-show="tampilModalTambah"
             x-cloak
             class="fixed inset-0 z-modal overflow-y-auto"
             aria-labelledby="create-category-title"
             role="dialog"
             aria-modal="true"
         >
-            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="closeAll()"></div>
+            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="tutupSemuaModal()"></div>
 
             <div class="flex min-h-full items-center justify-center p-16 sm:p-24">
                 <div class="relative w-full max-w-dialog rounded-lg bg-surface-1 border border-subtle p-24 text-left">
@@ -312,7 +312,7 @@
                     <form
                         method="POST"
                         action="{{ route('admin.categories.store') }}"
-                        @submit="submitting = true"
+                        @submit="sedangMengirim = true"
                         class="mt-20 space-y-16"
                     >
                         @csrf
@@ -346,19 +346,19 @@
                         <div class="pt-16 border-t border-subtle flex items-center justify-end gap-12">
                             <button
                                 type="button"
-                                @click="closeAll()"
-                                :disabled="submitting"
+                                @click="tutupSemuaModal()"
+                                :disabled="sedangMengirim"
                                 class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
-                                :disabled="submitting"
+                                :disabled="sedangMengirim"
                                 class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
-                                <span x-show="!submitting">Simpan {{ $metaTipeAktif['label'] }}</span>
-                                <span x-show="submitting" x-cloak>Menyimpan...</span>
+                                <span x-show="!sedangMengirim">Simpan {{ $metaTipeAktif['label'] }}</span>
+                                <span x-show="sedangMengirim" x-cloak>Menyimpan...</span>
                             </button>
                         </div>
                     </form>
@@ -368,14 +368,14 @@
 
         <!-- Modal Edit Kategori -->
         <div
-            x-show="showEditModal"
+            x-show="tampilModalEdit"
             x-cloak
             class="fixed inset-0 z-modal overflow-y-auto"
             aria-labelledby="edit-category-title"
             role="dialog"
             aria-modal="true"
         >
-            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="closeAll()"></div>
+            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="tutupSemuaModal()"></div>
 
             <div class="flex min-h-full items-center justify-center p-16 sm:p-24">
                 <div class="relative w-full max-w-dialog rounded-lg bg-surface-1 border border-subtle p-24 text-left">
@@ -390,14 +390,14 @@
 
                     <form
                         method="POST"
-                        :action="'{{ url('/admin/categories') }}/' + editTarget.id"
-                        @submit="submitting = true"
+                        :action="'{{ url('/admin/categories') }}/' + targetEdit.id"
+                        @submit="sedangMengirim = true"
                         class="mt-20 space-y-16"
                     >
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="_modal" value="edit">
-                        <input type="hidden" name="_edit_id" :value="editTarget.id">
+                        <input type="hidden" name="_edit_id" :value="targetEdit.id">
 
                         <div class="space-y-6">
                             <label for="edit_category_name" class="block text-caption font-medium text-ink-secondary">
@@ -407,7 +407,7 @@
                                 id="edit_category_name"
                                 type="text"
                                 name="name"
-                                x-model="editTarget.name"
+                                x-model="targetEdit.name"
                                 required
                                 maxlength="120"
                                 placeholder="{{ $metaTipeAktif['placeholder'] }}"
@@ -428,7 +428,7 @@
                                 <select
                                     id="edit_category_type"
                                     name="type"
-                                    x-model="editTarget.type"
+                                    x-model="targetEdit.type"
                                     class="w-full h-[40px] px-14 pr-[36px] bg-surface-2 border border-subtle rounded-sm text-ink text-body appearance-none focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent cursor-pointer transition-colors"
                                 >
                                     @foreach ($daftarTipeKategori as $kunciTipe => $metaTipe)
@@ -449,19 +449,19 @@
                         <div class="pt-16 border-t border-subtle flex items-center justify-end gap-12">
                             <button
                                 type="button"
-                                @click="closeAll()"
-                                :disabled="submitting"
+                                @click="tutupSemuaModal()"
+                                :disabled="sedangMengirim"
                                 class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
-                                :disabled="submitting"
+                                :disabled="sedangMengirim"
                                 class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                             >
-                                <span x-show="!submitting">Simpan Perubahan</span>
-                                <span x-show="submitting" x-cloak>Menyimpan...</span>
+                                <span x-show="!sedangMengirim">Simpan Perubahan</span>
+                                <span x-show="sedangMengirim" x-cloak>Menyimpan...</span>
                             </button>
                         </div>
                     </form>
@@ -471,14 +471,14 @@
 
         <!-- Modal Konfirmasi Hapus Kategori -->
         <div
-            x-show="showDeleteModal"
+            x-show="tampilModalHapus"
             x-cloak
             class="fixed inset-0 z-modal overflow-y-auto"
             aria-labelledby="delete-category-title"
             role="dialog"
             aria-modal="true"
         >
-            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="closeAll()"></div>
+            <div class="fixed inset-0 bg-overlay backdrop-blur-sm" @click="tutupSemuaModal()"></div>
 
             <div class="flex min-h-full items-center justify-center p-16 sm:p-24">
                 <div class="relative w-full max-w-dialog rounded-lg bg-surface-1 border border-subtle p-24 text-left space-y-16">
@@ -488,19 +488,19 @@
                         </h2>
                         <p class="text-body text-ink-secondary mt-8 leading-base">
                             Anda yakin ingin menghapus {{ $metaTipeAktif['singular'] }}
-                            <strong class="text-ink font-medium" x-text="deleteTarget.name"></strong>?
+                            <strong class="text-ink font-medium" x-text="targetHapus.name"></strong>?
                         </p>
-                        <template x-if="deleteTarget.songsCount > 0">
+                        <template x-if="targetHapus.jumlahLagu > 0">
                             <p class="text-caption text-warning mt-10 p-10 rounded-sm bg-warning-tint border border-warning/30">
-                                Kategori ini sedang digunakan pada <span class="font-mono" x-text="deleteTarget.songsCount"></span> lagu dan akan dilepas dari lagu-lagu tersebut tanpa menghapus lagunya.
+                                Kategori ini sedang digunakan pada <span class="font-mono" x-text="targetHapus.jumlahLagu"></span> lagu dan akan dilepas dari lagu-lagu tersebut tanpa menghapus lagunya.
                             </p>
                         </template>
                     </div>
 
                     <form
                         method="POST"
-                        :action="'{{ url('/admin/categories') }}/' + deleteTarget.id"
-                        @submit="submitting = true"
+                        :action="'{{ url('/admin/categories') }}/' + targetHapus.id"
+                        @submit="sedangMengirim = true"
                         class="pt-16 border-t border-subtle flex items-center justify-end gap-12"
                     >
                         @csrf
@@ -508,19 +508,19 @@
 
                         <button
                             type="button"
-                            @click="closeAll()"
-                            :disabled="submitting"
+                            @click="tutupSemuaModal()"
+                            :disabled="sedangMengirim"
                             class="h-[40px] px-20 rounded-sm bg-surface-2 hover:bg-surface-3 border border-subtle text-ink text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
-                            :disabled="submitting"
+                            :disabled="sedangMengirim"
                             class="h-[40px] px-20 rounded-sm bg-error-tint hover:bg-error/25 border border-error/40 text-error text-body font-medium transition-colors cursor-pointer disabled:opacity-50"
                         >
-                            <span x-show="!submitting">Hapus {{ $metaTipeAktif['label'] }}</span>
-                            <span x-show="submitting" x-cloak>Menghapus...</span>
+                            <span x-show="!sedangMengirim">Hapus {{ $metaTipeAktif['label'] }}</span>
+                            <span x-show="sedangMengirim" x-cloak>Menghapus...</span>
                         </button>
                     </form>
                 </div>

@@ -1,267 +1,267 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    AudioEngine,
-    adjustAnchorsForInitialPreparation,
-    computeAnchors,
-    computeChordScheduleTime,
-    measureSpeechEnd,
+    MesinAudio,
+    sesuaikanAnchorPersiapanAwal,
+    hitungAnchorWaktu,
+    hitungWaktuJadwalChord,
+    ukurAkhirUcapan,
 } from '../../resources/js/audio/audio-engine.js';
 
-function assertClose(actual, expected, tolerance = 1e-6, msg = '') {
+function pastikanMendekati(nilaiAktual, nilaiHarapan, toleransi = 1e-6, pesan = '') {
     assert.ok(
-        Math.abs(actual - expected) <= tolerance,
-        `${msg} expected ${expected} ± ${tolerance}, got ${actual}`
+        Math.abs(nilaiAktual - nilaiHarapan) <= toleransi,
+        `${pesan} expected ${nilaiHarapan} ± ${toleransi}, got ${nilaiAktual}`
     );
 }
 
-function makeSyntheticBuffer(sampleRate, segments) {
-    const totalSamples = Math.round(
-        segments.reduce((acc, s) => acc + s.durationSec, 0) * sampleRate
+function buatBufferSintetis(lajuSampel, daftarSegmen) {
+    const totalSampel = Math.round(
+        daftarSegmen.reduce((akumulator, segmen) => akumulator + segmen.durasiDetik, 0) * lajuSampel
     );
-    const data = new Float32Array(totalSamples);
-    let cursor = 0;
-    for (const seg of segments) {
-        const count = Math.round(seg.durationSec * sampleRate);
-        for (let i = 0; i < count && cursor + i < totalSamples; i++) {
-            data[cursor + i] = seg.amp
-                ? seg.amp * Math.sin((2 * Math.PI * 440 * i) / sampleRate)
+    const dataSampel = new Float32Array(totalSampel);
+    let posisiKursor = 0;
+    for (const segmen of daftarSegmen) {
+        const jumlahSampel = Math.round(segmen.durasiDetik * lajuSampel);
+        for (let indeksSampel = 0; indeksSampel < jumlahSampel && posisiKursor + indeksSampel < totalSampel; indeksSampel++) {
+            dataSampel[posisiKursor + indeksSampel] = segmen.amplitudo
+                ? segmen.amplitudo * Math.sin((2 * Math.PI * 440 * indeksSampel) / lajuSampel)
                 : 0;
         }
-        cursor += count;
+        posisiKursor += jumlahSampel;
     }
     return {
-        sampleRate,
-        duration: totalSamples / sampleRate,
-        getChannelData: () => data,
+        sampleRate: lajuSampel,
+        duration: totalSampel / lajuSampel,
+        getChannelData: () => dataSampel,
     };
 }
 
 test('Case 1: offset > 1 bar (5s vs 4s) memicu metronom saat sisa offset 4s dan selesai bersamaan', () => {
-    for (const hasBacking of [true, false]) {
-        const a = computeAnchors({
-            t0: 10,
-            bpm: 60,
-            beatsPerBar: 4,
-            offset: 5,
-            hasBacking,
+    for (const adaFileBacking of [true, false]) {
+        const hasilAnchor = hitungAnchorWaktu({
+            waktuDasar: 10,
+            nilaiBpm: 60,
+            beatPerBar: 4,
+            nilaiOffset: 5,
+            adaFileBacking,
         });
-        assertClose(a.barDuration, 4);
-        assertClose(a.leadTime, 5);
-        assertClose(a.offsetStartTime, 10, 1e-6, 'offset mulai di t0');
-        assertClose(a.mulaiCountIn, 11, 1e-6, 'metronom mulai di t0+1 (sisa 4s)');
-        assertClose(a.mulaiLagu, 15, 1e-6, 'keduanya selesai bersamaan di t0+5');
-        if (hasBacking) {
-            assertClose(a.backingStartAudioTime, 10);
+        pastikanMendekati(hasilAnchor.durasiBar, 4);
+        pastikanMendekati(hasilAnchor.waktuLead, 5);
+        pastikanMendekati(hasilAnchor.waktuMulaiOffset, 10, 1e-6, 'offset mulai di t0');
+        pastikanMendekati(hasilAnchor.mulaiCountIn, 11, 1e-6, 'metronom mulai di t0+1 (sisa 4s)');
+        pastikanMendekati(hasilAnchor.mulaiLagu, 15, 1e-6, 'keduanya selesai bersamaan di t0+5');
+        if (adaFileBacking) {
+            pastikanMendekati(hasilAnchor.waktuAudioMulaiBacking, 10);
         }
     }
 });
 
 test('Case 2: offset < 1 bar (2s vs 4s) memulai bar dulu lalu offset saat sisa 2s dan selesai bersamaan', () => {
-    for (const hasBacking of [true, false]) {
-        const a = computeAnchors({
-            t0: 10,
-            bpm: 60,
-            beatsPerBar: 4,
-            offset: 2,
-            hasBacking,
+    for (const adaFileBacking of [true, false]) {
+        const hasilAnchor = hitungAnchorWaktu({
+            waktuDasar: 10,
+            nilaiBpm: 60,
+            beatPerBar: 4,
+            nilaiOffset: 2,
+            adaFileBacking,
         });
-        assertClose(a.barDuration, 4);
-        assertClose(a.leadTime, 4);
-        assertClose(a.mulaiCountIn, 10, 1e-6, 'metronom mulai dulu di t0');
-        assertClose(a.offsetStartTime, 12, 1e-6, 'offset mulai di t0+2 (sisa bar 2s)');
-        assertClose(a.mulaiLagu, 14, 1e-6, 'keduanya selesai bersamaan di t0+4');
-        if (hasBacking) {
-            assertClose(a.backingStartAudioTime, 12);
+        pastikanMendekati(hasilAnchor.durasiBar, 4);
+        pastikanMendekati(hasilAnchor.waktuLead, 4);
+        pastikanMendekati(hasilAnchor.mulaiCountIn, 10, 1e-6, 'metronom mulai dulu di t0');
+        pastikanMendekati(hasilAnchor.waktuMulaiOffset, 12, 1e-6, 'offset mulai di t0+2 (sisa bar 2s)');
+        pastikanMendekati(hasilAnchor.mulaiLagu, 14, 1e-6, 'keduanya selesai bersamaan di t0+4');
+        if (adaFileBacking) {
+            pastikanMendekati(hasilAnchor.waktuAudioMulaiBacking, 12);
         }
     }
 });
 
 test('Lagu 1 (80 BPM, 4/4, offset 10s, tanpa file backing track): 7s intro lalu 3s count-in selesai di 10s', () => {
-    const a = computeAnchors({
-        t0: 1.0,
-        bpm: 80,
-        beatsPerBar: 4,
-        offset: 10.0,
-        hasBacking: false,
+    const hasilAnchor = hitungAnchorWaktu({
+        waktuDasar: 1.0,
+        nilaiBpm: 80,
+        beatPerBar: 4,
+        nilaiOffset: 10.0,
+        adaFileBacking: false,
     });
-    assertClose(a.spb, 0.75);
-    assertClose(a.barDuration, 3.0);
-    assertClose(a.leadTime, 10.0);
-    assertClose(a.offsetStartTime, 1.0);
-    assertClose(a.mulaiCountIn, 8.0);
-    assertClose(a.mulaiLagu, 11.0);
-    assert.equal(a.adaBacking, false);
+    pastikanMendekati(hasilAnchor.detikPerBeat, 0.75);
+    pastikanMendekati(hasilAnchor.durasiBar, 3.0);
+    pastikanMendekati(hasilAnchor.waktuLead, 10.0);
+    pastikanMendekati(hasilAnchor.waktuMulaiOffset, 1.0);
+    pastikanMendekati(hasilAnchor.mulaiCountIn, 8.0);
+    pastikanMendekati(hasilAnchor.mulaiLagu, 11.0);
+    assert.equal(hasilAnchor.adaBacking, false);
 });
 
 test('Edge cases: offset 0, offset negatif, beragam birama (3/4, 6/8), BPM berbeda', () => {
-    const zero = computeAnchors({ t0: 0, bpm: 120, beatsPerBar: 4, offset: 0, hasBacking: true });
-    assertClose(zero.barDuration, 2.0);
-    assertClose(zero.mulaiCountIn, 0);
-    assertClose(zero.mulaiLagu, 2.0);
-    assertClose(zero.backingStartAudioTime, 2.0);
+    const anchorNol = hitungAnchorWaktu({ waktuDasar: 0, nilaiBpm: 120, beatPerBar: 4, nilaiOffset: 0, adaFileBacking: true });
+    pastikanMendekati(anchorNol.durasiBar, 2.0);
+    pastikanMendekati(anchorNol.mulaiCountIn, 0);
+    pastikanMendekati(anchorNol.mulaiLagu, 2.0);
+    pastikanMendekati(anchorNol.waktuAudioMulaiBacking, 2.0);
 
-    const neg = computeAnchors({ t0: 0, bpm: 60, beatsPerBar: 4, offset: -1.5, hasBacking: true });
-    assertClose(neg.mulaiCountIn, 0);
-    assertClose(neg.mulaiLagu, 4.0);
-    assertClose(neg.backingStartAudioTime, 4.0);
-    assertClose(neg.backingBufferOffset, 1.5);
+    const anchorNegatif = hitungAnchorWaktu({ waktuDasar: 0, nilaiBpm: 60, beatPerBar: 4, nilaiOffset: -1.5, adaFileBacking: true });
+    pastikanMendekati(anchorNegatif.mulaiCountIn, 0);
+    pastikanMendekati(anchorNegatif.mulaiLagu, 4.0);
+    pastikanMendekati(anchorNegatif.waktuAudioMulaiBacking, 4.0);
+    pastikanMendekati(anchorNegatif.offsetBufferBacking, 1.5);
 
-    const threeFour = computeAnchors({ t0: 0, bpm: 90, beatsPerBar: 3, offset: 5.0 });
-    assertClose(threeFour.barDuration, 2.0);
-    assertClose(threeFour.mulaiCountIn, 3.0);
-    assertClose(threeFour.mulaiLagu, 5.0);
+    const anchorTigaPerEmpat = hitungAnchorWaktu({ waktuDasar: 0, nilaiBpm: 90, beatPerBar: 3, nilaiOffset: 5.0 });
+    pastikanMendekati(anchorTigaPerEmpat.durasiBar, 2.0);
+    pastikanMendekati(anchorTigaPerEmpat.mulaiCountIn, 3.0);
+    pastikanMendekati(anchorTigaPerEmpat.mulaiLagu, 5.0);
 
-    const fastBpm = computeAnchors({ t0: 0, bpm: 200, beatsPerBar: 6, offset: 1.0, songBpm: 80, hasBacking: true });
-    assertClose(fastBpm.barDuration, 1.8);
-    assert.equal(fastBpm.adaBacking, false, 'backing track auto-mute jika BPM berubah');
-    assertClose(fastBpm.mulaiCountIn, 0);
-    assertClose(fastBpm.offsetStartTime, 0.8);
-    assertClose(fastBpm.mulaiLagu, 1.8);
+    const anchorBpmCepat = hitungAnchorWaktu({ waktuDasar: 0, nilaiBpm: 200, beatPerBar: 6, nilaiOffset: 1.0, bpmLagu: 80, adaFileBacking: true });
+    pastikanMendekati(anchorBpmCepat.durasiBar, 1.8);
+    assert.equal(anchorBpmCepat.adaBacking, false, 'backing track auto-mute jika BPM berubah');
+    pastikanMendekati(anchorBpmCepat.mulaiCountIn, 0);
+    pastikanMendekati(anchorBpmCepat.waktuMulaiOffset, 0.8);
+    pastikanMendekati(anchorBpmCepat.mulaiLagu, 1.8);
 });
 
-test('measureSpeechEnd mengabaikan trailing silence MP3 dan mendeteksi akhir ucapan aktif secara akurat', () => {
-    const sampleRate = 24000;
+test('ukurAkhirUcapan mengabaikan trailing silence MP3 dan mendeteksi akhir ucapan aktif secara akurat', () => {
+    const lajuSampel = 24000;
     // 0.05s encoder delay + 0.40s ucapan (amp 0.5) + 0.20s suara lantai sangat pelan (-46 dBFS < -40 dBFS) + 1.20s nol
-    const buf = makeSyntheticBuffer(sampleRate, [
-        { durationSec: 0.05, amp: 0 },
-        { durationSec: 0.40, amp: 0.5 },
-        { durationSec: 0.20, amp: 0.005 },
-        { durationSec: 1.20, amp: 0 },
+    const bufferUji = buatBufferSintetis(lajuSampel, [
+        { durasiDetik: 0.05, amplitudo: 0 },
+        { durasiDetik: 0.40, amplitudo: 0.5 },
+        { durasiDetik: 0.20, amplitudo: 0.005 },
+        { durasiDetik: 1.20, amplitudo: 0 },
     ]);
 
-    const detected = measureSpeechEnd(buf, -40.0);
-    assertClose(detected, 0.45, 0.015, 'akhir ucapan aktif harus sekitar 0.45s, bukan 1.85s');
+    const hasilTerdeteksi = ukurAkhirUcapan(bufferUji, -40.0);
+    pastikanMendekati(hasilTerdeteksi, 0.45, 0.015, 'akhir ucapan aktif harus sekitar 0.45s, bukan 1.85s');
 
     // Dengan ambang lebih sensitif (-50 dBFS), lantai 0.005 (~-49 dBFS RMS) ikut terhitung hingga 0.65s
-    const sensitive = measureSpeechEnd(buf, -50.0);
-    assertClose(sensitive, 0.65, 0.015);
+    const hasilSensitif = ukurAkhirUcapan(bufferUji, -50.0);
+    pastikanMendekati(hasilSensitif, 0.65, 0.015);
 });
 
-test('computeChordScheduleTime memberi lead time 1 detik sebelum ketukan & menangani celah rapat', () => {
+test('hitungWaktuJadwalChord memberi lead time 1 detik sebelum ketukan & menangani celah rapat', () => {
     // 1. Chord pertama Lagu 1 (offset 10s, t0=0.1 -> Beat 1 di 10.1, speech 0.5s, margin 1.0s)
-    const first = computeChordScheduleTime({
+    const jadwalPertama = hitungWaktuJadwalChord({
         waktuBeat: 10.1,
-        speechDuration: 0.5,
-        cueMarginSec: 1.0,
-        minStartTime: 0.1,
+        durasiUcapan: 0.5,
+        marginAbaAbaDetik: 1.0,
+        batasMulaiMinimal: 0.1,
     });
-    assertClose(first.startTime, 8.6);
-    assertClose(first.speechEndTime, 9.1);
-    assertClose(first.actualMarginSec, 1.0, 1e-6, 'ucapan selesai 1.0 dtk sebelum Beat 1');
+    pastikanMendekati(jadwalPertama.waktuMulai, 8.6);
+    pastikanMendekati(jadwalPertama.waktuAkhirUcapan, 9.1);
+    pastikanMendekati(jadwalPertama.marginAktualDetik, 1.0, 1e-6, 'ucapan selesai 1.0 dtk sebelum Beat 1');
 
     // 2. Celah standar 4 beat (3.0s @ 80 BPM): selesai tepat 1.0 dtk sebelum beat berikutnya
-    const standardGap = computeChordScheduleTime({
+    const celahStandar = hitungWaktuJadwalChord({
         waktuBeat: 13.1,
-        speechDuration: 0.5,
-        cueMarginSec: 1.0,
-        minStartTime: 10.1,
+        durasiUcapan: 0.5,
+        marginAbaAbaDetik: 1.0,
+        batasMulaiMinimal: 10.1,
     });
-    assertClose(standardGap.startTime, 11.6);
-    assertClose(standardGap.speechEndTime, 12.1);
-    assertClose(standardGap.actualMarginSec, 1.0);
+    pastikanMendekati(celahStandar.waktuMulai, 11.6);
+    pastikanMendekati(celahStandar.waktuAkhirUcapan, 12.1);
+    pastikanMendekati(celahStandar.marginAktualDetik, 1.0);
 
     // 3. Celah rapat 2 beat (1.5s @ 80 BPM) dengan ucapan agak panjang (0.7s): ter-clamp di prevBeatTime (10.1)
-    const tightTwoBeat = computeChordScheduleTime({
+    const celahDuaBeatRapat = hitungWaktuJadwalChord({
         waktuBeat: 11.6,
-        speechDuration: 0.7,
-        cueMarginSec: 1.0,
-        minStartTime: 10.1,
+        durasiUcapan: 0.7,
+        marginAbaAbaDetik: 1.0,
+        batasMulaiMinimal: 10.1,
     });
-    assertClose(tightTwoBeat.startTime, 10.1, 1e-6, 'tidak mendahului ketukan chord sebelumnya');
-    assertClose(tightTwoBeat.speechEndTime, 10.8);
-    assertClose(tightTwoBeat.actualMarginSec, 0.8);
+    pastikanMendekati(celahDuaBeatRapat.waktuMulai, 10.1, 1e-6, 'tidak mendahului ketukan chord sebelumnya');
+    pastikanMendekati(celahDuaBeatRapat.waktuAkhirUcapan, 10.8);
+    pastikanMendekati(celahDuaBeatRapat.marginAktualDetik, 0.8);
 
-    // 4. Kasus ekstrem speechEndTime > waktuBeat (120 BPM celah 1 beat = 0.5s, speech 0.7s)
-    const ultraTight = computeChordScheduleTime({
+    // 4. Kasus ekstrem waktuAkhirUcapan > waktuBeat (120 BPM celah 1 beat = 0.5s, speech 0.7s)
+    const celahSangatRapat = hitungWaktuJadwalChord({
         waktuBeat: 2.5,
-        speechDuration: 0.7,
-        cueMarginSec: 1.0,
-        minStartTime: 2.0,
+        durasiUcapan: 0.7,
+        marginAbaAbaDetik: 1.0,
+        batasMulaiMinimal: 2.0,
     });
-    assertClose(ultraTight.startTime, 2.0, 1e-6, 'ter-clamp rapi pada prevBeatTime');
-    assertClose(ultraTight.speechEndTime, 2.7);
-    assert.ok(ultraTight.speechEndTime > 2.5, 'speechEndTime > waktuBeat tertangani tanpa error');
-    assertClose(ultraTight.actualMarginSec, -0.2);
+    pastikanMendekati(celahSangatRapat.waktuMulai, 2.0, 1e-6, 'ter-clamp rapi pada prevBeatTime');
+    pastikanMendekati(celahSangatRapat.waktuAkhirUcapan, 2.7);
+    assert.ok(celahSangatRapat.waktuAkhirUcapan > 2.5, 'waktuAkhirUcapan > waktuBeat tertangani tanpa error');
+    pastikanMendekati(celahSangatRapat.marginAktualDetik, -0.2);
 });
 
-test('AudioEngine.recalibrateScheduledEvents memakai computeChordScheduleTime secara konsisten', () => {
-    const engine = new AudioEngine({ cueMarginMs: 1000 });
-    engine.timelineData = { song: { bpm: 80, time_signature: { numerator: 4 } } };
-    engine.bpm = 80;
-    engine.timeSignatureNumerator = 4;
-    engine.t0 = 1.0;
-    engine.mulaiLagu = 11.0; // offset 10s
-    engine.endBeat = 8;
-    engine.scheduledChords = [
-        { start_beat: 1, duration: 0.5, waktuMulai: 0, waktuBeat: 0, waktuSelesaiAktif: 0 },
-        { start_beat: 3, duration: 0.7, waktuMulai: 0, waktuBeat: 0, waktuSelesaiAktif: 0 },
+test('MesinAudio.kalibrasiUlangJadwal memakai hitungWaktuJadwalChord secara konsisten', () => {
+    const mesinAudio = new MesinAudio({ cueMarginMs: 1000 });
+    mesinAudio.dataTimeline = { song: { bpm: 80, time_signature: { numerator: 4 } } };
+    mesinAudio.nilaiBpm = 80;
+    mesinAudio.pembilangBar = 4;
+    mesinAudio.waktuDasar = 1.0;
+    mesinAudio.mulaiLagu = 11.0; // offset 10s
+    mesinAudio.beatAkhir = 8;
+    mesinAudio.daftarChordTerjadwal = [
+        { start_beat: 1, durasiUcapan: 0.5, waktuMulai: 0, waktuBeat: 0, waktuSelesaiAktif: 0 },
+        { start_beat: 3, durasiUcapan: 0.7, waktuMulai: 0, waktuBeat: 0, waktuSelesaiAktif: 0 },
     ];
-    engine.scheduledBeats = [{ beatNumber: 1, time: 0 }];
+    mesinAudio.daftarBeatTerjadwal = [{ nomorBeat: 1, waktuDetak: 0 }];
 
-    engine.recalibrateScheduledEvents();
+    mesinAudio.kalibrasiUlangJadwal();
 
     // Beat 1 = 11.0 -> speech 0.5s, margin 1.0s -> start = 9.5
-    assertClose(engine.scheduledChords[0].waktuBeat, 11.0);
-    assertClose(engine.scheduledChords[0].waktuMulai, 9.5);
-    assertClose(engine.scheduledChords[0].waktuSelesaiAktif, 12.5);
+    pastikanMendekati(mesinAudio.daftarChordTerjadwal[0].waktuBeat, 11.0);
+    pastikanMendekati(mesinAudio.daftarChordTerjadwal[0].waktuMulai, 9.5);
+    pastikanMendekati(mesinAudio.daftarChordTerjadwal[0].waktuSelesaiAktif, 12.5);
 
     // Beat 3 = 12.5 (1.5s sesudah Beat 1) -> ideal = 10.8 < prevBeatTime (11.0) -> ter-clamp ke 11.0
-    assertClose(engine.scheduledChords[1].waktuBeat, 12.5);
-    assertClose(engine.scheduledChords[1].waktuMulai, 11.0);
-    assertClose(engine.scheduledBeats[0].time, 11.0);
+    pastikanMendekati(mesinAudio.daftarChordTerjadwal[1].waktuBeat, 12.5);
+    pastikanMendekati(mesinAudio.daftarChordTerjadwal[1].waktuMulai, 11.0);
+    pastikanMendekati(mesinAudio.daftarBeatTerjadwal[0].waktuDetak, 11.0);
 });
 
-test('adjustAnchorsForInitialPreparation menambah persiapan awal tanpa mengubah relasi offset backing terhadap Beat 1', () => {
-    const anchors = computeAnchors({
-        t0: 10,
-        bpm: 60,
-        beatsPerBar: 4,
-        offset: 2,
-        hasBacking: true,
+test('sesuaikanAnchorPersiapanAwal menambah persiapan awal tanpa mengubah relasi offset backing terhadap Beat 1', () => {
+    const anchorDasar = hitungAnchorWaktu({
+        waktuDasar: 10,
+        nilaiBpm: 60,
+        beatPerBar: 4,
+        nilaiOffset: 2,
+        adaFileBacking: true,
     });
 
-    const beforeDelta = anchors.mulaiLagu - anchors.backingStartAudioTime;
-    const adjusted = adjustAnchorsForInitialPreparation({
-        anchors,
-        countInDuration: anchors.countInDuration,
-        firstCuePreparationSec: 6, // D1 + M
+    const selisihSebelum = anchorDasar.mulaiLagu - anchorDasar.waktuAudioMulaiBacking;
+    const anchorTersesuai = sesuaikanAnchorPersiapanAwal({
+        anchorDasar,
+        durasiCountInDetik: anchorDasar.durasiCountInDetik,
+        persiapanAbaAbaPertamaDetik: 6, // D1 + M
     });
 
-    assertClose(adjusted.preparationShift, 2.0);
-    assertClose(adjusted.mulaiLagu, anchors.mulaiLagu + 2.0);
-    assertClose(adjusted.mulaiCountIn, anchors.mulaiCountIn + 2.0);
-    assertClose(adjusted.offsetStartTime, anchors.offsetStartTime + 2.0);
-    assertClose(adjusted.backingStartAudioTime, anchors.backingStartAudioTime + 2.0);
+    pastikanMendekati(anchorTersesuai.geseranPersiapanDetik, 2.0);
+    pastikanMendekati(anchorTersesuai.mulaiLagu, anchorDasar.mulaiLagu + 2.0);
+    pastikanMendekati(anchorTersesuai.mulaiCountIn, anchorDasar.mulaiCountIn + 2.0);
+    pastikanMendekati(anchorTersesuai.waktuMulaiOffset, anchorDasar.waktuMulaiOffset + 2.0);
+    pastikanMendekati(anchorTersesuai.waktuAudioMulaiBacking, anchorDasar.waktuAudioMulaiBacking + 2.0);
 
-    const afterDelta = adjusted.mulaiLagu - adjusted.backingStartAudioTime;
-    assertClose(afterDelta, beforeDelta, 1e-6, 'relasi backing terhadap Beat 1 harus tetap sama');
+    const selisihSesudah = anchorTersesuai.mulaiLagu - anchorTersesuai.waktuAudioMulaiBacking;
+    pastikanMendekati(selisihSesudah, selisihSebelum, 1e-6, 'relasi backing terhadap Beat 1 harus tetap sama');
 });
 
-test('adjustAnchorsForInitialPreparation tidak menggeser anchor bila persiapan awal sudah cukup', () => {
-    const anchors = computeAnchors({
-        t0: 10,
-        bpm: 60,
-        beatsPerBar: 4,
-        offset: 8,
-        hasBacking: true,
+test('sesuaikanAnchorPersiapanAwal tidak menggeser anchor bila persiapan awal sudah cukup', () => {
+    const anchorDasar = hitungAnchorWaktu({
+        waktuDasar: 10,
+        nilaiBpm: 60,
+        beatPerBar: 4,
+        nilaiOffset: 8,
+        adaFileBacking: true,
     });
 
-    const adjusted = adjustAnchorsForInitialPreparation({
-        anchors,
-        countInDuration: anchors.countInDuration,
-        firstCuePreparationSec: 6,
+    const anchorTersesuai = sesuaikanAnchorPersiapanAwal({
+        anchorDasar,
+        durasiCountInDetik: anchorDasar.durasiCountInDetik,
+        persiapanAbaAbaPertamaDetik: 6,
     });
 
-    assertClose(adjusted.preparationShift, 0);
-    assertClose(adjusted.mulaiLagu, anchors.mulaiLagu);
-    assertClose(adjusted.mulaiCountIn, anchors.mulaiCountIn);
-    assertClose(adjusted.backingStartAudioTime, anchors.backingStartAudioTime);
+    pastikanMendekati(anchorTersesuai.geseranPersiapanDetik, 0);
+    pastikanMendekati(anchorTersesuai.mulaiLagu, anchorDasar.mulaiLagu);
+    pastikanMendekati(anchorTersesuai.mulaiCountIn, anchorDasar.mulaiCountIn);
+    pastikanMendekati(anchorTersesuai.waktuAudioMulaiBacking, anchorDasar.waktuAudioMulaiBacking);
 });
 
-test('AudioEngine.canPlay tetap true saat audio TTS chord gagal dimuat, selama timeline siap', () => {
-    const engine = new AudioEngine();
-    engine.timelineData = {
+test('MesinAudio.bisaDiputar tetap true saat audio TTS chord gagal dimuat, selama timeline siap', () => {
+    const mesinAudio = new MesinAudio();
+    mesinAudio.dataTimeline = {
         audio_ready: true,
         song: {},
         sections: [
@@ -287,12 +287,12 @@ test('AudioEngine.canPlay tetap true saat audio TTS chord gagal dimuat, selama t
     };
 
     // Tidak ada chord buffer yang siap: chord audio dianggap opsional dan akan dilewati saat play.
-    assert.equal(engine.canPlay(), true);
+    assert.equal(mesinAudio.bisaDiputar(), true);
 });
 
-test('AudioEngine.canPlay tetap true meski timeline chord belum audio_ready (metronom & auto-scroll tetap aktif)', () => {
-    const engine = new AudioEngine();
-    engine.timelineData = {
+test('MesinAudio.bisaDiputar tetap true meski timeline chord belum audio_ready (metronom & auto-scroll tetap aktif)', () => {
+    const mesinAudio = new MesinAudio();
+    mesinAudio.dataTimeline = {
         audio_ready: false,
         song: {},
         sections: [
@@ -312,31 +312,31 @@ test('AudioEngine.canPlay tetap true meski timeline chord belum audio_ready (met
         ],
     };
 
-    assert.equal(engine.canPlay(), true);
-    engine.timelineData = null;
-    assert.equal(engine.canPlay(), false);
+    assert.equal(mesinAudio.bisaDiputar(), true);
+    mesinAudio.dataTimeline = null;
+    assert.equal(mesinAudio.bisaDiputar(), false);
 });
 
-test('preloadTimelineAssets tetap success saat sebagian audio TTS chord gagal dimuat', async () => {
-    class StubEngine extends AudioEngine {
-        constructor(failingUrls = []) {
+test('pramuatAsetTimeline tetap berhasil saat sebagian audio TTS chord gagal dimuat', async () => {
+    class MesinAudioStub extends MesinAudio {
+        constructor(daftarUrlGagal = []) {
             super();
-            this.failing = new Set(failingUrls);
+            this.himpunanUrlGagal = new Set(daftarUrlGagal);
         }
 
-        async fetchAudioArrayBuffer(url) {
-            if (this.failing.has(url)) {
-                throw new Error(`stub fail: ${url}`);
+        async ambilBufferAudio(urlAudio) {
+            if (this.himpunanUrlGagal.has(urlAudio)) {
+                throw new Error(`stub fail: ${urlAudio}`);
             }
             return new Uint8Array([1, 2, 3, 4]).buffer;
         }
     }
 
-    const okUrl = 'https://example.test/chord-ok.mp3';
-    const failUrl = 'https://example.test/chord-fail.mp3';
-    const engine = new StubEngine([failUrl]);
+    const urlBerhasil = 'https://example.test/chord-ok.mp3';
+    const urlGagal = 'https://example.test/chord-fail.mp3';
+    const mesinAudio = new MesinAudioStub([urlGagal]);
 
-    const timelineData = {
+    const dataTimeline = {
         audio_ready: true,
         song: {},
         sections: [
@@ -344,8 +344,8 @@ test('preloadTimelineAssets tetap success saat sebagian audio TTS chord gagal di
                 lines: [
                     {
                         placements: [
-                            { position: 0, start_beat: 1, chord: { audio_url: okUrl } },
-                            { position: 3, start_beat: 3, chord: { audio_url: failUrl } },
+                            { position: 0, start_beat: 1, chord: { audio_url: urlBerhasil } },
+                            { position: 3, start_beat: 3, chord: { audio_url: urlGagal } },
                         ],
                     },
                 ],
@@ -353,33 +353,33 @@ test('preloadTimelineAssets tetap success saat sebagian audio TTS chord gagal di
         ],
     };
 
-    const result = await engine.preloadTimelineAssets(timelineData);
-    assert.equal(result.success, true);
-    assert.deepEqual(result.failedChordUrls, [failUrl]);
-    assert.equal(engine.rawChordBuffers.has(okUrl), true);
-    assert.equal(engine.rawChordBuffers.has(failUrl), false);
+    const hasilPramuat = await mesinAudio.pramuatAsetTimeline(dataTimeline);
+    assert.equal(hasilPramuat.berhasil, true);
+    assert.deepEqual(hasilPramuat.daftarUrlChordGagal, [urlGagal]);
+    assert.equal(mesinAudio.petaBufferChordMentah.has(urlBerhasil), true);
+    assert.equal(mesinAudio.petaBufferChordMentah.has(urlGagal), false);
 });
 
-test('preloadTimelineAssets tetap success saat semua audio TTS chord gagal dimuat', async () => {
-    class StubEngine extends AudioEngine {
-        constructor(failingUrls = []) {
+test('pramuatAsetTimeline tetap berhasil saat semua audio TTS chord gagal dimuat', async () => {
+    class MesinAudioStub extends MesinAudio {
+        constructor(daftarUrlGagal = []) {
             super();
-            this.failing = new Set(failingUrls);
+            this.himpunanUrlGagal = new Set(daftarUrlGagal);
         }
 
-        async fetchAudioArrayBuffer(url) {
-            if (this.failing.has(url)) {
-                throw new Error(`stub fail: ${url}`);
+        async ambilBufferAudio(urlAudio) {
+            if (this.himpunanUrlGagal.has(urlAudio)) {
+                throw new Error(`stub fail: ${urlAudio}`);
             }
             return new Uint8Array([1, 2, 3, 4]).buffer;
         }
     }
 
-    const failA = 'https://example.test/chord-a.mp3';
-    const failB = 'https://example.test/chord-b.mp3';
-    const engine = new StubEngine([failA, failB]);
+    const urlGagalA = 'https://example.test/chord-a.mp3';
+    const urlGagalB = 'https://example.test/chord-b.mp3';
+    const mesinAudio = new MesinAudioStub([urlGagalA, urlGagalB]);
 
-    const timelineData = {
+    const dataTimeline = {
         audio_ready: true,
         song: {},
         sections: [
@@ -387,8 +387,8 @@ test('preloadTimelineAssets tetap success saat semua audio TTS chord gagal dimua
                 lines: [
                     {
                         placements: [
-                            { position: 0, start_beat: 1, chord: { audio_url: failA } },
-                            { position: 3, start_beat: 3, chord: { audio_url: failB } },
+                            { position: 0, start_beat: 1, chord: { audio_url: urlGagalA } },
+                            { position: 3, start_beat: 3, chord: { audio_url: urlGagalB } },
                         ],
                     },
                 ],
@@ -396,35 +396,35 @@ test('preloadTimelineAssets tetap success saat semua audio TTS chord gagal dimua
         ],
     };
 
-    const result = await engine.preloadTimelineAssets(timelineData);
-    assert.equal(result.success, true);
-    assert.deepEqual(result.failedChordUrls.sort(), [failA, failB].sort());
+    const hasilPramuat = await mesinAudio.pramuatAsetTimeline(dataTimeline);
+    assert.equal(hasilPramuat.berhasil, true);
+    assert.deepEqual(hasilPramuat.daftarUrlChordGagal.sort(), [urlGagalA, urlGagalB].sort());
 });
 
-test('preloadTimelineAssets menonaktifkan backing track tanpa memblokir tombol Putar bila backing track gagal dimuat', async () => {
-    class StubEngine extends AudioEngine {
-        constructor(failingUrls = []) {
+test('pramuatAsetTimeline menonaktifkan backing track tanpa memblokir tombol Putar bila backing track gagal dimuat', async () => {
+    class MesinAudioStub extends MesinAudio {
+        constructor(daftarUrlGagal = []) {
             super();
-            this.failing = new Set(failingUrls);
+            this.himpunanUrlGagal = new Set(daftarUrlGagal);
         }
 
-        async fetchAudioArrayBuffer(url) {
-            if (this.failing.has(url)) {
-                throw new Error(`stub fail: ${url}`);
+        async ambilBufferAudio(urlAudio) {
+            if (this.himpunanUrlGagal.has(urlAudio)) {
+                throw new Error(`stub fail: ${urlAudio}`);
             }
             return new Uint8Array([1, 2, 3, 4]).buffer;
         }
     }
 
-    const chordUrl = 'https://example.test/chord-a.mp3';
-    const backingUrl = 'https://example.test/backing.mp3';
-    const engine = new StubEngine([backingUrl]);
+    const urlChord = 'https://example.test/chord-a.mp3';
+    const urlBacking = 'https://example.test/backing.mp3';
+    const mesinAudio = new MesinAudioStub([urlBacking]);
 
-    const timelineData = {
+    const dataTimeline = {
         audio_ready: true,
         song: {
             backing_track: {
-                url: backingUrl,
+                url: urlBacking,
             },
         },
         sections: [
@@ -432,7 +432,7 @@ test('preloadTimelineAssets menonaktifkan backing track tanpa memblokir tombol P
                 lines: [
                     {
                         placements: [
-                            { position: 0, start_beat: 1, chord: { audio_url: chordUrl } },
+                            { position: 0, start_beat: 1, chord: { audio_url: urlChord } },
                         ],
                     },
                 ],
@@ -440,31 +440,31 @@ test('preloadTimelineAssets menonaktifkan backing track tanpa memblokir tombol P
         ],
     };
 
-    const result = await engine.preloadTimelineAssets(timelineData);
-    assert.equal(result.success, true);
-    assert.equal(result.backingTrackFailed, true);
-    assert.equal(engine.backingTrackFailed, true);
-    assert.equal(result.failedUrls.includes(backingUrl), true);
+    const hasilPramuat = await mesinAudio.pramuatAsetTimeline(dataTimeline);
+    assert.equal(hasilPramuat.berhasil, true);
+    assert.equal(hasilPramuat.apakahBackingTrackGagal, true);
+    assert.equal(mesinAudio.apakahBackingTrackGagal, true);
+    assert.equal(hasilPramuat.daftarUrlGagal.includes(urlBacking), true);
 });
 
-test('computeAnchors tetap menjadwalkan backing track saat mute aktif sebelum Putar agar bisa di-unmute saat berjalan', () => {
-    const anchors = computeAnchors({
-        t0: 0,
-        bpm: 80,
-        beatsPerBar: 4,
-        offset: 5,
-        hasBacking: true,
-        isBackingTrackMuted: true,
-        songBpm: 80,
+test('hitungAnchorWaktu tetap menjadwalkan backing track saat mute aktif sebelum Putar agar bisa di-unmute saat berjalan', () => {
+    const anchorDasar = hitungAnchorWaktu({
+        waktuDasar: 0,
+        nilaiBpm: 80,
+        beatPerBar: 4,
+        nilaiOffset: 5,
+        adaFileBacking: true,
+        apakahBackingTrackBisu: true,
+        bpmLagu: 80,
     });
-    assert.equal(anchors.adaBacking, true);
-    assertClose(anchors.backingStartAudioTime, 0);
+    assert.equal(anchorDasar.adaBacking, true);
+    pastikanMendekati(anchorDasar.waktuAudioMulaiBacking, 0);
 });
 
-test('ensureBuffersDecoded melewati backing track korup dan menandai backingTrackFailed tanpa memblokir pemutaran', async () => {
-    const engine = new AudioEngine();
-    engine.rawBackingTrackBuffer = new Uint8Array([9, 9, 9, 9]).buffer;
-    engine.audioContext = {
+test('pastikanBufferTerdekode melewati backing track korup dan menandai apakahBackingTrackGagal tanpa memblokir pemutaran', async () => {
+    const mesinAudio = new MesinAudio();
+    mesinAudio.bufferBackingTrackMentah = new Uint8Array([9, 9, 9, 9]).buffer;
+    mesinAudio.konteksAudio = {
         state: 'running',
         currentTime: 0,
         async resume() {},
@@ -473,30 +473,30 @@ test('ensureBuffersDecoded melewati backing track korup dan menandai backingTrac
         },
     };
 
-    await engine.ensureBuffersDecoded();
+    await mesinAudio.pastikanBufferTerdekode();
 
-    assert.equal(engine.backingTrackFailed, true);
-    assert.equal(engine.backingTrackBuffer, null);
+    assert.equal(mesinAudio.apakahBackingTrackGagal, true);
+    assert.equal(mesinAudio.bufferBackingTrack, null);
 });
 
-test('ensureBuffersDecoded melewati audio TTS chord yang gagal didekode tanpa memblokir aset lain', async () => {
-    const engine = new AudioEngine();
-    const okUrl = 'https://example.test/chord-ok.mp3';
-    const corruptUrl = 'https://example.test/chord-corrupt.mp3';
-    const okRaw = new Uint8Array([1, 2, 3, 4]).buffer;
-    const corruptRaw = new Uint8Array([9, 9, 9, 9]).buffer;
-    const backingRaw = new Uint8Array([5, 6, 7, 8]).buffer;
+test('pastikanBufferTerdekode melewati audio TTS chord yang gagal didekode tanpa memblokir aset lain', async () => {
+    const mesinAudio = new MesinAudio();
+    const urlBerhasil = 'https://example.test/chord-ok.mp3';
+    const urlRusak = 'https://example.test/chord-corrupt.mp3';
+    const bufferMentahBerhasil = new Uint8Array([1, 2, 3, 4]).buffer;
+    const bufferMentahRusak = new Uint8Array([9, 9, 9, 9]).buffer;
+    const bufferMentahBacking = new Uint8Array([5, 6, 7, 8]).buffer;
 
-    engine.rawChordBuffers.set(corruptUrl, corruptRaw);
-    engine.rawChordBuffers.set(okUrl, okRaw);
-    engine.rawBackingTrackBuffer = backingRaw;
-    engine.audioContext = {
+    mesinAudio.petaBufferChordMentah.set(urlRusak, bufferMentahRusak);
+    mesinAudio.petaBufferChordMentah.set(urlBerhasil, bufferMentahBerhasil);
+    mesinAudio.bufferBackingTrackMentah = bufferMentahBacking;
+    mesinAudio.konteksAudio = {
         state: 'running',
         currentTime: 0,
         async resume() {},
-        async decodeAudioData(buf) {
-            const bytes = new Uint8Array(buf);
-            if (bytes[0] === 9) {
+        async decodeAudioData(bufferMasuk) {
+            const daftarByte = new Uint8Array(bufferMasuk);
+            if (daftarByte[0] === 9) {
                 throw new Error('EncodingError: corrupt mp3');
             }
             return {
@@ -507,11 +507,9 @@ test('ensureBuffersDecoded melewati audio TTS chord yang gagal didekode tanpa me
         },
     };
 
-    await engine.ensureBuffersDecoded();
+    await mesinAudio.pastikanBufferTerdekode();
 
-    assert.equal(engine.chordBuffers.has(corruptUrl), false);
-    assert.equal(engine.chordBuffers.has(okUrl), true);
-    assert.ok(engine.backingTrackBuffer);
+    assert.equal(mesinAudio.petaBufferChord.has(urlRusak), false);
+    assert.equal(mesinAudio.petaBufferChord.has(urlBerhasil), true);
+    assert.ok(mesinAudio.bufferBackingTrack);
 });
-
-

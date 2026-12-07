@@ -5,9 +5,9 @@ use App\Models\Song;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->artist = Artist::create(['name' => 'Test Artist']);
+    $this->artisUji = Artist::create(['name' => 'Test Artist']);
 
-    $this->owner = User::create([
+    $this->pemilikLagu = User::create([
         'username'   => 'songowner',
         'email'      => 'owner@example.com',
         'password'   => bcrypt('password'),
@@ -15,7 +15,7 @@ beforeEach(function () {
         'song_limit' => 10,
     ]);
 
-    $this->otherUser = User::create([
+    $this->penggunaLain = User::create([
         'username'   => 'otheruser',
         'email'      => 'other@example.com',
         'password'   => bcrypt('password'),
@@ -23,7 +23,7 @@ beforeEach(function () {
         'song_limit' => 10,
     ]);
 
-    $this->admin = User::create([
+    $this->penggunaAdmin = User::create([
         'username'   => 'adminuser',
         'email'      => 'admin@example.com',
         'password'   => bcrypt('password'),
@@ -31,10 +31,10 @@ beforeEach(function () {
         'song_limit' => 10,
     ]);
 
-    $this->song = Song::create([
-        'user_id'                    => $this->owner->id,
+    $this->laguUji = Song::create([
+        'user_id'                    => $this->pemilikLagu->id,
         'title'                      => 'Lagu Uji Offset',
-        'artist_id'                  => $this->artist->id,
+        'artist_id'                  => $this->artisUji->id,
         'bpm'                        => 90,
         'time_signature_numerator'   => 4,
         'time_signature_denominator' => 4,
@@ -44,93 +44,93 @@ beforeEach(function () {
 });
 
 test('tamu (guest) ditolak saat mencoba memperbarui offset backing track', function () {
-    $response = $this->patchJson(route('songs.backing-track.offset', $this->song), [
+    $respons = $this->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => 1.500,
     ]);
 
-    $response->assertUnauthorized();
+    $respons->assertUnauthorized();
 });
 
 test('pengguna bukan pemilik lagu ditolak dengan status 403', function () {
-    $response = $this->actingAs($this->otherUser)->patchJson(route('songs.backing-track.offset', $this->song), [
+    $respons = $this->actingAs($this->penggunaLain)->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => 1.500,
     ]);
 
-    $response->assertForbidden();
+    $respons->assertForbidden();
 });
 
 test('pemilik lagu berhasil memperbarui nilai offset backing track', function () {
-    $response = $this->actingAs($this->owner)->patchJson(route('songs.backing-track.offset', $this->song), [
+    $respons = $this->actingAs($this->pemilikLagu)->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => 2.350,
     ]);
 
-    $response->assertOk()
+    $respons->assertOk()
         ->assertJson([
             'success'              => true,
             'backing_track_offset' => 2.35,
         ]);
 
-    expect((float) $this->song->fresh()->backing_track_offset)->toBe(2.35);
+    expect((float) $this->laguUji->fresh()->backing_track_offset)->toBe(2.35);
 });
 
 test('validasi menolak nilai offset negatif', function () {
-    $response = $this->actingAs($this->owner)->patchJson(route('songs.backing-track.offset', $this->song), [
+    $respons = $this->actingAs($this->pemilikLagu)->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => -0.250,
     ]);
 
-    $response->assertUnprocessable()
+    $respons->assertUnprocessable()
         ->assertJsonValidationErrors(['offset']);
 });
 
 test('administrator dapat memperbarui offset backing track lagu milik siapa saja', function () {
-    $response = $this->actingAs($this->admin)->patchJson(route('songs.backing-track.offset', $this->song), [
+    $respons = $this->actingAs($this->penggunaAdmin)->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => 4.120,
     ]);
 
-    $response->assertOk()
+    $respons->assertOk()
         ->assertJson([
             'success'              => true,
             'backing_track_offset' => 4.12,
         ]);
 
-    expect((float) $this->song->fresh()->backing_track_offset)->toBe(4.12);
+    expect((float) $this->laguUji->fresh()->backing_track_offset)->toBe(4.12);
 });
 
 test('validasi menerima nilai offset lebih dari 10 detik tanpa batas atas dan menolak nilai negatif', function () {
     // Nilai di atas 10.000 detik diterima (tidak ada batas atas validasi)
-    $aboveTenResponse = $this->actingAs($this->owner)->patchJson(route('songs.backing-track.offset', $this->song), [
+    $responsLebihSepuluh = $this->actingAs($this->pemilikLagu)->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => 15.500,
     ]);
-    $aboveTenResponse->assertOk()
+    $responsLebihSepuluh->assertOk()
         ->assertJson([
             'success'              => true,
             'backing_track_offset' => 15.5,
         ]);
-    expect((float) $this->song->fresh()->backing_track_offset)->toBe(15.5);
+    expect((float) $this->laguUji->fresh()->backing_track_offset)->toBe(15.5);
 
     // Nilai negatif ditolak
-    $negativeResponse = $this->actingAs($this->owner)->patchJson(route('songs.backing-track.offset', $this->song), [
+    $responsNegatif = $this->actingAs($this->pemilikLagu)->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => -10.001,
     ]);
-    $negativeResponse->assertUnprocessable()
+    $responsNegatif->assertUnprocessable()
         ->assertJsonValidationErrors(['offset']);
 });
 
 test('validasi menolak offset dengan presisi lebih dari 3 angka desimal', function () {
-    $response = $this->actingAs($this->owner)->patchJson(route('songs.backing-track.offset', $this->song), [
+    $respons = $this->actingAs($this->pemilikLagu)->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => 1.2345,
     ]);
 
-    $response->assertUnprocessable()
+    $respons->assertUnprocessable()
         ->assertJsonValidationErrors(['offset']);
 });
 
 test('validasi menolak offset yang bukan berupa angka numerik', function () {
-    $response = $this->actingAs($this->owner)->patchJson(route('songs.backing-track.offset', $this->song), [
+    $respons = $this->actingAs($this->pemilikLagu)->patchJson(route('songs.backing-track.offset', $this->laguUji), [
         'offset' => 'bukan-angka',
     ]);
 
-    $response->assertUnprocessable()
+    $respons->assertUnprocessable()
         ->assertJsonValidationErrors(['offset']);
 });
 

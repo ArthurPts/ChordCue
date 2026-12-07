@@ -1,13 +1,13 @@
 <?php
 
 test('registration screen can be rendered', function () {
-    $response = $this->get('/register');
+    $respons = $this->get('/register');
 
-    $response->assertStatus(200);
+    $respons->assertStatus(200);
 });
 
 test('new users can register', function () {
-    $response = $this->post('/register', [
+    $respons = $this->post('/register', [
         'username' => 'testuser',
         'email' => 'test@example.com',
         'password' => 'password',
@@ -15,5 +15,5 @@ test('new users can register', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('home', absolute: false));
+    $respons->assertRedirect(route('home', absolute: false));
 });

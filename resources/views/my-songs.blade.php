@@ -1,5 +1,5 @@
 <x-app-layout>
-    <div x-data="{ showCreateModal: false }">
+    <div x-data="{ tampilModalTambah: false }">
         @if (!($punyaLagu ?? false))
             <!-- Empty State Khusus User yang Belum Memiliki Lagu -->
             <div class="min-h-[calc(100vh-180px)] flex flex-col items-center justify-center px-16 py-28">
@@ -22,7 +22,7 @@
                 <div class="mt-20">
                     <button
                         type="button"
-                        @click="showCreateModal = true"
+                        @click="tampilModalTambah = true"
                         class="h-[42px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-[#080C14] font-bold text-sm inline-flex items-center gap-8 shadow-sm transition-all cursor-pointer"
                     >
                         <x-icon name="plus" class="w-4 h-4" />
@@ -45,7 +45,7 @@
 
                     <button
                         type="button"
-                        @click="showCreateModal = true"
+                        @click="tampilModalTambah = true"
                         class="h-[40px] px-16 rounded-sm bg-accent hover:bg-accent-hover text-[#080C14] font-bold text-xs sm:text-sm inline-flex items-center gap-6 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
                     >
                         <x-icon name="plus" class="w-4 h-4" />

@@ -30,10 +30,10 @@
 
             @if (session('status') === 'profile-updated')
                 <p
-                    x-data="{ show: true }"
-                    x-show="show"
+                    x-data="{ tampilNotifikasi: true }"
+                    x-show="tampilNotifikasi"
                     x-transition
-                    x-init="setTimeout(() => show = false, 2500)"
+                    x-init="setTimeout(() => tampilNotifikasi = false, 2500)"
                     class="text-xs font-semibold text-success flex items-center gap-6"
                 >
                     <x-icon name="check" class="h-icon-chip w-icon-chip text-success" />
