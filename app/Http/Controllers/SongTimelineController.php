@@ -42,23 +42,23 @@ class SongTimelineController extends Controller
         // 1. Otorisasi & Validasi Input
         Gate::authorize('view', $song);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'transpose' => ['nullable', 'integer', 'between:-11,11'],
         ], [
             'transpose.integer' => 'Nilai transpose harus berupa angka bulat.',
             'transpose.between' => 'Nilai transpose harus berada di antara -11 sampai +11 semitone.',
         ]);
 
-        $transposeSteps = isset($validatedInput['transpose']) ? (int) $validatedInput['transpose'] : 0;
+        $langkahTranspose = isset($inputTervalidasi['transpose']) ? (int) $inputTervalidasi['transpose'] : 0;
 
         // 2. Query Database
-        $song->loadMissing(['artist', 'sections' => function ($sectionQuery) {
-            $sectionQuery->orderBy('sequence');
-            $sectionQuery->with(['lines' => function ($lineQuery) {
-                $lineQuery->orderBy('line_number');
-                $lineQuery->with(['placements' => function ($placementQuery) {
+        $song->loadMissing(['artist', 'sections' => function ($querySection) {
+            $querySection->orderBy('sequence');
+            $querySection->with(['lines' => function ($queryBaris) {
+                $queryBaris->orderBy('line_number');
+                $queryBaris->with(['placements' => function ($queryPenempatan) {
                     // Tampilkan semua placement yang sudah memiliki position di lirik (walau start_beat belum diatur)
-                    $placementQuery->whereNotNull('position')
+                    $queryPenempatan->whereNotNull('position')
                         ->orderBy('position')
                         ->orderByRaw('CASE WHEN start_beat IS NULL THEN 1 ELSE 0 END')
                         ->orderBy('start_beat')
@@ -68,113 +68,113 @@ class SongTimelineController extends Controller
         }]);
 
         // Pergeseran nada dasar lagu jika formatnya dapat diurai (§5.7)
-        $transposedKey = ($song->default_key !== null && trim((string) $song->default_key) !== '')
+        $kunciTranspose = ($song->default_key !== null && trim((string) $song->default_key) !== '')
             ? $song->default_key
             : null;
-        if ($transposedKey && $transposeSteps !== 0) {
-            $transposedKey = $this->transposer->transpose($transposedKey, $transposeSteps);
+        if ($kunciTranspose && $langkahTranspose !== 0) {
+            $kunciTranspose = $this->transposer->transpose($kunciTranspose, $langkahTranspose);
         }
 
         // Susun data backing track
-        $backingTrackData = null;
+        $dataBackingTrack = null;
         if ($song->backing_track_path && Storage::disk('public')->exists($song->backing_track_path)) {
-            $backingTrackData = [
+            $dataBackingTrack = [
                 'url'    => Storage::disk('public')->url($song->backing_track_path),
                 'offset' => (float) $song->backing_track_offset,
             ];
         }
 
         // Cache chord hasil transpose agar tidak melakukan query/create berulang pada placement yang sama
-        $chordCache = [];
-        $distinctChordIds = [];
-        $sectionsData = [];
+        $cacheChord = [];
+        $daftarIdChordUnik = [];
+        $dataSection = [];
 
-        foreach ($song->sections as $section) {
-            $linesData = [];
+        foreach ($song->sections as $itemSection) {
+            $dataBaris = [];
 
-            foreach ($section->lines as $line) {
-                $placementsData = [];
+            foreach ($itemSection->lines as $itemBaris) {
+                $dataPenempatan = [];
 
-                foreach ($line->placements as $placement) {
-                    $originalChord = $placement->chord;
-                    $targetChordName = $originalChord ? $originalChord->name : '';
+                foreach ($itemBaris->placements as $itemPenempatan) {
+                    $chordAsli = $itemPenempatan->chord;
+                    $namaChordTarget = $chordAsli ? $chordAsli->name : '';
 
-                    if ($transposeSteps !== 0 && $targetChordName !== '') {
-                        $targetChordName = $this->transposer->transpose($targetChordName, $transposeSteps);
+                    if ($langkahTranspose !== 0 && $namaChordTarget !== '') {
+                        $namaChordTarget = $this->transposer->transpose($namaChordTarget, $langkahTranspose);
                     }
 
-                    if (!isset($chordCache[$targetChordName])) {
-                        if ($targetChordName === ($originalChord ? $originalChord->name : '')) {
-                            $chordModel = $originalChord;
+                    if (!isset($cacheChord[$namaChordTarget])) {
+                        if ($namaChordTarget === ($chordAsli ? $chordAsli->name : '')) {
+                            $modelChord = $chordAsli;
                         } else {
                             // Cari atau buat chord baru secara aman terhadap race condition (§7.5 no. 6)
-                            $pronunciation = $this->pronunciationGenerator->generate($targetChordName);
+                            $pelafalan = $this->pronunciationGenerator->generate($namaChordTarget);
                             try {
-                                $chordModel = Chord::firstOrCreate(
-                                    ['name' => $targetChordName],
+                                $modelChord = Chord::firstOrCreate(
+                                    ['name' => $namaChordTarget],
                                     [
-                                        'pronunciation' => $pronunciation,
+                                        'pronunciation' => $pelafalan,
                                         'file_path'     => null,
                                     ]
                                 );
                             } catch (UniqueConstraintViolationException) {
-                                $chordModel = Chord::where('name', $targetChordName)->firstOrFail();
+                                $modelChord = Chord::where('name', $namaChordTarget)->firstOrFail();
                             }
                         }
 
                         // Jika chord (baik yang baru dibuat maupun yang sudah ada di DB) belum memiliki audio di disk,
                         // jalankan/antrikan pembuatan audio TTS dan muat ulang model agar file_path terbaru terbaca
-                        if ($chordModel !== null && $chordModel->audio_url === null && config('tts.enabled', true)) {
+                        if ($modelChord !== null && $modelChord->audio_url === null && config('tts.enabled', true)) {
                             try {
-                                GenerateChordAudio::dispatch($chordModel->id);
-                                $chordModel->refresh();
-                            } catch (\Throwable $exception) {
-                                Log::warning("Gagal membuat audio TTS untuk chord {$chordModel->name}: " . $exception->getMessage());
+                                GenerateChordAudio::dispatch($modelChord->id);
+                                $modelChord->refresh();
+                            } catch (\Throwable $galat) {
+                                Log::warning("Gagal membuat audio TTS untuk chord {$modelChord->name}: " . $galat->getMessage());
                             }
                         }
 
-                        $chordCache[$targetChordName] = $chordModel;
+                        $cacheChord[$namaChordTarget] = $modelChord;
                     }
 
-                    $resolvedChord = $chordCache[$targetChordName];
+                    $chordTerresolusi = $cacheChord[$namaChordTarget];
                     // Kesiapan audio TTS hanya wajib untuk placement yang memiliki start_beat (dijadwalkan di AudioEngine)
-                    if ($resolvedChord && $placement->start_beat !== null) {
-                        $distinctChordIds[$resolvedChord->id] = $resolvedChord;
+                    if ($chordTerresolusi && $itemPenempatan->start_beat !== null) {
+                        $daftarIdChordUnik[$chordTerresolusi->id] = $chordTerresolusi;
                     }
 
-                    $placementsData[] = [
-                        'id'         => $placement->id,
+                    $dataPenempatan[] = [
+                        'id'         => $itemPenempatan->id,
                         'chord'      => [
-                            'name'      => $resolvedChord ? $resolvedChord->name : $targetChordName,
-                            'audio_url' => $resolvedChord ? $resolvedChord->audio_url : null,
+                            'name'      => $chordTerresolusi ? $chordTerresolusi->name : $namaChordTarget,
+                            'audio_url' => $chordTerresolusi ? $chordTerresolusi->audio_url : null,
                         ],
-                        'position'   => $placement->position,
-                        'start_beat' => $placement->start_beat,
+                        'position'   => $itemPenempatan->position,
+                        'start_beat' => $itemPenempatan->start_beat,
                     ];
                 }
 
-                $linesData[] = [
-                    'id'         => $line->id,
-                    'content'    => $line->content,
-                    'placements' => $placementsData,
+                $dataBaris[] = [
+                    'id'         => $itemBaris->id,
+                    'content'    => $itemBaris->content,
+                    'placements' => $dataPenempatan,
                 ];
             }
 
-            $sectionsData[] = [
-                'name'  => $section->name,
-                'lines' => $linesData,
+            $dataSection[] = [
+                'name'  => $itemSection->name,
+                'lines' => $dataBaris,
             ];
         }
 
         // Periksa kesiapan audio untuk seluruh chord yang digunakan pada lagu
-        $pendingChordsCount = 0;
-        foreach ($distinctChordIds as $chordItem) {
-            if ($chordItem->audio_url === null) {
-                $pendingChordsCount++;
+        $jumlahChordTertunda = 0;
+        foreach ($daftarIdChordUnik as $itemChord) {
+            if ($itemChord->audio_url === null) {
+                $jumlahChordTertunda++;
             }
         }
 
-        $audioReady = ($pendingChordsCount === 0);
+        $apakahAudioSiap = ($jumlahChordTertunda === 0);
 
         // 3. Response / Render View (Mengikuti Skema §9.3 dan Ketetapan Offset)
         return response()->json([
@@ -182,19 +182,19 @@ class SongTimelineController extends Controller
                 'id'                   => $song->id,
                 'title'                => $song->title,
                 'artist'               => ($song->artist && trim((string) $song->artist->name) !== '') ? $song->artist->name : null,
-                'key'                  => $transposedKey,
+                'key'                  => $kunciTranspose,
                 'bpm'                  => $song->bpm,
                 'time_signature'       => [
                     'numerator'   => $song->time_signature_numerator,
                     'denominator' => $song->time_signature_denominator,
                 ],
-                'backing_track'        => $backingTrackData,
+                'backing_track'        => $dataBackingTrack,
                 'backing_track_offset' => $song->backing_track_offset !== null ? (float) $song->backing_track_offset : null,
             ],
-            'transpose'      => $transposeSteps,
-            'audio_ready'    => $audioReady,
-            'pending_chords' => $pendingChordsCount,
-            'sections'       => $sectionsData,
+            'transpose'      => $langkahTranspose,
+            'audio_ready'    => $apakahAudioSiap,
+            'pending_chords' => $jumlahChordTertunda,
+            'sections'       => $dataSection,
         ]);
     }
 }

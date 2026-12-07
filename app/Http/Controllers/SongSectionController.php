@@ -27,7 +27,7 @@ class SongSectionController extends Controller
         // 1. Otorisasi & Validasi Input
         Gate::authorize('update', $song);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'name'     => ['required', 'string', 'max:120'],
             'sequence' => ['nullable', 'integer', 'min:1'],
         ], [
@@ -38,30 +38,30 @@ class SongSectionController extends Controller
         ]);
 
         // 2. Query Database
-        $section = DB::transaction(function () use ($song, $validatedInput) {
+        $sectionTersimpan = DB::transaction(function () use ($song, $inputTervalidasi) {
             Song::where('id', $song->id)->lockForUpdate()->first();
 
-            $existingSections = SongSection::where('song_id', $song->id)
+            $daftarSectionAda = SongSection::where('song_id', $song->id)
                 ->orderBy('sequence')
                 ->orderBy('id')
                 ->get()
                 ->all();
 
-            $requestedSequence = isset($validatedInput['sequence'])
-                ? (int) $validatedInput['sequence']
-                : count($existingSections) + 1;
-            $targetSequence = max(1, min($requestedSequence, count($existingSections) + 1));
+            $urutanDiminta = isset($inputTervalidasi['sequence'])
+                ? (int) $inputTervalidasi['sequence']
+                : count($daftarSectionAda) + 1;
+            $urutanTarget = max(1, min($urutanDiminta, count($daftarSectionAda) + 1));
 
-            $createdSection = SongSection::create([
+            $sectionBaru = SongSection::create([
                 'song_id'  => $song->id,
-                'name'     => trim($validatedInput['name']),
-                'sequence' => $targetSequence,
+                'name'     => trim($inputTervalidasi['name']),
+                'sequence' => $urutanTarget,
             ]);
 
-            array_splice($existingSections, $targetSequence - 1, 0, [$createdSection]);
-            $this->normalizeSectionSequences($existingSections);
+            array_splice($daftarSectionAda, $urutanTarget - 1, 0, [$sectionBaru]);
+            $this->normalizeSectionSequences($daftarSectionAda);
 
-            return $createdSection->fresh();
+            return $sectionBaru->fresh();
         });
 
         // 3. Response / Render View
@@ -69,10 +69,10 @@ class SongSectionController extends Controller
             'success' => true,
             'message' => 'Section berhasil ditambahkan.',
             'section' => [
-                'id'       => $section->id,
-                'song_id'  => $section->song_id,
-                'name'     => $section->name,
-                'sequence' => $section->sequence,
+                'id'       => $sectionTersimpan->id,
+                'song_id'  => $sectionTersimpan->song_id,
+                'name'     => $sectionTersimpan->name,
+                'sequence' => $sectionTersimpan->sequence,
                 'lines'    => [],
             ],
         ], 201);
@@ -91,7 +91,7 @@ class SongSectionController extends Controller
         $section->loadMissing('song');
         Gate::authorize('update', $section->song);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'name'     => ['sometimes', 'required', 'string', 'max:120'],
             'sequence' => ['sometimes', 'required', 'integer', 'min:1'],
         ], [
@@ -102,24 +102,24 @@ class SongSectionController extends Controller
         ]);
 
         // 2. Query Database
-        $updatedSection = DB::transaction(function () use ($section, $validatedInput) {
+        $sectionDiperbarui = DB::transaction(function () use ($section, $inputTervalidasi) {
             Song::where('id', $section->song_id)->lockForUpdate()->first();
 
-            if (array_key_exists('name', $validatedInput)) {
-                $section->update(['name' => trim($validatedInput['name'])]);
+            if (array_key_exists('name', $inputTervalidasi)) {
+                $section->update(['name' => trim($inputTervalidasi['name'])]);
             }
 
-            if (array_key_exists('sequence', $validatedInput)) {
-                $siblings = SongSection::where('song_id', $section->song_id)
+            if (array_key_exists('sequence', $inputTervalidasi)) {
+                $daftarSectionLain = SongSection::where('song_id', $section->song_id)
                     ->where('id', '!=', $section->id)
                     ->orderBy('sequence')
                     ->orderBy('id')
                     ->get()
                     ->all();
 
-                $targetSequence = max(1, min((int) $validatedInput['sequence'], count($siblings) + 1));
-                array_splice($siblings, $targetSequence - 1, 0, [$section]);
-                $this->normalizeSectionSequences($siblings);
+                $urutanTarget = max(1, min((int) $inputTervalidasi['sequence'], count($daftarSectionLain) + 1));
+                array_splice($daftarSectionLain, $urutanTarget - 1, 0, [$section]);
+                $this->normalizeSectionSequences($daftarSectionLain);
             }
 
             return $section->fresh();
@@ -130,10 +130,10 @@ class SongSectionController extends Controller
             'success' => true,
             'message' => 'Section berhasil diperbarui.',
             'section' => [
-                'id'       => $updatedSection->id,
-                'song_id'  => $updatedSection->song_id,
-                'name'     => $updatedSection->name,
-                'sequence' => $updatedSection->sequence,
+                'id'       => $sectionDiperbarui->id,
+                'song_id'  => $sectionDiperbarui->song_id,
+                'name'     => $sectionDiperbarui->name,
+                'sequence' => $sectionDiperbarui->sequence,
             ],
         ]);
     }
@@ -152,19 +152,19 @@ class SongSectionController extends Controller
         Gate::authorize('update', $section->song);
 
         // 2. Query Database
-        $songId = $section->song_id;
+        $idLagu = $section->song_id;
 
-        DB::transaction(function () use ($section, $songId) {
-            Song::where('id', $songId)->lockForUpdate()->first();
+        DB::transaction(function () use ($section, $idLagu) {
+            Song::where('id', $idLagu)->lockForUpdate()->first();
             $section->delete();
 
-            $remaining = SongSection::where('song_id', $songId)
+            $daftarSectionTersisa = SongSection::where('song_id', $idLagu)
                 ->orderBy('sequence')
                 ->orderBy('id')
                 ->get()
                 ->all();
 
-            $this->normalizeSectionSequences($remaining);
+            $this->normalizeSectionSequences($daftarSectionTersisa);
         });
 
         // 3. Response / Render View
@@ -182,16 +182,16 @@ class SongSectionController extends Controller
      * - SongSectionController::update()
      * - SongSectionController::destroy()
      *
-     * @param  array<int, SongSection>  $orderedSections
+     * @param  array<int, SongSection>  $daftarSectionTerurut
      */
-    private function normalizeSectionSequences(array $orderedSections): void
+    private function normalizeSectionSequences(array $daftarSectionTerurut): void
     {
-        $order = 1;
-        foreach ($orderedSections as $item) {
-            if ((int) $item->sequence !== $order) {
-                $item->update(['sequence' => $order]);
+        $nomorUrutan = 1;
+        foreach ($daftarSectionTerurut as $itemSection) {
+            if ((int) $itemSection->sequence !== $nomorUrutan) {
+                $itemSection->update(['sequence' => $nomorUrutan]);
             }
-            $order++;
+            $nomorUrutan++;
         }
     }
 }

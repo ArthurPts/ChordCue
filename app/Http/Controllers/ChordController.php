@@ -18,15 +18,15 @@ class ChordController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Chord::with('diagrams');
+        $queryChord = Chord::with('diagrams');
 
         if ($request->filled('q')) {
-            $search = $request->input('q');
-            $query->where('name', 'like', "%{$search}%");
+            $kataKunciPencarian = $request->input('q');
+            $queryChord->where('name', 'like', "%{$kataKunciPencarian}%");
         }
 
         // Paginate 25 kartu per halaman
-        $chords = $query->orderBy('name')->paginate(25)->withQueryString();
+        $chords = $queryChord->orderBy('name')->paginate(25)->withQueryString();
 
         // Chord yang sedang terpilih untuk panel kanan
         $selectedChord = null;
@@ -52,51 +52,51 @@ class ChordController extends Controller
     public function store(Request $request)
     {
         // 1. Otorisasi & Validasi Input (Otorisasi ditangani oleh middleware 'admin')
-        $maxDiagramMb = (int) config('chordcue.chord_diagram_max_mb', 2);
-        $maxDiagramKb = $maxDiagramMb * 1024;
+        $maksUkuranDiagramMb = (int) config('chordcue.chord_diagram_max_mb', 2);
+        $maksUkuranDiagramKb = $maksUkuranDiagramMb * 1024;
 
-        $validated = $request->validate([
+        $inputTervalidasi = $request->validate([
             'name' => 'required|string|max:120|unique:chords,name',
             'pronunciation' => ['required', 'string', 'max:120', 'regex:/^[A-Za-z0-9 ]+$/'],
-            'diagram' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:' . $maxDiagramKb],
-        ], $this->chordValidationMessages($maxDiagramMb));
+            'diagram' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:' . $maksUkuranDiagramKb],
+        ], $this->chordValidationMessages($maksUkuranDiagramMb));
 
         // 2. Query Database & Simpan File
-        $uploadedDiagramPath = null;
+        $pathDiagramUnggahan = null;
         if ($request->hasFile('diagram')) {
-            $uploadedDiagramPath = $request->file('diagram')->store('chords/diagrams', 'public');
+            $pathDiagramUnggahan = $request->file('diagram')->store('chords/diagrams', 'public');
         }
 
         try {
-            $chord = DB::transaction(function () use ($validated, $uploadedDiagramPath) {
-                $createdChord = Chord::create([
-                    'name' => trim($validated['name']),
-                    'pronunciation' => trim($validated['pronunciation']),
+            $chordBaru = DB::transaction(function () use ($inputTervalidasi, $pathDiagramUnggahan) {
+                $chordTersimpan = Chord::create([
+                    'name' => trim($inputTervalidasi['name']),
+                    'pronunciation' => trim($inputTervalidasi['pronunciation']),
                 ]);
 
-                if ($uploadedDiagramPath !== null) {
+                if ($pathDiagramUnggahan !== null) {
                     ChordDiagram::create([
-                        'chord_id' => $createdChord->id,
-                        'file_path' => $uploadedDiagramPath,
+                        'chord_id' => $chordTersimpan->id,
+                        'file_path' => $pathDiagramUnggahan,
                     ]);
                 }
 
-                return $createdChord;
+                return $chordTersimpan;
             });
-        } catch (\Throwable $exception) {
-            if ($uploadedDiagramPath !== null && Storage::disk('public')->exists($uploadedDiagramPath)) {
-                Storage::disk('public')->delete($uploadedDiagramPath);
+        } catch (\Throwable $galat) {
+            if ($pathDiagramUnggahan !== null && Storage::disk('public')->exists($pathDiagramUnggahan)) {
+                Storage::disk('public')->delete($pathDiagramUnggahan);
             }
 
-            throw $exception;
+            throw $galat;
         }
 
         if (config('tts.enabled')) {
-            GenerateChordAudio::dispatch($chord->id);
+            GenerateChordAudio::dispatch($chordBaru->id);
         }
 
         // 3. Response / Redirect
-        return redirect()->route('chords.index', ['selected' => $chord->id])
+        return redirect()->route('chords.index', ['selected' => $chordBaru->id])
             ->with('success', 'Chord berhasil ditambahkan.');
     }
 
@@ -110,74 +110,74 @@ class ChordController extends Controller
     public function update(Request $request, Chord $chord)
     {
         // 1. Otorisasi & Validasi Input (Otorisasi ditangani oleh middleware 'admin')
-        $maxDiagramMb = (int) config('chordcue.chord_diagram_max_mb', 2);
-        $maxDiagramKb = $maxDiagramMb * 1024;
+        $maksUkuranDiagramMb = (int) config('chordcue.chord_diagram_max_mb', 2);
+        $maksUkuranDiagramKb = $maksUkuranDiagramMb * 1024;
 
-        $validated = $request->validate([
+        $inputTervalidasi = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('chords', 'name')->ignore($chord->id)],
             'pronunciation' => ['required', 'string', 'max:120', 'regex:/^[A-Za-z0-9 ]+$/'],
-            'diagram' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:' . $maxDiagramKb],
-        ], $this->chordValidationMessages($maxDiagramMb));
+            'diagram' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:' . $maksUkuranDiagramKb],
+        ], $this->chordValidationMessages($maksUkuranDiagramMb));
 
         // 2. Query Database & Perbarui File Audio/Diagram
-        $newName = trim($validated['name']);
-        $newPronunciation = trim($validated['pronunciation']);
-        $oldAudioPath = $chord->file_path;
-        $needsAudioRegeneration = ($chord->name !== $newName || $chord->pronunciation !== $newPronunciation);
+        $namaBaru = trim($inputTervalidasi['name']);
+        $pelafalanBaru = trim($inputTervalidasi['pronunciation']);
+        $pathAudioLama = $chord->file_path;
+        $perluRegenerasiAudio = ($chord->name !== $namaBaru || $chord->pronunciation !== $pelafalanBaru);
 
-        $updatePayload = [
-            'name' => $newName,
-            'pronunciation' => $newPronunciation,
+        $payloadPembaruan = [
+            'name' => $namaBaru,
+            'pronunciation' => $pelafalanBaru,
         ];
 
-        if ($needsAudioRegeneration) {
-            $updatePayload['file_path'] = null;
+        if ($perluRegenerasiAudio) {
+            $payloadPembaruan['file_path'] = null;
         }
 
-        $uploadedDiagramPath = null;
+        $pathDiagramUnggahan = null;
         if ($request->hasFile('diagram')) {
-            $uploadedDiagramPath = $request->file('diagram')->store('chords/diagrams', 'public');
+            $pathDiagramUnggahan = $request->file('diagram')->store('chords/diagrams', 'public');
         }
 
-        $oldDiagramPathsToDelete = [];
+        $daftarPathDiagramLama = [];
 
         try {
-            DB::transaction(function () use ($chord, $updatePayload, $uploadedDiagramPath, &$oldDiagramPathsToDelete) {
-                $chord->update($updatePayload);
+            DB::transaction(function () use ($chord, $payloadPembaruan, $pathDiagramUnggahan, &$daftarPathDiagramLama) {
+                $chord->update($payloadPembaruan);
 
-                if ($uploadedDiagramPath !== null) {
-                    $existingDiagrams = $chord->diagrams()->get();
-                    foreach ($existingDiagrams as $oldDiagram) {
-                        if ($oldDiagram->file_path && $oldDiagram->file_path !== ChordDiagram::DEFAULT_PLACEHOLDER_PATH) {
-                            $oldDiagramPathsToDelete[] = $oldDiagram->file_path;
+                if ($pathDiagramUnggahan !== null) {
+                    $daftarDiagramLama = $chord->diagrams()->get();
+                    foreach ($daftarDiagramLama as $diagramLama) {
+                        if ($diagramLama->file_path && $diagramLama->file_path !== ChordDiagram::DEFAULT_PLACEHOLDER_PATH) {
+                            $daftarPathDiagramLama[] = $diagramLama->file_path;
                         }
-                        $oldDiagram->delete();
+                        $diagramLama->delete();
                     }
 
                     ChordDiagram::create([
                         'chord_id' => $chord->id,
-                        'file_path' => $uploadedDiagramPath,
+                        'file_path' => $pathDiagramUnggahan,
                     ]);
                 }
             });
-        } catch (\Throwable $exception) {
-            if ($uploadedDiagramPath !== null && Storage::disk('public')->exists($uploadedDiagramPath)) {
-                Storage::disk('public')->delete($uploadedDiagramPath);
+        } catch (\Throwable $galat) {
+            if ($pathDiagramUnggahan !== null && Storage::disk('public')->exists($pathDiagramUnggahan)) {
+                Storage::disk('public')->delete($pathDiagramUnggahan);
             }
 
-            throw $exception;
+            throw $galat;
         }
 
-        foreach ($oldDiagramPathsToDelete as $oldDiagramPath) {
-            if (Storage::disk('public')->exists($oldDiagramPath)) {
-                Storage::disk('public')->delete($oldDiagramPath);
+        foreach ($daftarPathDiagramLama as $pathDiagramLama) {
+            if (Storage::disk('public')->exists($pathDiagramLama)) {
+                Storage::disk('public')->delete($pathDiagramLama);
             }
         }
 
-        if ($needsAudioRegeneration) {
-            $ttsDiskName = config('tts.disk', 'public');
-            if ($oldAudioPath && Storage::disk($ttsDiskName)->exists($oldAudioPath)) {
-                Storage::disk($ttsDiskName)->delete($oldAudioPath);
+        if ($perluRegenerasiAudio) {
+            $namaDiskTts = config('tts.disk', 'public');
+            if ($pathAudioLama && Storage::disk($namaDiskTts)->exists($pathAudioLama)) {
+                Storage::disk($namaDiskTts)->delete($pathAudioLama);
             }
 
             if (config('tts.enabled')) {
@@ -200,8 +200,8 @@ class ChordController extends Controller
     {
         try {
             $chord->deleteWithFiles();
-        } catch (DomainException $exception) {
-            return redirect()->route('chords.index')->with('error', $exception->getMessage());
+        } catch (DomainException $galat) {
+            return redirect()->route('chords.index')->with('error', $galat->getMessage());
         }
 
         return redirect()->route('chords.index')->with('success', 'Chord berhasil dihapus.');
@@ -216,7 +216,7 @@ class ChordController extends Controller
      *
      * @return array<string, string>
      */
-    private function chordValidationMessages(int $maxDiagramMb): array
+    private function chordValidationMessages(int $maksUkuranDiagramMb): array
     {
         return [
             'name.required' => 'Nama chord wajib diisi.',
@@ -225,7 +225,7 @@ class ChordController extends Controller
             'pronunciation.regex' => 'Cara baca hanya boleh berisi huruf, angka, dan spasi (tanpa simbol).',
             'diagram.image' => 'File diagram harus berupa gambar.',
             'diagram.mimes' => 'Format gambar diagram harus JPEG, PNG, atau JPG.',
-            'diagram.max' => 'Ukuran gambar diagram maksimal ' . $maxDiagramMb . ' MB.',
+            'diagram.max' => 'Ukuran gambar diagram maksimal ' . $maksUkuranDiagramMb . ' MB.',
         ];
     }
 }

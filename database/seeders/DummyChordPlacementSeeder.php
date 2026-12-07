@@ -19,20 +19,20 @@ class DummyChordPlacementSeeder extends Seeder
      */
     public function run(): void
     {
-        $sqlFilePath = database_path('seeders/sql/dummy_chord_placements.sql');
+        $pathBerkasSql = database_path('seeders/sql/dummy_chord_placements.sql');
 
-        if (! File::exists($sqlFilePath)) {
-            throw new RuntimeException("File SQL dummy chord placement tidak ditemukan: {$sqlFilePath}");
+        if (! File::exists($pathBerkasSql)) {
+            throw new RuntimeException("File SQL dummy chord placement tidak ditemukan: {$pathBerkasSql}");
         }
 
-        $sqlContent = File::get($sqlFilePath);
-        $driverName = DB::connection()->getDriverName();
+        $isiSql = File::get($pathBerkasSql);
+        $namaDriver = DB::connection()->getDriverName();
 
-        if ($driverName === 'sqlite') {
-            $sqlContent = str_replace(['START TRANSACTION;', 'COMMIT;'], '', $sqlContent);
+        if ($namaDriver === 'sqlite') {
+            $isiSql = str_replace(['START TRANSACTION;', 'COMMIT;'], '', $isiSql);
         }
 
-        DB::unprepared($sqlContent);
+        DB::unprepared($isiSql);
 
         $this->command?->info('OK: Dummy chord_placements untuk Sempurna & Dummy Waltz berhasil dijalankan.');
     }

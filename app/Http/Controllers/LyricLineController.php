@@ -29,7 +29,7 @@ class LyricLineController extends Controller
         $section->loadMissing('song');
         Gate::authorize('update', $section->song);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'content'     => ['required', 'string', 'max:2000'],
             'line_number' => ['nullable', 'integer', 'min:1'],
         ], [
@@ -40,30 +40,30 @@ class LyricLineController extends Controller
         ]);
 
         // 2. Query Database
-        $line = DB::transaction(function () use ($section, $validatedInput) {
+        $barisTersimpan = DB::transaction(function () use ($section, $inputTervalidasi) {
             Song::where('id', $section->song_id)->lockForUpdate()->first();
 
-            $existingLines = LyricLine::where('song_section_id', $section->id)
+            $daftarBarisAda = LyricLine::where('song_section_id', $section->id)
                 ->orderBy('line_number')
                 ->orderBy('id')
                 ->get()
                 ->all();
 
-            $requestedLineNumber = isset($validatedInput['line_number'])
-                ? (int) $validatedInput['line_number']
-                : count($existingLines) + 1;
-            $targetLineNumber = max(1, min($requestedLineNumber, count($existingLines) + 1));
+            $nomorBarisDiminta = isset($inputTervalidasi['line_number'])
+                ? (int) $inputTervalidasi['line_number']
+                : count($daftarBarisAda) + 1;
+            $nomorBarisTarget = max(1, min($nomorBarisDiminta, count($daftarBarisAda) + 1));
 
-            $createdLine = LyricLine::create([
+            $barisBaru = LyricLine::create([
                 'song_section_id' => $section->id,
-                'line_number'     => $targetLineNumber,
-                'content'         => $validatedInput['content'],
+                'line_number'     => $nomorBarisTarget,
+                'content'         => $inputTervalidasi['content'],
             ]);
 
-            array_splice($existingLines, $targetLineNumber - 1, 0, [$createdLine]);
-            $this->normalizeLineNumbers($existingLines);
+            array_splice($daftarBarisAda, $nomorBarisTarget - 1, 0, [$barisBaru]);
+            $this->normalizeLineNumbers($daftarBarisAda);
 
-            return $createdLine->fresh();
+            return $barisBaru->fresh();
         });
 
         // 3. Response / Render View
@@ -71,10 +71,10 @@ class LyricLineController extends Controller
             'success' => true,
             'message' => 'Baris lirik berhasil ditambahkan.',
             'line'    => [
-                'id'              => $line->id,
-                'song_section_id' => $line->song_section_id,
-                'line_number'     => $line->line_number,
-                'content'         => $line->content,
+                'id'              => $barisTersimpan->id,
+                'song_section_id' => $barisTersimpan->song_section_id,
+                'line_number'     => $barisTersimpan->line_number,
+                'content'         => $barisTersimpan->content,
                 'placements'      => [],
             ],
         ], 201);
@@ -95,7 +95,7 @@ class LyricLineController extends Controller
         $line->loadMissing('section.song');
         Gate::authorize('update', $line->section->song);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'content'     => ['sometimes', 'required', 'string', 'max:2000'],
             'line_number' => ['sometimes', 'required', 'integer', 'min:1'],
         ], [
@@ -106,58 +106,58 @@ class LyricLineController extends Controller
         ]);
 
         // 2. Query Database
-        $updatedLine = DB::transaction(function () use ($line, $validatedInput) {
+        $barisDiperbarui = DB::transaction(function () use ($line, $inputTervalidasi) {
             Song::where('id', $line->section->song_id)->lockForUpdate()->first();
 
-            if (array_key_exists('content', $validatedInput)) {
-                $line->update(['content' => $validatedInput['content']]);
+            if (array_key_exists('content', $inputTervalidasi)) {
+                $line->update(['content' => $inputTervalidasi['content']]);
             }
 
-            if (array_key_exists('line_number', $validatedInput)) {
-                $siblings = LyricLine::where('song_section_id', $line->song_section_id)
+            if (array_key_exists('line_number', $inputTervalidasi)) {
+                $daftarBarisLain = LyricLine::where('song_section_id', $line->song_section_id)
                     ->where('id', '!=', $line->id)
                     ->orderBy('line_number')
                     ->orderBy('id')
                     ->get()
                     ->all();
 
-                $targetLineNumber = max(1, min((int) $validatedInput['line_number'], count($siblings) + 1));
-                array_splice($siblings, $targetLineNumber - 1, 0, [$line]);
-                $this->normalizeLineNumbers($siblings);
+                $nomorBarisTarget = max(1, min((int) $inputTervalidasi['line_number'], count($daftarBarisLain) + 1));
+                array_splice($daftarBarisLain, $nomorBarisTarget - 1, 0, [$line]);
+                $this->normalizeLineNumbers($daftarBarisLain);
             }
 
-            if (array_key_exists('content', $validatedInput)) {
-                $newLength = mb_strlen($line->content, 'UTF-8');
-                $placements = $line->placements()->get();
+            if (array_key_exists('content', $inputTervalidasi)) {
+                $panjangBaru = mb_strlen($line->content, 'UTF-8');
+                $daftarPenempatan = $line->placements()->get();
 
-                foreach ($placements as $placement) {
-                    if ($placement->position !== null && (int) $placement->position >= $newLength) {
-                        if ($placement->start_beat === null) {
-                            $placement->delete();
+                foreach ($daftarPenempatan as $itemPenempatan) {
+                    if ($itemPenempatan->position !== null && (int) $itemPenempatan->position >= $panjangBaru) {
+                        if ($itemPenempatan->start_beat === null) {
+                            $itemPenempatan->delete();
                         } else {
-                            $placement->update(['position' => null]);
+                            $itemPenempatan->update(['position' => null]);
                         }
                     }
                 }
             }
 
-            return $line->fresh(['placements' => function ($query) {
-                $query->orderByRaw('CASE WHEN position IS NULL THEN 1 ELSE 0 END')
+            return $line->fresh(['placements' => function ($queryPenempatan) {
+                $queryPenempatan->orderByRaw('CASE WHEN position IS NULL THEN 1 ELSE 0 END')
                     ->orderBy('position')
                     ->orderBy('id')
                     ->with('chord');
             }]);
         });
 
-        $placementsData = [];
-        foreach ($updatedLine->placements as $placement) {
-            $placementsData[] = [
-                'id'            => $placement->id,
-                'lyric_line_id' => $placement->lyric_line_id,
-                'chord_id'      => $placement->chord_id,
-                'chord_name'    => $placement->chord ? $placement->chord->name : '',
-                'position'      => $placement->position,
-                'start_beat'    => $placement->start_beat,
+        $dataPenempatan = [];
+        foreach ($barisDiperbarui->placements as $itemPenempatan) {
+            $dataPenempatan[] = [
+                'id'            => $itemPenempatan->id,
+                'lyric_line_id' => $itemPenempatan->lyric_line_id,
+                'chord_id'      => $itemPenempatan->chord_id,
+                'chord_name'    => $itemPenempatan->chord ? $itemPenempatan->chord->name : '',
+                'position'      => $itemPenempatan->position,
+                'start_beat'    => $itemPenempatan->start_beat,
             ];
         }
 
@@ -166,11 +166,11 @@ class LyricLineController extends Controller
             'success' => true,
             'message' => 'Baris lirik berhasil diperbarui.',
             'line'    => [
-                'id'              => $updatedLine->id,
-                'song_section_id' => $updatedLine->song_section_id,
-                'line_number'     => $updatedLine->line_number,
-                'content'         => $updatedLine->content,
-                'placements'      => $placementsData,
+                'id'              => $barisDiperbarui->id,
+                'song_section_id' => $barisDiperbarui->song_section_id,
+                'line_number'     => $barisDiperbarui->line_number,
+                'content'         => $barisDiperbarui->content,
+                'placements'      => $dataPenempatan,
             ],
         ]);
     }
@@ -189,20 +189,20 @@ class LyricLineController extends Controller
         Gate::authorize('update', $line->section->song);
 
         // 2. Query Database
-        $sectionId = $line->song_section_id;
-        $songId = $line->section->song_id;
+        $idSection = $line->song_section_id;
+        $idLagu = $line->section->song_id;
 
-        DB::transaction(function () use ($line, $sectionId, $songId) {
-            Song::where('id', $songId)->lockForUpdate()->first();
+        DB::transaction(function () use ($line, $idSection, $idLagu) {
+            Song::where('id', $idLagu)->lockForUpdate()->first();
             $line->delete();
 
-            $remaining = LyricLine::where('song_section_id', $sectionId)
+            $daftarBarisTersisa = LyricLine::where('song_section_id', $idSection)
                 ->orderBy('line_number')
                 ->orderBy('id')
                 ->get()
                 ->all();
 
-            $this->normalizeLineNumbers($remaining);
+            $this->normalizeLineNumbers($daftarBarisTersisa);
         });
 
         // 3. Response / Render View
@@ -220,16 +220,16 @@ class LyricLineController extends Controller
      * - LyricLineController::update()
      * - LyricLineController::destroy()
      *
-     * @param  array<int, LyricLine>  $orderedLines
+     * @param  array<int, LyricLine>  $daftarBarisTerurut
      */
-    private function normalizeLineNumbers(array $orderedLines): void
+    private function normalizeLineNumbers(array $daftarBarisTerurut): void
     {
-        $order = 1;
-        foreach ($orderedLines as $item) {
-            if ((int) $item->line_number !== $order) {
-                $item->update(['line_number' => $order]);
+        $nomorUrutan = 1;
+        foreach ($daftarBarisTerurut as $itemBaris) {
+            if ((int) $itemBaris->line_number !== $nomorUrutan) {
+                $itemBaris->update(['line_number' => $nomorUrutan]);
             }
-            $order++;
+            $nomorUrutan++;
         }
     }
 }

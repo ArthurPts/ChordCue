@@ -26,13 +26,13 @@ class ArtistController extends Controller
         $totalArtists = Artist::count();
         $usedArtistsCount = Artist::has('songs')->count();
 
-        $artistsQuery = Artist::withCount('songs');
+        $queryArtis = Artist::withCount('songs');
 
         if ($searchKeyword !== '') {
-            $artistsQuery->where('name', 'like', '%' . $searchKeyword . '%');
+            $queryArtis->where('name', 'like', '%' . $searchKeyword . '%');
         }
 
-        $artists = $artistsQuery
+        $artists = $queryArtis
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
@@ -60,7 +60,7 @@ class ArtistController extends Controller
             'name' => trim((string) $request->input('name', '')),
         ]);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('artists', 'name')],
         ], [
             'name.required' => 'Nama artis wajib diisi.',
@@ -69,14 +69,14 @@ class ArtistController extends Controller
         ]);
 
         // 2. Query Database
-        $artist = Artist::create([
-            'name' => $validatedInput['name'],
+        $artisBaru = Artist::create([
+            'name' => $inputTervalidasi['name'],
         ]);
 
         // 3. Response / Render View
         return redirect()
             ->route('admin.artists.index')
-            ->with('status', "Artis \"{$artist->name}\" berhasil ditambahkan.");
+            ->with('status', "Artis \"{$artisBaru->name}\" berhasil ditambahkan.");
     }
 
     /**
@@ -93,7 +93,7 @@ class ArtistController extends Controller
             'name' => trim((string) $request->input('name', '')),
         ]);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('artists', 'name')->ignore($artist->id)],
         ], [
             'name.required' => 'Nama artis wajib diisi.',
@@ -103,7 +103,7 @@ class ArtistController extends Controller
 
         // 2. Query Database
         $artist->update([
-            'name' => $validatedInput['name'],
+            'name' => $inputTervalidasi['name'],
         ]);
 
         // 3. Response / Render View
@@ -122,19 +122,19 @@ class ArtistController extends Controller
     public function destroy(Artist $artist): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input & 2. Query Database
-        $songsCount = $artist->songs()->count();
-        if ($songsCount > 0) {
+        $jumlahLagu = $artist->songs()->count();
+        if ($jumlahLagu > 0) {
             return redirect()
                 ->route('admin.artists.index')
-                ->with('error', "Artis \"{$artist->name}\" tidak dapat dihapus karena masih digunakan pada {$songsCount} lagu.");
+                ->with('error', "Artis \"{$artist->name}\" tidak dapat dihapus karena masih digunakan pada {$jumlahLagu} lagu.");
         }
 
-        $artistName = $artist->name;
+        $namaArtis = $artist->name;
         $artist->delete();
 
         // 3. Response / Render View
         return redirect()
             ->route('admin.artists.index')
-            ->with('status', "Artis \"{$artistName}\" berhasil dihapus.");
+            ->with('status', "Artis \"{$namaArtis}\" berhasil dihapus.");
     }
 }

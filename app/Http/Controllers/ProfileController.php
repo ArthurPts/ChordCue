@@ -20,11 +20,11 @@ class ProfileController extends Controller
     public function edit(Request $request): View
     {
         // 1. Otorisasi & Ambil Data
-        $user = $request->user();
+        $penggunaAktif = $request->user();
 
         // 2. Response / Render View
         return view('profile.edit', [
-            'user' => $user,
+            'user' => $penggunaAktif,
         ]);
     }
 
@@ -37,12 +37,12 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input
-        $user = $request->user();
-        $validatedData = $request->validated();
+        $penggunaAktif = $request->user();
+        $inputTervalidasi = $request->validated();
 
         // 2. Query Database
-        $user->fill($validatedData);
-        $user->save();
+        $penggunaAktif->fill($inputTervalidasi);
+        $penggunaAktif->save();
 
         // 3. Response / Render View
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
@@ -61,12 +61,12 @@ class ProfileController extends Controller
             'password' => ['required', 'current_password'],
         ]);
 
-        $user = $request->user();
+        $penggunaAktif = $request->user();
 
         // 2. Query Database & Bersihkan Relasi
         Auth::logout();
 
-        $user->deleteWithSongs();
+        $penggunaAktif->deleteWithSongs();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

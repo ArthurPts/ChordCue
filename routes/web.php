@@ -23,42 +23,42 @@ Route::get('/', function (Request $request) {
     $moods = Category::where('type', 'mood')->orderBy('name')->get();
     $locations = Category::where('type', 'location')->orderBy('name')->get();
 
-    $query = Song::with(['artist', 'categories'])
+    $queryLagu = Song::with(['artist', 'categories'])
         ->where('visibility', 'public');
 
     if ($request->filled('q')) {
-        $search = $request->input('q');
-        $query->where(function ($q) use ($search) {
-            $q->where('title', 'like', "%{$search}%")
-                ->orWhereHas('artist', function ($artistQ) use ($search) {
-                    $artistQ->where('name', 'like', "%{$search}%");
+        $kataKunciPencarian = $request->input('q');
+        $queryLagu->where(function ($queryPencarian) use ($kataKunciPencarian) {
+            $queryPencarian->where('title', 'like', "%{$kataKunciPencarian}%")
+                ->orWhereHas('artist', function ($queryArtis) use ($kataKunciPencarian) {
+                    $queryArtis->where('name', 'like', "%{$kataKunciPencarian}%");
                 });
         });
     }
 
     if ($request->filled('artist_id')) {
-        $query->where('artist_id', $request->input('artist_id'));
+        $queryLagu->where('artist_id', $request->input('artist_id'));
     }
 
     if ($request->filled('genre')) {
-        $query->whereHas('categories', function ($catQ) use ($request) {
-            $catQ->where('categories.id', $request->input('genre'));
+        $queryLagu->whereHas('categories', function ($queryKategori) use ($request) {
+            $queryKategori->where('categories.id', $request->input('genre'));
         });
     }
 
     if ($request->filled('mood')) {
-        $query->whereHas('categories', function ($catQ) use ($request) {
-            $catQ->where('categories.id', $request->input('mood'));
+        $queryLagu->whereHas('categories', function ($queryKategori) use ($request) {
+            $queryKategori->where('categories.id', $request->input('mood'));
         });
     }
 
     if ($request->filled('location')) {
-        $query->whereHas('categories', function ($catQ) use ($request) {
-            $catQ->where('categories.id', $request->input('location'));
+        $queryLagu->whereHas('categories', function ($queryKategori) use ($request) {
+            $queryKategori->where('categories.id', $request->input('location'));
         });
     }
 
-    $songs = $query->latest('id')->paginate(6)->withQueryString();
+    $songs = $queryLagu->latest('id')->paginate(6)->withQueryString();
 
     return view('welcome', compact('songs', 'artists', 'genres', 'moods', 'locations'));
 })->name('home');
@@ -92,24 +92,24 @@ Route::middleware('auth')->group(function () {
         $hasAnySongs = Song::where('user_id', auth()->id())->exists();
         $visibility = $request->input('visibility', 'public');
 
-        $query = Song::with(['artist', 'categories'])
+        $queryLagu = Song::with(['artist', 'categories'])
             ->where('user_id', auth()->id());
 
         if ($request->filled('q')) {
-            $search = $request->input('q');
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhereHas('artist', function ($artistQ) use ($search) {
-                        $artistQ->where('name', 'like', "%{$search}%");
+            $kataKunciPencarian = $request->input('q');
+            $queryLagu->where(function ($queryPencarian) use ($kataKunciPencarian) {
+                $queryPencarian->where('title', 'like', "%{$kataKunciPencarian}%")
+                    ->orWhereHas('artist', function ($queryArtis) use ($kataKunciPencarian) {
+                        $queryArtis->where('name', 'like', "%{$kataKunciPencarian}%");
                     });
             });
         }
 
         if ($visibility && in_array($visibility, ['public', 'private'])) {
-            $query->where('visibility', $visibility);
+            $queryLagu->where('visibility', $visibility);
         }
 
-        $songs = $query->latest('id')->paginate(6)->withQueryString();
+        $songs = $queryLagu->latest('id')->paginate(6)->withQueryString();
 
         $artists = Artist::orderBy('name')->get();
 
@@ -160,30 +160,30 @@ Route::middleware('auth')->group(function () {
 
             $visibility = $request->input('visibility', 'all');
 
-            $query = Song::with(['artist', 'user']);
+            $queryLagu = Song::with(['artist', 'user']);
 
             if ($request->filled('q')) {
-                $search = $request->input('q');
-                $query->where(function ($q) use ($search) {
-                    $q->where('title', 'like', "%{$search}%")
-                        ->orWhereHas('artist', function ($artistQ) use ($search) {
-                            $artistQ->where('name', 'like', "%{$search}%");
+                $kataKunciPencarian = $request->input('q');
+                $queryLagu->where(function ($queryPencarian) use ($kataKunciPencarian) {
+                    $queryPencarian->where('title', 'like', "%{$kataKunciPencarian}%")
+                        ->orWhereHas('artist', function ($queryArtis) use ($kataKunciPencarian) {
+                            $queryArtis->where('name', 'like', "%{$kataKunciPencarian}%");
                         });
                 });
             }
 
             if ($request->filled('owner')) {
-                $owner = $request->input('owner');
-                $query->whereHas('user', function ($userQ) use ($owner) {
-                    $userQ->where('username', 'like', "%{$owner}%");
+                $filterPemilik = $request->input('owner');
+                $queryLagu->whereHas('user', function ($queryPengguna) use ($filterPemilik) {
+                    $queryPengguna->where('username', 'like', "%{$filterPemilik}%");
                 });
             }
 
             if ($visibility && in_array($visibility, ['public', 'private'])) {
-                $query->where('visibility', $visibility);
+                $queryLagu->where('visibility', $visibility);
             }
 
-            $songs = $query->latest('id')->paginate(7)->withQueryString();
+            $songs = $queryLagu->latest('id')->paginate(7)->withQueryString();
 
             return view('admin.songs.index', compact('songs', 'totalSongs', 'publicSongsCount', 'privateSongsCount', 'visibility'));
         })->name('songs.index');

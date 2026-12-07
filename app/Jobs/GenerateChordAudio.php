@@ -58,10 +58,10 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
      * - GenerateChordAudio::handle
      * - Pengujian unit MusicServicesTest
      */
-    public static function fileName(string $chordName): string
+    public static function fileName(string $namaChord): string
     {
         // "F#m" -> "fkresm", "Bb" -> "bb", "D/F#" -> "donfkres", "G/B" -> "gonb" (cegah bentrok "Gb")
-        return Str::of($chordName)
+        return Str::of($namaChord)
             ->replace(['#', '♯'], 'kres')
             ->replace('/', 'on')
             ->lower()
@@ -71,85 +71,85 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
 
     public function handle(): void
     {
-        $chord = DB::table('chords')->where('id', $this->chordId)->first();
-        if (!$chord) {
+        $dataChord = DB::table('chords')->where('id', $this->chordId)->first();
+        if (!$dataChord) {
             return;
         }
 
-        $disk = Storage::disk(config('tts.disk'));
+        $diskTts = Storage::disk(config('tts.disk'));
 
-        if (!$this->force && $chord->file_path && $disk->exists($chord->file_path)) {
+        if (!$this->force && $dataChord->file_path && $diskTts->exists($dataChord->file_path)) {
             return; // sudah ada
         }
 
-        $oldFilePath = $chord->file_path;
-        $relative = trim((string) config('tts.directory', 'chords/audio'), '/') . '/' . self::fileName($chord->name) . '.mp3';
-        $disk->makeDirectory(dirname($relative));
+        $pathBerkasLama = $dataChord->file_path;
+        $pathRelatif = trim((string) config('tts.directory', 'chords/audio'), '/') . '/' . self::fileName($dataChord->name) . '.mp3';
+        $diskTts->makeDirectory(dirname($pathRelatif));
 
-        if (!$this->force && $disk->exists($relative) && $disk->size($relative) > 0) {
-            if ($chord->file_path !== $relative) {
-                DB::table('chords')->where('id', $chord->id)->update(['file_path' => $relative]);
+        if (!$this->force && $diskTts->exists($pathRelatif) && $diskTts->size($pathRelatif) > 0) {
+            if ($dataChord->file_path !== $pathRelatif) {
+                DB::table('chords')->where('id', $dataChord->id)->update(['file_path' => $pathRelatif]);
             }
             return;
         }
 
-        $jobTimeout = max(10, (int) config('tts.job_timeout', 90));
+        $batasWaktuJob = max(10, (int) config('tts.job_timeout', 90));
         if (function_exists('set_time_limit')) {
-            @set_time_limit($jobTimeout);
+            @set_time_limit($batasWaktuJob);
         }
 
-        $rawText = trim($chord->pronunciation) !== '' ? $chord->pronunciation : $chord->name;
-        $text = self::formatTextForTts($rawText);
+        $teksMentah = trim($dataChord->pronunciation) !== '' ? $dataChord->pronunciation : $dataChord->name;
+        $teksTts = self::formatTextForTts($teksMentah);
 
-        $driver = strtolower((string) config('tts.driver', 'php'));
-        $voice = (string) config('tts.voice', 'id-ID-ArdiNeural');
-        $rate = (string) config('tts.rate', '+0%');
-        $requestTimeout = max(5, (int) config('tts.timeout', 60));
+        $driverTts = strtolower((string) config('tts.driver', 'php'));
+        $suaraTts = (string) config('tts.voice', 'id-ID-ArdiNeural');
+        $kecepatanTts = (string) config('tts.rate', '+0%');
+        $batasWaktuPermintaan = max(5, (int) config('tts.timeout', 60));
 
-        $isRunningInQueueWorker = $this->job !== null && !($this->job instanceof SyncJob);
-        $maxAttempts = $isRunningInQueueWorker
+        $apakahBerjalanDiWorker = $this->job !== null && !($this->job instanceof SyncJob);
+        $maksPercobaan = $apakahBerjalanDiWorker
             ? 1
             : max(1, (int) config('tts.tries', 3));
 
-        $lastErrorOutput = '';
-        $succeeded = false;
+        $keluaranGalatTerakhir = '';
+        $apakahBerhasil = false;
 
-        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+        for ($percobaanKe = 1; $percobaanKe <= $maksPercobaan; $percobaanKe++) {
             try {
-                if ($driver === 'python') {
-                    $this->synthesizeViaPythonCli($text, $voice, $rate, $disk->path($relative), $requestTimeout);
+                if ($driverTts === 'python') {
+                    $this->synthesizeViaPythonCli($teksTts, $suaraTts, $kecepatanTts, $diskTts->path($pathRelatif), $batasWaktuPermintaan);
                 } else {
-                    $audioBinary = $this->synthesizeViaPhpPackage($text, $voice, $rate, $requestTimeout);
-                    $disk->put($relative, $audioBinary);
+                    $binerAudio = $this->synthesizeViaPhpPackage($teksTts, $suaraTts, $kecepatanTts, $batasWaktuPermintaan);
+                    $diskTts->put($pathRelatif, $binerAudio);
                 }
 
-                if ($disk->exists($relative) && $disk->size($relative) > 0) {
-                    $succeeded = true;
+                if ($diskTts->exists($pathRelatif) && $diskTts->size($pathRelatif) > 0) {
+                    $apakahBerhasil = true;
                     break;
                 }
 
-                $lastErrorOutput = 'Berkas audio kosong setelah proses sintesis.';
-            } catch (\Throwable $exception) {
-                $lastErrorOutput = trim($exception->getMessage());
+                $keluaranGalatTerakhir = 'Berkas audio kosong setelah proses sintesis.';
+            } catch (\Throwable $galat) {
+                $keluaranGalatTerakhir = trim($galat->getMessage());
             }
 
             // Jeda singkat sebelum percobaan ulang internal (mis. mencegah HTTP 429 saat mode sync)
-            if ($attempt < $maxAttempts) {
-                $retryDelayMs = str_contains($lastErrorOutput, '429') ? ($attempt * 2000) : ($attempt * 500);
-                usleep($retryDelayMs * 1000);
+            if ($percobaanKe < $maksPercobaan) {
+                $jedaUlangMs = str_contains($keluaranGalatTerakhir, '429') ? ($percobaanKe * 2000) : ($percobaanKe * 500);
+                usleep($jedaUlangMs * 1000);
             }
         }
 
-        if (!$succeeded) {
+        if (!$apakahBerhasil) {
             throw new \RuntimeException(
-                "edge-tts ({$driver}) gagal untuk chord {$chord->name}: " . $lastErrorOutput
+                "edge-tts ({$driverTts}) gagal untuk chord {$dataChord->name}: " . $keluaranGalatTerakhir
             );
         }
 
-        DB::table('chords')->where('id', $chord->id)->update(['file_path' => $relative]);
+        DB::table('chords')->where('id', $dataChord->id)->update(['file_path' => $pathRelatif]);
 
-        if ($oldFilePath && $oldFilePath !== $relative && $disk->exists($oldFilePath)) {
-            $disk->delete($oldFilePath);
+        if ($pathBerkasLama && $pathBerkasLama !== $pathRelatif && $diskTts->exists($pathBerkasLama)) {
+            $diskTts->delete($pathBerkasLama);
         }
     }
 
@@ -159,43 +159,43 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
      * Fungsi ini digunakan pada:
      * - GenerateChordAudio::handle (driver default 'php')
      */
-    protected function synthesizeViaPhpPackage(string $text, string $voice, string $rate, int $timeout): string
+    protected function synthesizeViaPhpPackage(string $teksTts, string $suaraTts, string $kecepatanTts, int $batasWaktuDetik): string
     {
-        $clientOptions = ['timeout' => $timeout];
+        $opsiKlienTts = ['timeout' => $batasWaktuDetik];
 
-        $wssUrl = config('tts.wss_url');
-        if (is_string($wssUrl) && trim($wssUrl) !== '') {
-            $clientOptions['wssUrl'] = trim($wssUrl);
+        $urlWebsocket = config('tts.wss_url');
+        if (is_string($urlWebsocket) && trim($urlWebsocket) !== '') {
+            $opsiKlienTts['wssUrl'] = trim($urlWebsocket);
         }
 
-        $secMsGecVersion = config('tts.sec_ms_gec_version');
-        if (is_string($secMsGecVersion) && trim($secMsGecVersion) !== '') {
-            $clientOptions['secMsGecVersion'] = trim($secMsGecVersion);
+        $versiSecMsGec = config('tts.sec_ms_gec_version');
+        if (is_string($versiSecMsGec) && trim($versiSecMsGec) !== '') {
+            $opsiKlienTts['secMsGecVersion'] = trim($versiSecMsGec);
         }
 
-        $tts = $this->createEdgeTtsClient($clientOptions);
-        $tts->synthesize($text, $voice, [
-            'rate' => $rate,
-            'timeout' => $timeout,
+        $klienTts = $this->createEdgeTtsClient($opsiKlienTts);
+        $klienTts->synthesize($teksTts, $suaraTts, [
+            'rate' => $kecepatanTts,
+            'timeout' => $batasWaktuDetik,
         ]);
 
-        $audioBinary = $tts->toRaw();
-        if ($audioBinary === '') {
+        $binerAudio = $klienTts->toRaw();
+        if ($binerAudio === '') {
             throw new \RuntimeException('Respons biner audio dari afaya/edge-tts kosong.');
         }
 
-        return $audioBinary;
+        return $binerAudio;
     }
 
     /**
      * Membuat instance klien Afaya\EdgeTTS\Service\EdgeTTS.
      * Dipisah ke method tersendiri agar mudah diganti (stub) pada pengujian unit.
      *
-     * @param array<string, mixed> $options
+     * @param array<string, mixed> $opsiKlien
      */
-    protected function createEdgeTtsClient(array $options): EdgeTTS
+    protected function createEdgeTtsClient(array $opsiKlien): EdgeTTS
     {
-        return new EdgeTTS($options);
+        return new EdgeTTS($opsiKlien);
     }
 
     /**
@@ -205,27 +205,27 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
      * - GenerateChordAudio::handle (saat TTS_DRIVER=python)
      */
     protected function synthesizeViaPythonCli(
-        string $text,
-        string $voice,
-        string $rate,
-        string $absolutePath,
-        int $timeout
+        string $teksTts,
+        string $suaraTts,
+        string $kecepatanTts,
+        string $pathAbsolut,
+        int $batasWaktuDetik
     ): void {
-        $command = array_merge((array) config('tts.command', ['edge-tts']), [
-            '--voice', $voice,
-            '--rate=' . $rate,
-            '--text', $text,
-            '--write-media', $absolutePath,
+        $perintahCli = array_merge((array) config('tts.command', ['edge-tts']), [
+            '--voice', $suaraTts,
+            '--rate=' . $kecepatanTts,
+            '--text', $teksTts,
+            '--write-media', $pathAbsolut,
         ]);
 
-        $process = new Process($command);
-        $process->setEnv($this->processEnv());
-        $process->setTimeout($timeout);
-        $process->run();
+        $prosesCli = new Process($perintahCli);
+        $prosesCli->setEnv($this->processEnv());
+        $prosesCli->setTimeout($batasWaktuDetik);
+        $prosesCli->run();
 
-        if (!$process->isSuccessful() || !is_file($absolutePath) || filesize($absolutePath) <= 0) {
-            $errorDetail = trim($process->getErrorOutput() ?: $process->getOutput());
-            throw new \RuntimeException($errorDetail !== '' ? $errorDetail : 'Subprocess Python edge-tts gagal.');
+        if (!$prosesCli->isSuccessful() || !is_file($pathAbsolut) || filesize($pathAbsolut) <= 0) {
+            $rincianGalat = trim($prosesCli->getErrorOutput() ?: $prosesCli->getOutput());
+            throw new \RuntimeException($rincianGalat !== '' ? $rincianGalat : 'Subprocess Python edge-tts gagal.');
         }
     }
 
@@ -237,11 +237,11 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
      * - GenerateChordAudio::handle
      * - Pengujian unit PronunciationGeneratorTest & MusicServicesTest
      */
-    public static function formatTextForTts(string $rawText, ?PronunciationGenerator $generator = null): string
+    public static function formatTextForTts(string $teksMentah, ?PronunciationGenerator $pembuatPelafalan = null): string
     {
-        $resolvedGenerator = $generator ?? new PronunciationGenerator();
+        $pembuatPelafalanAktif = $pembuatPelafalan ?? new PronunciationGenerator();
 
-        return $resolvedGenerator->applyTtsRespelling($rawText);
+        return $pembuatPelafalanAktif->applyTtsRespelling($teksMentah);
     }
 
     /**
@@ -250,16 +250,16 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
      */
     private function processEnv(): array
     {
-        $env = getenv();
+        $lingkunganProses = getenv();
 
         if (PHP_OS_FAMILY === 'Windows') {
-            $env = array_merge($env, [
+            $lingkunganProses = array_merge($lingkunganProses, [
                 'SystemRoot' => getenv('SystemRoot') ?: 'C:\\Windows',
                 'SYSTEMROOT' => getenv('SYSTEMROOT') ?: 'C:\\Windows',
                 'WINDIR'     => getenv('WINDIR') ?: 'C:\\Windows',
             ]);
         }
 
-        return $env;
+        return $lingkunganProses;
     }
 }

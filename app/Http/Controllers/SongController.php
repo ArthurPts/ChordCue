@@ -37,12 +37,12 @@ class SongController extends Controller
         $song->loadMissing([
             'artist',
             'categories',
-            'sections' => function ($sectionQuery) {
-                $sectionQuery->orderBy('sequence');
-                $sectionQuery->with([
-                    'lines' => function ($lineQuery) {
-                        $lineQuery->orderBy('line_number');
-                        $lineQuery->with('placements.chord');
+            'sections' => function ($querySection) {
+                $querySection->orderBy('sequence');
+                $querySection->with([
+                    'lines' => function ($queryBaris) {
+                        $queryBaris->orderBy('line_number');
+                        $queryBaris->with('placements.chord');
                     },
                 ]);
             },
@@ -64,7 +64,7 @@ class SongController extends Controller
     public function store(Request $request)
     {
         // 1. Otorisasi & Validasi Input
-        $validated = $request->validate([
+        $inputTervalidasi = $request->validate([
             'title' => 'required|string|max:120',
             'artist' => ['nullable', 'string', 'max:255'],
             'default_key' => ['nullable', 'string', 'max:45'],
@@ -83,58 +83,58 @@ class SongController extends Controller
         ]);
 
         // 2. Query Database (Transaksi + lockForUpdate pada baris user untuk mencegah race condition kuota)
-        $trimmedArtist = isset($validated['artist']) ? trim($validated['artist']) : '';
-        [$numerator, $denominator] = explode('/', $validated['time_signature']);
-        $trimmedKey = isset($validated['default_key']) ? trim($validated['default_key']) : '';
+        $namaArtisBersih = isset($inputTervalidasi['artist']) ? trim($inputTervalidasi['artist']) : '';
+        [$pembilangBar, $penyebutBar] = explode('/', $inputTervalidasi['time_signature']);
+        $kunciDasarBersih = isset($inputTervalidasi['default_key']) ? trim($inputTervalidasi['default_key']) : '';
 
-        $creationResult = DB::transaction(function () use ($validated, $trimmedArtist, $numerator, $denominator, $trimmedKey) {
-            $lockedUser = User::where('id', auth()->id())->lockForUpdate()->firstOrFail();
+        $hasilPembuatan = DB::transaction(function () use ($inputTervalidasi, $namaArtisBersih, $pembilangBar, $penyebutBar, $kunciDasarBersih) {
+            $penggunaTerkunci = User::where('id', auth()->id())->lockForUpdate()->firstOrFail();
 
-            if ($lockedUser->role !== 'admin') {
-                $currentSongCount = Song::where('user_id', $lockedUser->id)->count();
-                if ($currentSongCount >= $lockedUser->song_limit) {
+            if ($penggunaTerkunci->role !== 'admin') {
+                $jumlahLaguSaatIni = Song::where('user_id', $penggunaTerkunci->id)->count();
+                if ($jumlahLaguSaatIni >= $penggunaTerkunci->song_limit) {
                     return [
                         'quota_exceeded' => true,
-                        'song_limit'     => $lockedUser->song_limit,
+                        'song_limit'     => $penggunaTerkunci->song_limit,
                         'song'           => null,
                     ];
                 }
             }
 
-            $artistId = null;
-            if ($trimmedArtist !== '') {
-                $artist = Artist::firstOrCreate([
-                    'name' => $trimmedArtist,
+            $idArtis = null;
+            if ($namaArtisBersih !== '') {
+                $artisTerkait = Artist::firstOrCreate([
+                    'name' => $namaArtisBersih,
                 ]);
-                $artistId = $artist->id;
+                $idArtis = $artisTerkait->id;
             }
 
-            $song = Song::create([
-                'user_id'                    => $lockedUser->id,
-                'title'                      => $validated['title'],
-                'artist_id'                  => $artistId,
-                'default_key'                => $trimmedKey !== '' ? $trimmedKey : null,
-                'bpm'                        => (int) $validated['bpm'],
-                'time_signature_numerator'   => (int) $numerator,
-                'time_signature_denominator' => (int) $denominator,
-                'visibility'                 => $validated['visibility'],
+            $laguBaru = Song::create([
+                'user_id'                    => $penggunaTerkunci->id,
+                'title'                      => $inputTervalidasi['title'],
+                'artist_id'                  => $idArtis,
+                'default_key'                => $kunciDasarBersih !== '' ? $kunciDasarBersih : null,
+                'bpm'                        => (int) $inputTervalidasi['bpm'],
+                'time_signature_numerator'   => (int) $pembilangBar,
+                'time_signature_denominator' => (int) $penyebutBar,
+                'visibility'                 => $inputTervalidasi['visibility'],
             ]);
 
             return [
                 'quota_exceeded' => false,
-                'song_limit'     => $lockedUser->song_limit,
-                'song'           => $song,
+                'song_limit'     => $penggunaTerkunci->song_limit,
+                'song'           => $laguBaru,
             ];
         });
 
-        if ($creationResult['quota_exceeded']) {
-            return back()->with('error', 'Batas kuota lagu (' . $creationResult['song_limit'] . ' lagu) telah tercapai. Hapus lagu lama untuk membuat lagu baru.');
+        if ($hasilPembuatan['quota_exceeded']) {
+            return back()->with('error', 'Batas kuota lagu (' . $hasilPembuatan['song_limit'] . ' lagu) telah tercapai. Hapus lagu lama untuk membuat lagu baru.');
         }
 
-        $song = $creationResult['song'];
+        $laguBaru = $hasilPembuatan['song'];
 
         // 3. Response / Render View
-        return redirect()->route('my.songs')->with('status', 'Lagu "' . $song->title . '" berhasil dibuat.');
+        return redirect()->route('my.songs')->with('status', 'Lagu "' . $laguBaru->title . '" berhasil dibuat.');
     }
 
     /**
@@ -154,10 +154,10 @@ class SongController extends Controller
         Gate::authorize('update', $song);
 
         // 2. Query Database
-        $viewData = $this->prepareEditorViewData($song, 'position');
+        $dataTampilan = $this->prepareEditorViewData($song, 'position');
 
         // 3. Response / Render View
-        return view('songs.editor-simple', $viewData);
+        return view('songs.editor-simple', $dataTampilan);
     }
 
     /**
@@ -168,18 +168,18 @@ class SongController extends Controller
      * - Route: GET /songs/{song}/editor/beat (songs.editor.beat)
      * - resources/views/songs/editor-simple.blade.php (tombol switch Beat Editor)
      */
-    public function editorBeat(Song $song, BeatGridBuilder $beatGridBuilder): View
+    public function editorBeat(Song $song, BeatGridBuilder $pembuatGridBeat): View
     {
         // 1. Otorisasi & Validasi Input
         Gate::authorize('update', $song);
 
         // 2. Query Database
-        $viewData = $this->prepareEditorViewData($song, 'start_beat');
-        $beatsPerBar = max(1, (int) ($song->time_signature_numerator ?? 4));
-        $viewData['beatGrid'] = $beatGridBuilder->buildForSections($viewData['editorData']['sections'], $beatsPerBar);
+        $dataTampilan = $this->prepareEditorViewData($song, 'start_beat');
+        $beatPerBar = max(1, (int) ($song->time_signature_numerator ?? 4));
+        $dataTampilan['beatGrid'] = $pembuatGridBeat->buildForSections($dataTampilan['editorData']['sections'], $beatPerBar);
 
         // 3. Response / Render View
-        return view('songs.editor-beat', $viewData);
+        return view('songs.editor-beat', $dataTampilan);
     }
 
     /**
@@ -191,20 +191,20 @@ class SongController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function prepareEditorViewData(Song $song, string $orderColumn = 'position'): array
+    private function prepareEditorViewData(Song $lagu, string $kolomUrutan = 'position'): array
     {
-        $allowedOrder = in_array($orderColumn, ['position', 'start_beat'], true) ? $orderColumn : 'position';
+        $kolomUrutanDiizinkan = in_array($kolomUrutan, ['position', 'start_beat'], true) ? $kolomUrutan : 'position';
 
-        $song->load([
+        $lagu->load([
             'artist',
             'categories',
-            'sections' => function ($sectionQuery) use ($allowedOrder) {
-                $sectionQuery->orderBy('sequence');
-                $sectionQuery->with(['lines' => function ($lineQuery) use ($allowedOrder) {
-                    $lineQuery->orderBy('line_number');
-                    $lineQuery->with(['placements' => function ($placementQuery) use ($allowedOrder) {
-                        $placementQuery->orderByRaw("CASE WHEN {$allowedOrder} IS NULL THEN 1 ELSE 0 END")
-                            ->orderBy($allowedOrder)
+            'sections' => function ($querySection) use ($kolomUrutanDiizinkan) {
+                $querySection->orderBy('sequence');
+                $querySection->with(['lines' => function ($queryBaris) use ($kolomUrutanDiizinkan) {
+                    $queryBaris->orderBy('line_number');
+                    $queryBaris->with(['placements' => function ($queryPenempatan) use ($kolomUrutanDiizinkan) {
+                        $queryPenempatan->orderByRaw("CASE WHEN {$kolomUrutanDiizinkan} IS NULL THEN 1 ELSE 0 END")
+                            ->orderBy($kolomUrutanDiizinkan)
                             ->orderBy('id')
                             ->with('chord');
                     }]);
@@ -212,96 +212,96 @@ class SongController extends Controller
             },
         ]);
 
-        $chords = Chord::orderBy('name')->get(['id', 'name']);
-        $artists = Artist::orderBy('name')->get(['id', 'name']);
-        $categories = Category::orderBy('type')->orderBy('name')->get(['id', 'name', 'type']);
+        $daftarChord = Chord::orderBy('name')->get(['id', 'name']);
+        $daftarArtis = Artist::orderBy('name')->get(['id', 'name']);
+        $daftarKategori = Category::orderBy('type')->orderBy('name')->get(['id', 'name', 'type']);
 
-        $sectionsData = [];
-        foreach ($song->sections as $section) {
-            $linesData = [];
-            foreach ($section->lines as $line) {
-                $placementsData = [];
-                foreach ($line->placements as $placement) {
-                    $placementsData[] = [
-                        'id'            => $placement->id,
-                        'lyric_line_id' => $placement->lyric_line_id,
-                        'chord_id'      => $placement->chord_id,
-                        'chord_name'    => $placement->chord ? $placement->chord->name : '',
-                        'position'      => $placement->position,
-                        'start_beat'    => $placement->start_beat,
+        $dataSection = [];
+        foreach ($lagu->sections as $itemSection) {
+            $dataBaris = [];
+            foreach ($itemSection->lines as $itemBaris) {
+                $dataPenempatan = [];
+                foreach ($itemBaris->placements as $itemPenempatan) {
+                    $dataPenempatan[] = [
+                        'id'            => $itemPenempatan->id,
+                        'lyric_line_id' => $itemPenempatan->lyric_line_id,
+                        'chord_id'      => $itemPenempatan->chord_id,
+                        'chord_name'    => $itemPenempatan->chord ? $itemPenempatan->chord->name : '',
+                        'position'      => $itemPenempatan->position,
+                        'start_beat'    => $itemPenempatan->start_beat,
                     ];
                 }
 
-                $linesData[] = [
-                    'id'              => $line->id,
-                    'song_section_id' => $line->song_section_id,
-                    'line_number'     => $line->line_number,
-                    'content'         => $line->content,
-                    'placements'      => $placementsData,
+                $dataBaris[] = [
+                    'id'              => $itemBaris->id,
+                    'song_section_id' => $itemBaris->song_section_id,
+                    'line_number'     => $itemBaris->line_number,
+                    'content'         => $itemBaris->content,
+                    'placements'      => $dataPenempatan,
                 ];
             }
 
-            $sectionsData[] = [
-                'id'       => $section->id,
-                'song_id'  => $section->song_id,
-                'name'     => $section->name,
-                'sequence' => $section->sequence,
-                'lines'    => $linesData,
+            $dataSection[] = [
+                'id'       => $itemSection->id,
+                'song_id'  => $itemSection->song_id,
+                'name'     => $itemSection->name,
+                'sequence' => $itemSection->sequence,
+                'lines'    => $dataBaris,
             ];
         }
 
-        $backingTrackUrl = null;
-        if ($song->backing_track_path && Storage::disk('public')->exists($song->backing_track_path)) {
-            $backingTrackUrl = Storage::disk('public')->url($song->backing_track_path);
+        $urlBackingTrack = null;
+        if ($lagu->backing_track_path && Storage::disk('public')->exists($lagu->backing_track_path)) {
+            $urlBackingTrack = Storage::disk('public')->url($lagu->backing_track_path);
         }
 
-        $chordsData = [];
-        foreach ($chords as $chord) {
-            $chordsData[] = [
-                'id'   => $chord->id,
-                'name' => $chord->name,
+        $dataChord = [];
+        foreach ($daftarChord as $itemChord) {
+            $dataChord[] = [
+                'id'   => $itemChord->id,
+                'name' => $itemChord->name,
             ];
         }
 
-        $categoriesData = [];
-        foreach ($categories as $category) {
-            $categoriesData[] = [
-                'id'   => $category->id,
-                'name' => $category->name,
-                'type' => $category->type,
+        $dataKategori = [];
+        foreach ($daftarKategori as $itemKategori) {
+            $dataKategori[] = [
+                'id'   => $itemKategori->id,
+                'name' => $itemKategori->name,
+                'type' => $itemKategori->type,
             ];
         }
 
-        $songCategoryIds = [];
-        foreach ($song->categories as $category) {
-            $songCategoryIds[] = (int) $category->id;
+        $daftarIdKategoriLagu = [];
+        foreach ($lagu->categories as $itemKategori) {
+            $daftarIdKategoriLagu[] = (int) $itemKategori->id;
         }
 
-        $editorData = [
+        $dataEditor = [
             'song' => [
-                'id'                   => $song->id,
-                'title'                => $song->title,
-                'artist'               => $song->artist ? $song->artist->name : '',
-                'default_key'          => $song->default_key ?? '',
-                'bpm'                  => (int) $song->bpm,
-                'time_signature'       => ($song->time_signature_numerator ?? 4) . '/' . ($song->time_signature_denominator ?? 4),
-                'visibility'           => $song->visibility,
-                'category_ids'         => $songCategoryIds,
-                'backing_track_path'   => $song->backing_track_path,
-                'backing_track_url'    => $backingTrackUrl,
-                'backing_track_offset' => $song->backing_track_offset !== null ? (float) $song->backing_track_offset : 0.0,
+                'id'                   => $lagu->id,
+                'title'                => $lagu->title,
+                'artist'               => $lagu->artist ? $lagu->artist->name : '',
+                'default_key'          => $lagu->default_key ?? '',
+                'bpm'                  => (int) $lagu->bpm,
+                'time_signature'       => ($lagu->time_signature_numerator ?? 4) . '/' . ($lagu->time_signature_denominator ?? 4),
+                'visibility'           => $lagu->visibility,
+                'category_ids'         => $daftarIdKategoriLagu,
+                'backing_track_path'   => $lagu->backing_track_path,
+                'backing_track_url'    => $urlBackingTrack,
+                'backing_track_offset' => $lagu->backing_track_offset !== null ? (float) $lagu->backing_track_offset : 0.0,
             ],
-            'sections'   => $sectionsData,
-            'chords'     => $chordsData,
-            'categories' => $categoriesData,
+            'sections'   => $dataSection,
+            'chords'     => $dataChord,
+            'categories' => $dataKategori,
         ];
 
         return [
-            'song'       => $song,
-            'chords'     => $chords,
-            'artists'    => $artists,
-            'categories' => $categories,
-            'editorData' => $editorData,
+            'song'       => $lagu,
+            'chords'     => $daftarChord,
+            'artists'    => $daftarArtis,
+            'categories' => $daftarKategori,
+            'editorData' => $dataEditor,
         ];
     }
 
@@ -318,17 +318,17 @@ class SongController extends Controller
         // 1. Otorisasi & Validasi Input
         Gate::authorize('update', $song);
 
-        $maxMb = (int) config('chordcue.backing_track_max_mb', 15);
-        $maxKb = $maxMb * 1024;
+        $maksUkuranMb = (int) config('chordcue.backing_track_max_mb', 15);
+        $maksUkuranKb = $maksUkuranMb * 1024;
 
-        $validated = $request->validate([
+        $inputTervalidasi = $request->validate([
             'title'           => ['required', 'string', 'max:120'],
             'artist'          => ['nullable', 'string', 'max:255'],
             'default_key'     => ['nullable', 'string', 'max:45'],
             'bpm'             => ['required', 'integer', 'min:40', 'max:240'],
             'time_signature'  => ['required', 'string', 'in:4/4,3/4,2/4,6/8'],
             'visibility'      => ['required', 'in:public,private'],
-            'backing_track'   => ['nullable', 'file', 'mimes:mp3', 'max:' . $maxKb],
+            'backing_track'   => ['nullable', 'file', 'mimes:mp3', 'max:' . $maksUkuranKb],
             'sync_categories' => ['nullable', 'boolean'],
             'category_ids'    => ['nullable', 'array'],
             'category_ids.*'  => ['integer', 'exists:categories,id'],
@@ -346,31 +346,31 @@ class SongController extends Controller
             'visibility.in'           => 'Visibilitas lagu harus berupa public atau private.',
             'backing_track.file'      => 'Unggahan harus berupa berkas yang valid.',
             'backing_track.mimes'     => 'Format backing track harus MP3.',
-            'backing_track.max'       => 'Ukuran backing track maksimal ' . $maxMb . ' MB.',
+            'backing_track.max'       => 'Ukuran backing track maksimal ' . $maksUkuranMb . ' MB.',
             'category_ids.array'      => 'Format kategori tidak valid.',
             'category_ids.*.exists'   => 'Kategori yang dipilih tidak ditemukan.',
         ]);
 
         // 2. Query Database
-        $trimmedArtist = isset($validated['artist']) ? trim($validated['artist']) : '';
-        $artist = null;
-        if ($trimmedArtist !== '') {
-            $artist = Artist::firstOrCreate([
-                'name' => $trimmedArtist,
+        $namaArtisBersih = isset($inputTervalidasi['artist']) ? trim($inputTervalidasi['artist']) : '';
+        $artisTerkait = null;
+        if ($namaArtisBersih !== '') {
+            $artisTerkait = Artist::firstOrCreate([
+                'name' => $namaArtisBersih,
             ]);
         }
 
-        [$numerator, $denominator] = explode('/', $validated['time_signature']);
-        $trimmedKey = isset($validated['default_key']) ? trim($validated['default_key']) : '';
+        [$pembilangBar, $penyebutBar] = explode('/', $inputTervalidasi['time_signature']);
+        $kunciDasarBersih = isset($inputTervalidasi['default_key']) ? trim($inputTervalidasi['default_key']) : '';
 
-        $updateData = [
-            'title'                      => trim($validated['title']),
-            'artist_id'                  => $artist ? $artist->id : null,
-            'default_key'                => $trimmedKey !== '' ? $trimmedKey : null,
-            'bpm'                        => (int) $validated['bpm'],
-            'time_signature_numerator'   => (int) $numerator,
-            'time_signature_denominator' => (int) $denominator,
-            'visibility'                 => $validated['visibility'],
+        $dataPembaruan = [
+            'title'                      => trim($inputTervalidasi['title']),
+            'artist_id'                  => $artisTerkait ? $artisTerkait->id : null,
+            'default_key'                => $kunciDasarBersih !== '' ? $kunciDasarBersih : null,
+            'bpm'                        => (int) $inputTervalidasi['bpm'],
+            'time_signature_numerator'   => (int) $pembilangBar,
+            'time_signature_denominator' => (int) $penyebutBar,
+            'visibility'                 => $inputTervalidasi['visibility'],
         ];
 
         if ($request->hasFile('backing_track')) {
@@ -378,32 +378,32 @@ class SongController extends Controller
                 Storage::disk('public')->delete($song->backing_track_path);
             }
 
-            $storedPath = $request->file('backing_track')->store('backing-tracks', 'public');
-            $updateData['backing_track_path'] = $storedPath;
+            $pathTersimpan = $request->file('backing_track')->store('backing-tracks', 'public');
+            $dataPembaruan['backing_track_path'] = $pathTersimpan;
 
             if ($song->backing_track_offset === null) {
-                $updateData['backing_track_offset'] = 0.000;
+                $dataPembaruan['backing_track_offset'] = 0.000;
             }
         }
 
-        $song->update($updateData);
+        $song->update($dataPembaruan);
 
-        if ($request->boolean('sync_categories') || array_key_exists('category_ids', $validated)) {
-            $syncIds = [];
-            foreach ($validated['category_ids'] ?? [] as $catId) {
-                $syncIds[] = (int) $catId;
+        if ($request->boolean('sync_categories') || array_key_exists('category_ids', $inputTervalidasi)) {
+            $daftarIdSinkron = [];
+            foreach ($inputTervalidasi['category_ids'] ?? [] as $idKategori) {
+                $daftarIdSinkron[] = (int) $idKategori;
             }
-            $song->categories()->sync($syncIds);
+            $song->categories()->sync($daftarIdSinkron);
         }
 
-        $backingTrackUrl = null;
+        $urlBackingTrack = null;
         if ($song->backing_track_path && Storage::disk('public')->exists($song->backing_track_path)) {
-            $backingTrackUrl = Storage::disk('public')->url($song->backing_track_path);
+            $urlBackingTrack = Storage::disk('public')->url($song->backing_track_path);
         }
 
-        $updatedCategoryIds = [];
-        foreach ($song->categories()->pluck('categories.id') as $catId) {
-            $updatedCategoryIds[] = (int) $catId;
+        $daftarIdKategoriTerbaru = [];
+        foreach ($song->categories()->pluck('categories.id') as $idKategori) {
+            $daftarIdKategoriTerbaru[] = (int) $idKategori;
         }
 
         // 3. Response / Render View
@@ -414,14 +414,14 @@ class SongController extends Controller
                 'song'    => [
                     'id'                   => $song->id,
                     'title'                => $song->title,
-                    'artist'               => $artist ? $artist->name : '',
+                    'artist'               => $artisTerkait ? $artisTerkait->name : '',
                     'default_key'          => $song->default_key ?? '',
                     'bpm'                  => (int) $song->bpm,
                     'time_signature'       => $song->time_signature_numerator . '/' . $song->time_signature_denominator,
                     'visibility'           => $song->visibility,
-                    'category_ids'         => $updatedCategoryIds,
+                    'category_ids'         => $daftarIdKategoriTerbaru,
                     'backing_track_path'   => $song->backing_track_path,
-                    'backing_track_url'    => $backingTrackUrl,
+                    'backing_track_url'    => $urlBackingTrack,
                     'backing_track_offset' => $song->backing_track_offset !== null ? (float) $song->backing_track_offset : 0.0,
                 ],
             ]);

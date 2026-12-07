@@ -27,15 +27,15 @@ class SongAudioController extends Controller
         // 1. Otorisasi & Validasi Input
         Gate::authorize('update', $song);
 
-        $maxMb = (int) config('chordcue.backing_track_max_mb', 15);
-        $maxKb = $maxMb * 1024;
+        $maksUkuranMb = (int) config('chordcue.backing_track_max_mb', 15);
+        $maksUkuranKb = $maksUkuranMb * 1024;
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'backing_track' => [
                 'required',
                 'file',
                 'mimes:mp3',
-                'max:' . $maxKb,
+                'max:' . $maksUkuranKb,
             ],
             'offset' => [
                 'nullable',
@@ -48,7 +48,7 @@ class SongAudioController extends Controller
             'backing_track.required' => 'Berkas audio backing track wajib dipilih.',
             'backing_track.file'     => 'Unggahan harus berupa berkas yang valid.',
             'backing_track.mimes'    => 'Format backing track harus MP3.',
-            'backing_track.max'      => 'Ukuran backing track maksimal ' . $maxMb . ' MB.',
+            'backing_track.max'      => 'Ukuran backing track maksimal ' . $maksUkuranMb . ' MB.',
             'offset.numeric'         => 'Nilai offset harus berupa bilangan angka.',
             'offset.min'             => 'Nilai offset minimal 0 detik.',
             'offset.regex'           => 'Format presisi offset maksimal 3 angka di belakang koma.',
@@ -59,22 +59,22 @@ class SongAudioController extends Controller
             Storage::disk('public')->delete($song->backing_track_path);
         }
 
-        $storedPath = $request->file('backing_track')->store('backing-tracks', 'public');
-        $newOffset = isset($validatedInput['offset'])
-            ? round((float) $validatedInput['offset'], 3)
+        $pathTersimpan = $request->file('backing_track')->store('backing-tracks', 'public');
+        $offsetBaru = isset($inputTervalidasi['offset'])
+            ? round((float) $inputTervalidasi['offset'], 3)
             : ($song->backing_track_offset !== null ? (float) $song->backing_track_offset : 0.000);
 
         $song->update([
-            'backing_track_path'   => $storedPath,
-            'backing_track_offset' => $newOffset,
+            'backing_track_path'   => $pathTersimpan,
+            'backing_track_offset' => $offsetBaru,
         ]);
 
         // 3. Response / Render View
         return response()->json([
             'success'              => true,
             'message'              => 'Backing track berhasil diunggah.',
-            'backing_track_path'   => $storedPath,
-            'backing_track_url'    => Storage::disk('public')->url($storedPath),
+            'backing_track_path'   => $pathTersimpan,
+            'backing_track_url'    => Storage::disk('public')->url($pathTersimpan),
             'backing_track_offset' => (float) $song->backing_track_offset,
         ]);
     }
@@ -122,7 +122,7 @@ class SongAudioController extends Controller
         // 1. Otorisasi & Validasi Input
         Gate::authorize('update', $song);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'offset' => [
                 'required',
                 'numeric',
@@ -139,9 +139,9 @@ class SongAudioController extends Controller
         ]);
 
         // 2. Query Database
-        $newOffset = round((float) $validatedInput['offset'], 3);
+        $offsetBaru = round((float) $inputTervalidasi['offset'], 3);
         $song->update([
-            'backing_track_offset' => $newOffset,
+            'backing_track_offset' => $offsetBaru,
         ]);
 
         // 3. Response / Render View

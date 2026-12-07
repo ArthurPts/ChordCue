@@ -16,36 +16,36 @@ class GenerateChordAudioCommand extends Command
 
     public function handle(): int
     {
-        $force = (bool) $this->option('force');
+        $paksaBuatUlang = (bool) $this->option('force');
 
-        $ids = DB::table('chords')
-            ->when(!$force, fn ($q) => $q->whereNull('file_path'))
+        $daftarIdChord = DB::table('chords')
+            ->when(!$paksaBuatUlang, fn ($queryChord) => $queryChord->whereNull('file_path'))
             ->pluck('id');
 
-        if ($ids->isEmpty()) {
+        if ($daftarIdChord->isEmpty()) {
             $this->info('Semua chord sudah punya audio.');
             return self::SUCCESS;
         }
 
-        $isSync = (bool) $this->option('sync');
-        $total = $ids->count();
+        $apakahSinkron = (bool) $this->option('sync');
+        $totalChord = $daftarIdChord->count();
 
-        foreach ($ids as $index => $id) {
-            if ($isSync) {
-                GenerateChordAudio::dispatchSync($id, $force);
+        foreach ($daftarIdChord as $urutanProses => $idChord) {
+            if ($apakahSinkron) {
+                GenerateChordAudio::dispatchSync($idChord, $paksaBuatUlang);
 
                 // Jeda singkat antar permintaan sync massal agar tidak memicu HTTP 429 pada Edge TTS
-                if ($index + 1 < $total) {
+                if ($urutanProses + 1 < $totalChord) {
                     usleep(600_000);
                 }
             } else {
-                GenerateChordAudio::dispatch($id, $force);
+                GenerateChordAudio::dispatch($idChord, $paksaBuatUlang);
             }
         }
 
         $this->info($this->option('sync')
-            ? "Selesai memproses {$ids->count()} chord."
-            : "{$ids->count()} job masuk antrean. Pastikan worker berjalan (php artisan serve:all).");
+            ? "Selesai memproses {$daftarIdChord->count()} chord."
+            : "{$daftarIdChord->count()} job masuk antrean. Pastikan worker berjalan (php artisan serve:all).");
 
         return self::SUCCESS;
     }

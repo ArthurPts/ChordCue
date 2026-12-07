@@ -34,24 +34,24 @@ class RegisteredUserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'username' => ['required', 'string', 'max:120', 'alpha_dash', 'unique:'.User::class],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
         // 2. Query Database
-        $user = User::create([
-            'username' => $validatedInput['username'],
-            'email' => $validatedInput['email'],
-            'password' => Hash::make($validatedInput['password']),
+        $penggunaBaru = User::create([
+            'username' => $inputTervalidasi['username'],
+            'email' => $inputTervalidasi['email'],
+            'password' => Hash::make($inputTervalidasi['password']),
             'role' => 'user',
             'song_limit' => 5,
         ]);
 
-        event(new Registered($user));
+        event(new Registered($penggunaBaru));
 
-        Auth::login($user);
+        Auth::login($penggunaBaru);
 
         // 3. Response / Render View
         return redirect()->intended(route('home', absolute: false));

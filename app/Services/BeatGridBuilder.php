@@ -14,11 +14,11 @@ class BeatGridBuilder
      * Fungsi ini digunakan pada:
      * - BeatGridBuilder::buildForSections()
      */
-    public function barOfBeat(int $beat, int $beatsPerBar): int
+    public function barOfBeat(int $nomorBeat, int $beatPerBar): int
     {
-        $safeBeats = max(1, $beatsPerBar);
+        $beatPerBarAman = max(1, $beatPerBar);
 
-        return (int) ceil($beat / $safeBeats);
+        return (int) ceil($nomorBeat / $beatPerBarAman);
     }
 
     /**
@@ -28,74 +28,74 @@ class BeatGridBuilder
      * - SongController::editorBeat() (GET /songs/{song}/editor/beat)
      * - tests/Feature/BeatEditorTest.php
      *
-     * @param  array<int, array<string, mixed>>  $sectionsData
+     * @param  array<int, array<string, mixed>>  $dataSection
      * @return array<int, array<string, mixed>> Map [lineId => struktur grid baris]
      */
-    public function buildForSections(array $sectionsData, int $beatsPerBar): array
+    public function buildForSections(array $dataSection, int $beatPerBar): array
     {
-        $safeBeats = max(1, $beatsPerBar);
-        $highestBarUsed = 0;
-        $lineGrids = [];
+        $beatPerBarAman = max(1, $beatPerBar);
+        $barTertinggiTerpakai = 0;
+        $petaGridBaris = [];
 
-        foreach ($sectionsData as $section) {
-            foreach ($section['lines'] as $line) {
-                $placementsByBeat = [];
+        foreach ($dataSection as $itemSection) {
+            foreach ($itemSection['lines'] as $itemBaris) {
+                $penempatanPerBeat = [];
 
-                foreach ($line['placements'] as $placement) {
-                    if ($placement['start_beat'] !== null) {
-                        $beatNumber = (int) $placement['start_beat'];
-                        $placementsByBeat[$beatNumber] = $placement;
+                foreach ($itemBaris['placements'] as $itemPenempatan) {
+                    if ($itemPenempatan['start_beat'] !== null) {
+                        $angkaBeat = (int) $itemPenempatan['start_beat'];
+                        $penempatanPerBeat[$angkaBeat] = $itemPenempatan;
                     }
                 }
 
-                if (count($placementsByBeat) > 0) {
-                    $beatKeys = array_keys($placementsByBeat);
-                    $minBeat = min($beatKeys);
-                    $maxBeat = max($beatKeys);
-                    $barAwal = $this->barOfBeat($minBeat, $safeBeats);
-                    $barAkhirTerpakai = $this->barOfBeat($maxBeat, $safeBeats);
+                if (count($penempatanPerBeat) > 0) {
+                    $daftarKunciBeat = array_keys($penempatanPerBeat);
+                    $beatMinimum = min($daftarKunciBeat);
+                    $beatMaksimum = max($daftarKunciBeat);
+                    $barAwal = $this->barOfBeat($beatMinimum, $beatPerBarAman);
+                    $barAkhirTerpakai = $this->barOfBeat($beatMaksimum, $beatPerBarAman);
                 } else {
-                    $barAwal = $highestBarUsed + 1;
+                    $barAwal = $barTertinggiTerpakai + 1;
                     $barAkhirTerpakai = $barAwal - 1;
                 }
 
-                $bars = [];
-                $lastBarToRender = $barAkhirTerpakai + 1;
+                $daftarBar = [];
+                $barAkhirTampil = $barAkhirTerpakai + 1;
 
-                for ($globalBar = $barAwal; $globalBar <= $lastBarToRender; $globalBar++) {
-                    $localBar = $globalBar - $barAwal + 1;
-                    $beats = [];
+                for ($barGlobal = $barAwal; $barGlobal <= $barAkhirTampil; $barGlobal++) {
+                    $barLokal = $barGlobal - $barAwal + 1;
+                    $daftarBeat = [];
 
-                    for ($beatInBar = 1; $beatInBar <= $safeBeats; $beatInBar++) {
-                        $globalBeat = ($globalBar - 1) * $safeBeats + $beatInBar;
-                        $beats[] = [
-                            'beat_global' => $globalBeat,
-                            'beat_in_bar' => $beatInBar,
-                            'is_downbeat' => $beatInBar === 1,
-                            'placement'   => $placementsByBeat[$globalBeat] ?? null,
+                    for ($beatDalamBar = 1; $beatDalamBar <= $beatPerBarAman; $beatDalamBar++) {
+                        $beatGlobal = ($barGlobal - 1) * $beatPerBarAman + $beatDalamBar;
+                        $daftarBeat[] = [
+                            'beat_global' => $beatGlobal,
+                            'beat_in_bar' => $beatDalamBar,
+                            'is_downbeat' => $beatDalamBar === 1,
+                            'placement'   => $penempatanPerBeat[$beatGlobal] ?? null,
                         ];
                     }
 
-                    $bars[] = [
-                        'bar_global'        => $globalBar,
-                        'bar_lokal'         => $localBar,
-                        'is_empty_trailing' => $globalBar === $lastBarToRender,
-                        'beats'             => $beats,
+                    $daftarBar[] = [
+                        'bar_global'        => $barGlobal,
+                        'bar_lokal'         => $barLokal,
+                        'is_empty_trailing' => $barGlobal === $barAkhirTampil,
+                        'beats'             => $daftarBeat,
                     ];
                 }
 
-                if ($barAkhirTerpakai > $highestBarUsed) {
-                    $highestBarUsed = $barAkhirTerpakai;
+                if ($barAkhirTerpakai > $barTertinggiTerpakai) {
+                    $barTertinggiTerpakai = $barAkhirTerpakai;
                 }
 
-                $lineGrids[(int) $line['id']] = [
+                $petaGridBaris[(int) $itemBaris['id']] = [
                     'bar_awal'           => $barAwal,
                     'bar_akhir_terpakai' => $barAkhirTerpakai,
-                    'bars'               => $bars,
+                    'bars'               => $daftarBar,
                 ];
             }
         }
 
-        return $lineGrids;
+        return $petaGridBaris;
     }
 }

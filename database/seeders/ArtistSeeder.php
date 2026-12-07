@@ -9,7 +9,7 @@ class ArtistSeeder extends Seeder
 {
     public function run(): void
     {
-        $artists = [
+        $daftarArtis = [
             'Andra and the Backbone',
             'Ari Lesmana',
             'Nadhif Basalamah',
@@ -37,8 +37,8 @@ class ArtistSeeder extends Seeder
             'Duo Dummy',
         ];
 
-        foreach ($artists as $name) {
-            DB::table('artists')->insertOrIgnore(['name' => $name]);
+        foreach ($daftarArtis as $namaArtis) {
+            DB::table('artists')->insertOrIgnore(['name' => $namaArtis]);
         }
     }
 }

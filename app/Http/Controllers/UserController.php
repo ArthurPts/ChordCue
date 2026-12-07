@@ -18,27 +18,27 @@ class UserController extends Controller
         $totalUsers = User::count();
         $adminUsers = User::where('role', 'admin')->count();
 
-        $query = User::withCount('songs');
+        $queryPengguna = User::withCount('songs');
 
         if ($request->filled('q')) {
-            $search = $request->input('q');
-            $query->where(function ($q) use ($search) {
-                $q->where('username', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+            $kataKunciPencarian = $request->input('q');
+            $queryPengguna->where(function ($queryPencarian) use ($kataKunciPencarian) {
+                $queryPencarian->where('username', 'like', "%{$kataKunciPencarian}%")
+                    ->orWhere('email', 'like', "%{$kataKunciPencarian}%");
             });
         }
 
         if ($request->filled('role')) {
-            $role = $request->input('role');
-            if ($role === 'member') {
-                $role = 'user';
+            $filterPeran = $request->input('role');
+            if ($filterPeran === 'member') {
+                $filterPeran = 'user';
             }
-            if (in_array($role, ['admin', 'user'])) {
-                $query->where('role', $role);
+            if (in_array($filterPeran, ['admin', 'user'])) {
+                $queryPengguna->where('role', $filterPeran);
             }
         }
 
-        $users = $query->latest('id')->paginate(7)->withQueryString();
+        $users = $queryPengguna->latest('id')->paginate(7)->withQueryString();
 
         return view('admin.users.index', compact('users', 'totalUsers', 'adminUsers'));
     }
@@ -54,7 +54,7 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         // 1. Otorisasi & Validasi Input (Otorisasi ditangani oleh middleware 'admin')
-        $validated = $request->validate([
+        $inputTervalidasi = $request->validate([
             'role'       => ['required', 'string', 'in:user,admin'],
             'song_limit' => ['required', 'integer', 'min:0', 'max:255'],
         ], [
@@ -66,14 +66,14 @@ class UserController extends Controller
             'song_limit.max'     => 'Kuota lagu maksimal 255.',
         ]);
 
-        if ($user->id === auth()->id() && $validated['role'] !== $user->role) {
+        if ($user->id === auth()->id() && $inputTervalidasi['role'] !== $user->role) {
             return back()->with('error', 'Anda tidak dapat mengubah role akun Anda sendiri.');
         }
 
         // 2. Query Database
         $user->update([
-            'role'       => $validated['role'],
-            'song_limit' => (int) $validated['song_limit'],
+            'role'       => $inputTervalidasi['role'],
+            'song_limit' => (int) $inputTervalidasi['song_limit'],
         ]);
 
         // 3. Response / Redirect

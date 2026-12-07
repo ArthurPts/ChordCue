@@ -50,11 +50,11 @@ class Chord extends Model
             return null;
         }
 
-        $diskName = config('tts.disk', 'public');
-        $disk = Storage::disk($diskName);
+        $namaDiskTts = config('tts.disk', 'public');
+        $diskTts = Storage::disk($namaDiskTts);
 
-        if ($disk->exists($this->file_path)) {
-            return $disk->url($this->file_path);
+        if ($diskTts->exists($this->file_path)) {
+            return $diskTts->url($this->file_path);
         }
 
         return null;
@@ -66,12 +66,12 @@ class Chord extends Model
      */
     public function getDiagramUrlAttribute(): string
     {
-        $diagram = $this->diagrams->first();
-        if ($diagram && $diagram->file_path) {
-            if (str_starts_with($diagram->file_path, 'http')) {
-                return $diagram->file_path;
+        $diagramUtama = $this->diagrams->first();
+        if ($diagramUtama && $diagramUtama->file_path) {
+            if (str_starts_with($diagramUtama->file_path, 'http')) {
+                return $diagramUtama->file_path;
             }
-            return Storage::disk('public')->url($diagram->file_path);
+            return Storage::disk('public')->url($diagramUtama->file_path);
         }
         return Storage::disk('public')->url('diagrams/No_Image_Available.jpg');
     }
@@ -90,13 +90,13 @@ class Chord extends Model
             throw new DomainException('Chord tidak dapat dihapus karena masih digunakan pada lagu.');
         }
 
-        foreach ($this->diagrams as $diagram) {
-            $diagram->deleteWithFiles();
+        foreach ($this->diagrams as $itemDiagram) {
+            $itemDiagram->deleteWithFiles();
         }
 
-        $diskName = config('tts.disk', 'public');
-        if ($this->file_path && Storage::disk($diskName)->exists($this->file_path)) {
-            Storage::disk($diskName)->delete($this->file_path);
+        $namaDiskTts = config('tts.disk', 'public');
+        if ($this->file_path && Storage::disk($namaDiskTts)->exists($this->file_path)) {
+            Storage::disk($namaDiskTts)->delete($this->file_path);
         }
 
         $this->delete();

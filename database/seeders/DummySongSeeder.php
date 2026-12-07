@@ -14,10 +14,10 @@ class DummySongSeeder extends Seeder
 {
     public function run(): void
     {
-        $now = now();
+        $waktuSekarang = now();
 
         // [judul, artis, owner, key, bpm, num, den, visibility, [kategori]]
-        $songs = [
+        $daftarLagu = [
             ['Contoh Lagu Pagi', 'Band Contoh', 'budi', 'G', 96, 4, 4, 'public', ['Pop', 'Ceria', 'Indonesia']],
             ['Contoh Lagu Hujan', 'Solois Contoh', 'sari', 'Am', 68, 4, 4, 'public', ['Ballad', 'Sendu', 'Indonesia']],
             ['Dummy Waltz', 'Duo Dummy', 'andi', 'C', 90, 3, 4, 'public', ['Folk', 'Santai', 'Barat']],
@@ -29,58 +29,58 @@ class DummySongSeeder extends Seeder
         ];
 
         // Struktur section + jumlah baris placeholder
-        $structure = [
+        $strukturSection = [
             ['Intro', 2], ['Verse 1', 4], ['Chorus', 4], ['Verse 2', 4], ['Chorus', 4], ['Bridge', 3], ['Outro', 2],
         ];
 
-        foreach ($songs as [$title, $artistName, $owner, $key, $bpm, $num, $den, $visibility, $cats]) {
-            $userId = DB::table('users')->where('username', $owner)->value('id');
-            $artistId = DB::table('artists')->where('name', $artistName)->value('id');
-            if (!$userId || !$artistId) {
-                $this->command?->warn("Lewati $title (jalankan UserSeeder & ArtistSeeder dulu)");
+        foreach ($daftarLagu as [$judulLagu, $namaArtis, $namaPemilik, $kunciDasar, $nilaiBpm, $pembilangBar, $penyebutBar, $visibilitasLagu, $daftarNamaKategori]) {
+            $idPengguna = DB::table('users')->where('username', $namaPemilik)->value('id');
+            $idArtis = DB::table('artists')->where('name', $namaArtis)->value('id');
+            if (!$idPengguna || !$idArtis) {
+                $this->command?->warn("Lewati $judulLagu (jalankan UserSeeder & ArtistSeeder dulu)");
                 continue;
             }
-            if (DB::table('songs')->where('title', $title)->where('artist_id', $artistId)->exists()) {
+            if (DB::table('songs')->where('title', $judulLagu)->where('artist_id', $idArtis)->exists()) {
                 continue;
             }
 
-            $songId = DB::table('songs')->insertGetId([
-                'user_id'                    => $userId,
-                'title'                      => $title,
-                'artist_id'                  => $artistId,
-                'default_key'                => $key,
-                'bpm'                        => $bpm,
-                'time_signature_numerator'   => $num,
-                'time_signature_denominator' => $den,
-                'visibility'                 => $visibility,
-                'created_at'                 => $now,
-                'updated_at'                 => $now,
+            $idLagu = DB::table('songs')->insertGetId([
+                'user_id'                    => $idPengguna,
+                'title'                      => $judulLagu,
+                'artist_id'                  => $idArtis,
+                'default_key'                => $kunciDasar,
+                'bpm'                        => $nilaiBpm,
+                'time_signature_numerator'   => $pembilangBar,
+                'time_signature_denominator' => $penyebutBar,
+                'visibility'                 => $visibilitasLagu,
+                'created_at'                 => $waktuSekarang,
+                'updated_at'                 => $waktuSekarang,
             ]);
 
-            foreach ($cats as $catName) {
-                $catId = DB::table('categories')->where('name', $catName)->value('id');
-                if ($catId) {
-                    DB::table('category_song')->insertOrIgnore(['category_id' => $catId, 'song_id' => $songId]);
+            foreach ($daftarNamaKategori as $namaKategori) {
+                $idKategori = DB::table('categories')->where('name', $namaKategori)->value('id');
+                if ($idKategori) {
+                    DB::table('category_song')->insertOrIgnore(['category_id' => $idKategori, 'song_id' => $idLagu]);
                 }
             }
 
-            foreach ($structure as $i => [$sectionName, $lineCount]) {
-                $sectionId = DB::table('song_sections')->insertGetId([
-                    'song_id'  => $songId,
-                    'name'     => $sectionName,
-                    'sequence' => $i + 1,
+            foreach ($strukturSection as $indeksSection => [$namaSection, $jumlahBaris]) {
+                $idSection = DB::table('song_sections')->insertGetId([
+                    'song_id'  => $idLagu,
+                    'name'     => $namaSection,
+                    'sequence' => $indeksSection + 1,
                 ]);
-                $lines = [];
-                for ($n = 1; $n <= $lineCount; $n++) {
-                    $lines[] = [
-                        'song_section_id' => $sectionId,
-                        'line_number'     => $n,
-                        'content'         => "Contoh baris lirik $n ($sectionName)",
+                $daftarBaris = [];
+                for ($nomorBaris = 1; $nomorBaris <= $jumlahBaris; $nomorBaris++) {
+                    $daftarBaris[] = [
+                        'song_section_id' => $idSection,
+                        'line_number'     => $nomorBaris,
+                        'content'         => "Contoh baris lirik $nomorBaris ($namaSection)",
                     ];
                 }
-                DB::table('lyric_lines')->insert($lines);
+                DB::table('lyric_lines')->insert($daftarBaris);
             }
-            $this->command?->info("OK (dummy): $title");
+            $this->command?->info("OK (dummy): $judulLagu");
         }
     }
 }

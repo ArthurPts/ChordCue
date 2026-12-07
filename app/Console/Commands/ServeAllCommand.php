@@ -26,35 +26,35 @@ class ServeAllCommand extends Command
 
     public function handle(): int
     {
-        $php = PHP_BINARY;
-        $artisan = base_path('artisan');
-        $childEnv = $this->buildCleanChildEnv();
+        $binerPhp = PHP_BINARY;
+        $pathArtisan = base_path('artisan');
+        $lingkunganAnak = $this->buildCleanChildEnv();
 
         $this->processes['server'] = new Process(
-            [$php, $artisan, 'serve', '--host=' . $this->option('host'), '--port=' . $this->option('port')],
+            [$binerPhp, $pathArtisan, 'serve', '--host=' . $this->option('host'), '--port=' . $this->option('port')],
             base_path(),
-            $childEnv
+            $lingkunganAnak
         );
 
         if (!$this->option('no-worker')) {
             // queue:listen memuat ulang kode & .env tiap job, nyaman untuk development
-            $workerTries = max(1, (int) config('tts.tries', 3));
-            $workerTimeout = max(10, (int) config('tts.job_timeout', 90));
+            $maksPercobaanWorker = max(1, (int) config('tts.tries', 3));
+            $batasWaktuWorker = max(10, (int) config('tts.job_timeout', 90));
             $this->processes['worker'] = new Process(
-                [$php, $artisan, 'queue:listen', '--tries=' . $workerTries, '--timeout=' . $workerTimeout, '--sleep=1'],
+                [$binerPhp, $pathArtisan, 'queue:listen', '--tries=' . $maksPercobaanWorker, '--timeout=' . $batasWaktuWorker, '--sleep=1'],
                 base_path(),
-                $childEnv
+                $lingkunganAnak
             );
         }
 
         register_shutdown_function(fn () => $this->stopAll());
 
-        foreach ($this->processes as $name => $process) {
-            $process->setTimeout(null);
-            $process->start(function (string $type, string $buffer) use ($name) {
-                foreach (preg_split('/\R/', rtrim($buffer)) as $line) {
-                    if ($line !== '') {
-                        $this->line("[$name] $line");
+        foreach ($this->processes as $namaLayanan => $proses) {
+            $proses->setTimeout(null);
+            $proses->start(function (string $tipeKeluaran, string $bufferKeluaran) use ($namaLayanan) {
+                foreach (preg_split('/\R/', rtrim($bufferKeluaran)) as $barisKeluaran) {
+                    if ($barisKeluaran !== '') {
+                        $this->line("[$namaLayanan] $barisKeluaran");
                     }
                 }
             });
@@ -63,20 +63,20 @@ class ServeAllCommand extends Command
         $this->info('Server + worker berjalan. Tekan Ctrl+C untuk berhenti.');
 
         // Berhenti kalau salah satu proses mati
-        while (collect($this->processes)->every(fn (Process $p) => $p->isRunning())) {
+        while (collect($this->processes)->every(fn (Process $itemProses) => $itemProses->isRunning())) {
             usleep(200000);
         }
 
-        $exit = 0;
-        foreach ($this->processes as $name => $process) {
-            if (!$process->isRunning() && $process->getExitCode() !== 0) {
-                $this->error("Proses [$name] berhenti dengan kode {$process->getExitCode()}.");
-                $exit = 1;
+        $kodeKeluar = 0;
+        foreach ($this->processes as $namaLayanan => $proses) {
+            if (!$proses->isRunning() && $proses->getExitCode() !== 0) {
+                $this->error("Proses [$namaLayanan] berhenti dengan kode {$proses->getExitCode()}.");
+                $kodeKeluar = 1;
             }
         }
         $this->stopAll();
 
-        return $exit;
+        return $kodeKeluar;
     }
 
     /**
@@ -91,36 +91,36 @@ class ServeAllCommand extends Command
      */
     private function buildCleanChildEnv(): array
     {
-        $envFile = base_path('.env');
-        if (!is_file($envFile)) {
+        $pathBerkasEnv = base_path('.env');
+        if (!is_file($pathBerkasEnv)) {
             return [];
         }
 
-        $unsetMap = [];
-        $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if (!is_array($lines)) {
+        $petaHapusEnv = [];
+        $daftarBarisEnv = file($pathBerkasEnv, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (!is_array($daftarBarisEnv)) {
             return [];
         }
 
-        foreach ($lines as $line) {
-            $trimmed = trim($line);
-            if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+        foreach ($daftarBarisEnv as $barisEnv) {
+            $barisBersih = trim($barisEnv);
+            if ($barisBersih === '' || str_starts_with($barisBersih, '#')) {
                 continue;
             }
 
-            if (preg_match('/^(?:export\s+)?([A-Z0-9_]+)\s*=/i', $trimmed, $matches) === 1) {
-                $unsetMap[$matches[1]] = false;
+            if (preg_match('/^(?:export\s+)?([A-Z0-9_]+)\s*=/i', $barisBersih, $hasilCocok) === 1) {
+                $petaHapusEnv[$hasilCocok[1]] = false;
             }
         }
 
-        return $unsetMap;
+        return $petaHapusEnv;
     }
 
     private function stopAll(): void
     {
-        foreach ($this->processes as $process) {
-            if ($process->isRunning()) {
-                $process->stop(3);
+        foreach ($this->processes as $proses) {
+            if ($proses->isRunning()) {
+                $proses->stop(3);
             }
         }
     }

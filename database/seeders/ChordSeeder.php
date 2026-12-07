@@ -24,7 +24,7 @@ class ChordSeeder extends Seeder
      */
     public function run(): void
     {
-        $chordNames = [
+        $daftarNamaChord = [
             'A',
             'Am',
             'Bb',
@@ -47,24 +47,24 @@ class ChordSeeder extends Seeder
             'G13',
         ];
 
-        $pronunciationGenerator = new PronunciationGenerator();
+        $pembuatPelafalan = new PronunciationGenerator();
 
-        foreach ($chordNames as $chordName) {
-            $pronunciation = $pronunciationGenerator->generate($chordName);
+        foreach ($daftarNamaChord as $namaChord) {
+            $pelafalan = $pembuatPelafalan->generate($namaChord);
 
             DB::table('chords')->updateOrInsert(
-                ['name' => $chordName],
-                ['pronunciation' => $pronunciation, 'file_path' => null]
+                ['name' => $namaChord],
+                ['pronunciation' => $pelafalan, 'file_path' => null]
             );
         }
 
         // Antrekan pembuatan audio untuk chord yang belum punya file
         if (config('tts.enabled')) {
-            $pending = DB::table('chords')->whereNull('file_path')->pluck('id');
-            foreach ($pending as $id) {
-                GenerateChordAudio::dispatch($id);
+            $daftarIdTertunda = DB::table('chords')->whereNull('file_path')->pluck('id');
+            foreach ($daftarIdTertunda as $idChord) {
+                GenerateChordAudio::dispatch($idChord);
             }
-            $this->command?->info("{$pending->count()} job audio TTS masuk antrean.");
+            $this->command?->info("{$daftarIdTertunda->count()} job audio TTS masuk antrean.");
         }
     }
 }

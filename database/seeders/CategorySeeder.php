@@ -9,7 +9,7 @@ class CategorySeeder extends Seeder
 {
     public function run(): void
     {
-        $categories = [
+        $daftarKategori = [
             ['Pop', 'genre'],
             ['Pop Rock', 'genre'],
             ['Indie Pop', 'genre'],
@@ -38,8 +38,8 @@ class CategorySeeder extends Seeder
             ['Latin', 'location'],
         ];
 
-        foreach ($categories as [$name, $type]) {
-            DB::table('categories')->insertOrIgnore(['name' => $name, 'type' => $type]);
+        foreach ($daftarKategori as [$namaKategori, $tipeKategori]) {
+            DB::table('categories')->insertOrIgnore(['name' => $namaKategori, 'type' => $tipeKategori]);
         }
     }
 }

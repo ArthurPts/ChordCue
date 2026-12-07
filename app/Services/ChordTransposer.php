@@ -83,33 +83,33 @@ class ChordTransposer
      * - transpose('F#m7', 1) => 'Gm7'
      * - transpose('G/B', -2) => 'F/A'
      *
-     * @param string $chordName Nama chord (mis. 'Am', 'F#m7/C#')
-     * @param int $semitones Jumlah langkah semitone (-11 sampai +11)
+     * @param string $namaChord Nama chord (mis. 'Am', 'F#m7/C#')
+     * @param int $jumlahSemitone Jumlah langkah semitone (-11 sampai +11)
      * @return string Nama chord hasil transpose
      */
-    public function transpose(string $chordName, int $semitones): string
+    public function transpose(string $namaChord, int $jumlahSemitone): string
     {
-        $trimmedName = trim($chordName);
-        if ($trimmedName === '' || $semitones === 0) {
-            return $trimmedName;
+        $namaBersih = trim($namaChord);
+        if ($namaBersih === '' || $jumlahSemitone === 0) {
+            return $namaBersih;
         }
 
-        $parsed = $this->parseChord($trimmedName);
-        if ($parsed === null) {
+        $hasilUrai = $this->parseChord($namaBersih);
+        if ($hasilUrai === null) {
             // Jika nama tidak dapat diurai, kembalikan apa adanya (§7.5 no. 5)
-            return $trimmedName;
+            return $namaBersih;
         }
 
-        $transposedRoot = $this->shiftNote($parsed['root'], $semitones);
+        $nadaDasarTranspose = $this->shiftNote($hasilUrai['root'], $jumlahSemitone);
 
-        $result = $transposedRoot . $parsed['suffix'];
+        $hasilAkhir = $nadaDasarTranspose . $hasilUrai['suffix'];
 
-        if ($parsed['bass'] !== null) {
-            $transposedBass = $this->shiftNote($parsed['bass'], $semitones);
-            $result .= '/' . $transposedBass;
+        if ($hasilUrai['bass'] !== null) {
+            $nadaBasTranspose = $this->shiftNote($hasilUrai['bass'], $jumlahSemitone);
+            $hasilAkhir .= '/' . $nadaBasTranspose;
         }
 
-        return $result;
+        return $hasilAkhir;
     }
 
     /**
@@ -124,83 +124,83 @@ class ChordTransposer
      * Fungsi ini digunakan pada:
      * - Pengujian unit MusicServicesTest (disiapkan untuk fitur filter nada dasar)
      *
-     * @param string $chordName
+     * @param string $namaChord
      * @return string|null Nada akar (A-G dengan aksidental opsional) atau null jika tidak dapat diurai
      */
-    public function extractRoot(string $chordName): ?string
+    public function extractRoot(string $namaChord): ?string
     {
-        $parsed = $this->parseChord(trim($chordName));
-        if ($parsed === null) {
+        $hasilUrai = $this->parseChord(trim($namaChord));
+        if ($hasilUrai === null) {
             return null;
         }
 
-        return $parsed['root'];
+        return $hasilUrai['root'];
     }
 
     /**
      * Mengurai string nama chord menjadi komponen struktur musik.
      *
-     * @param string $chordName
+     * @param string $namaChord
      * @return array{root: string, suffix: string, bass: string|null}|null
      */
-    public function parseChord(string $chordName): ?array
+    public function parseChord(string $namaChord): ?array
     {
-        if ($chordName === '') {
+        if ($namaChord === '') {
             return null;
         }
 
         // Cek pemisah bass slash chord '/'
-        $parts = explode('/', $chordName, 2);
-        $mainChord = $parts[0];
-        $bassPart = isset($parts[1]) && trim($parts[1]) !== '' ? trim($parts[1]) : null;
+        $daftarBagianChord = explode('/', $namaChord, 2);
+        $chordUtama = $daftarBagianChord[0];
+        $bagianBas = isset($daftarBagianChord[1]) && trim($daftarBagianChord[1]) !== '' ? trim($daftarBagianChord[1]) : null;
 
         // Cocokkan nada akar: Huruf A-G diikuti opsional # atau b
-        if (!preg_match('/^([A-G][#b]?)(.*)$/', $mainChord, $matches)) {
+        if (!preg_match('/^([A-G][#b]?)(.*)$/', $chordUtama, $hasilCocok)) {
             return null;
         }
 
-        $root = $matches[1];
-        $suffix = $matches[2];
+        $nadaDasar = $hasilCocok[1];
+        $akhiranChord = $hasilCocok[2];
 
         // Validasi bass jika ada
-        $bass = null;
-        if ($bassPart !== null) {
-            if (!preg_match('/^([A-G][#b]?)$/', $bassPart, $bassMatches)) {
+        $nadaBas = null;
+        if ($bagianBas !== null) {
+            if (!preg_match('/^([A-G][#b]?)$/', $bagianBas, $cocokBas)) {
                 return null;
             }
-            $bass = $bassMatches[1];
+            $nadaBas = $cocokBas[1];
         }
 
         return [
-            'root'   => $root,
-            'suffix' => $suffix,
-            'bass'   => $bass,
+            'root'   => $nadaDasar,
+            'suffix' => $akhiranChord,
+            'bass'   => $nadaBas,
         ];
     }
 
     /**
      * Menggeser satu nada spesifik sejumlah semitone.
      *
-     * @param string $note Nama nada tunggal (mis. 'C', 'F#', 'Bb')
-     * @param int $semitones Jumlah semitone
+     * @param string $nada Nama nada tunggal (mis. 'C', 'F#', 'Bb')
+     * @param int $jumlahSemitone Jumlah semitone
      * @return string
      */
-    private function shiftNote(string $note, int $semitones): string
+    private function shiftNote(string $nada, int $jumlahSemitone): string
     {
-        if (!isset($this->noteIndices[$note])) {
-            return $note;
+        if (!isset($this->noteIndices[$nada])) {
+            return $nada;
         }
 
-        $currentIndex = $this->noteIndices[$note];
+        $indeksSaatIni = $this->noteIndices[$nada];
 
         // Normalisasi pergeseran semitone dalam modular 12
-        $newIndex = ($currentIndex + ($semitones % 12) + 12) % 12;
+        $indeksBaru = ($indeksSaatIni + ($jumlahSemitone % 12) + 12) % 12;
 
         // Memakai flat scale jika nada asal memakai 'b', selain itu sharp scale (§7.5 no. 3)
-        $useFlat = str_contains($note, 'b');
-        $scale = $useFlat ? $this->flatScale : $this->sharpScale;
+        $pakaiMol = str_contains($nada, 'b');
+        $tanggaNada = $pakaiMol ? $this->flatScale : $this->sharpScale;
 
-        return $scale[$newIndex];
+        return $tanggaNada[$indeksBaru];
     }
 }
 

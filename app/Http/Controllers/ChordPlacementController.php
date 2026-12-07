@@ -28,10 +28,10 @@ class ChordPlacementController extends Controller
     {
         // 1. Otorisasi & Validasi Input
         $line->loadMissing('section.song');
-        $song = $line->section->song;
-        Gate::authorize('update', $song);
+        $laguInduk = $line->section->song;
+        Gate::authorize('update', $laguInduk);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'chord_id'   => ['required', 'integer', 'exists:chords,id'],
             'position'   => ['nullable', 'integer', 'min:0'],
             'start_beat' => ['nullable', 'integer', 'min:1'],
@@ -45,23 +45,23 @@ class ChordPlacementController extends Controller
             'start_beat.min'     => 'Beat minimal 1.',
         ]);
 
-        $position = array_key_exists('position', $validatedInput) && $validatedInput['position'] !== null
-            ? (int) $validatedInput['position']
+        $posisiKarakter = array_key_exists('position', $inputTervalidasi) && $inputTervalidasi['position'] !== null
+            ? (int) $inputTervalidasi['position']
             : null;
-        $startBeat = array_key_exists('start_beat', $validatedInput) && $validatedInput['start_beat'] !== null
-            ? (int) $validatedInput['start_beat']
+        $beatAwal = array_key_exists('start_beat', $inputTervalidasi) && $inputTervalidasi['start_beat'] !== null
+            ? (int) $inputTervalidasi['start_beat']
             : null;
-        $force = (bool) ($validatedInput['force'] ?? false);
+        $paksaTimpa = (bool) ($inputTervalidasi['force'] ?? false);
 
-        if ($position === null && $startBeat === null) {
+        if ($posisiKarakter === null && $beatAwal === null) {
             return response()->json([
                 'message' => 'Minimal satu koordinat (position atau start_beat) wajib diisi.',
                 'errors'  => ['position' => ['Minimal satu koordinat wajib diisi.']],
             ], 422);
         }
 
-        $lineLength = mb_strlen($line->content, 'UTF-8');
-        if ($position !== null && $position >= $lineLength) {
+        $panjangBaris = mb_strlen($line->content, 'UTF-8');
+        if ($posisiKarakter !== null && $posisiKarakter >= $panjangBaris) {
             return response()->json([
                 'message' => 'Posisi huruf melebihi panjang teks baris lirik.',
                 'errors'  => ['position' => ['Posisi huruf di luar panjang teks baris.']],
@@ -69,98 +69,98 @@ class ChordPlacementController extends Controller
         }
 
         // 2. Query Database
-        $result = DB::transaction(function () use ($song, $line, $validatedInput, $position, $startBeat, $force) {
-            Song::where('id', $song->id)->lockForUpdate()->first();
+        $hasilTransaksi = DB::transaction(function () use ($laguInduk, $line, $inputTervalidasi, $posisiKarakter, $beatAwal, $paksaTimpa) {
+            Song::where('id', $laguInduk->id)->lockForUpdate()->first();
 
-            $conflicts = [];
+            $petaKonflik = [];
 
-            if ($position !== null) {
-                $positionConflict = ChordPlacement::where('lyric_line_id', $line->id)
-                    ->where('position', $position)
+            if ($posisiKarakter !== null) {
+                $konflikPosisi = ChordPlacement::where('lyric_line_id', $line->id)
+                    ->where('position', $posisiKarakter)
                     ->with('chord')
                     ->first();
 
-                if ($positionConflict !== null) {
-                    $conflicts[$positionConflict->id] = $positionConflict;
+                if ($konflikPosisi !== null) {
+                    $petaKonflik[$konflikPosisi->id] = $konflikPosisi;
                 }
             }
 
-            if ($startBeat !== null) {
-                $beatConflict = ChordPlacement::where('start_beat', $startBeat)
-                    ->whereHas('lyricLine.section', function ($sectionQuery) use ($song) {
-                        $sectionQuery->where('song_id', $song->id);
+            if ($beatAwal !== null) {
+                $konflikBeat = ChordPlacement::where('start_beat', $beatAwal)
+                    ->whereHas('lyricLine.section', function ($querySection) use ($laguInduk) {
+                        $querySection->where('song_id', $laguInduk->id);
                     })
                     ->with('chord')
                     ->first();
 
-                if ($beatConflict !== null) {
-                    $conflicts[$beatConflict->id] = $beatConflict;
+                if ($konflikBeat !== null) {
+                    $petaKonflik[$konflikBeat->id] = $konflikBeat;
                 }
             }
 
-            $conflictList = array_values($conflicts);
+            $daftarKonflik = array_values($petaKonflik);
 
-            if ($conflictList !== [] && !$force) {
+            if ($daftarKonflik !== [] && !$paksaTimpa) {
                 return [
                     'status'    => 409,
-                    'conflicts' => $conflictList,
+                    'conflicts' => $daftarKonflik,
                 ];
             }
 
-            if ($conflictList !== [] && $force) {
-                foreach ($conflictList as $conflictingPlacement) {
-                    $conflictingPlacement->delete();
+            if ($daftarKonflik !== [] && $paksaTimpa) {
+                foreach ($daftarKonflik as $penempatanKonflik) {
+                    $penempatanKonflik->delete();
                 }
             }
 
-            $placement = ChordPlacement::create([
+            $penempatanBaru = ChordPlacement::create([
                 'lyric_line_id' => $line->id,
-                'chord_id'      => (int) $validatedInput['chord_id'],
-                'position'      => $position,
-                'start_beat'    => $startBeat,
+                'chord_id'      => (int) $inputTervalidasi['chord_id'],
+                'position'      => $posisiKarakter,
+                'start_beat'    => $beatAwal,
             ]);
-            $placement->load('chord');
+            $penempatanBaru->load('chord');
 
             return [
                 'status'    => 201,
-                'placement' => $placement,
+                'placement' => $penempatanBaru,
             ];
         });
 
         // 3. Response / Render View
-        if ($result['status'] === 409) {
-            $conflictList = $result['conflicts'];
+        if ($hasilTransaksi['status'] === 409) {
+            $daftarKonflik = $hasilTransaksi['conflicts'];
 
-            $conflictsPayload = [];
-            foreach ($conflictList as $item) {
-                $conflictsPayload[] = [
-                    'id'         => $item->id,
-                    'chord_id'   => $item->chord_id,
-                    'chord_name' => $item->chord ? $item->chord->name : '',
-                    'position'   => $item->position,
-                    'start_beat' => $item->start_beat,
+            $payloadKonflik = [];
+            foreach ($daftarKonflik as $itemKonflik) {
+                $payloadKonflik[] = [
+                    'id'         => $itemKonflik->id,
+                    'chord_id'   => $itemKonflik->chord_id,
+                    'chord_name' => $itemKonflik->chord ? $itemKonflik->chord->name : '',
+                    'position'   => $itemKonflik->position,
+                    'start_beat' => $itemKonflik->start_beat,
                 ];
             }
 
             return response()->json([
                 'message'   => 'Koordinat target sudah digunakan oleh chord lain.',
-                'conflict'  => $conflictsPayload[0],
-                'conflicts' => $conflictsPayload,
+                'conflict'  => $payloadKonflik[0],
+                'conflicts' => $payloadKonflik,
             ], 409);
         }
 
-        $placement = $result['placement'];
+        $penempatanBaru = $hasilTransaksi['placement'];
 
         return response()->json([
             'success'   => true,
             'message'   => 'Chord berhasil ditempatkan.',
             'placement' => [
-                'id'            => $placement->id,
-                'lyric_line_id' => $placement->lyric_line_id,
-                'chord_id'      => $placement->chord_id,
-                'chord_name'    => $placement->chord ? $placement->chord->name : '',
-                'position'      => $placement->position,
-                'start_beat'    => $placement->start_beat,
+                'id'            => $penempatanBaru->id,
+                'lyric_line_id' => $penempatanBaru->lyric_line_id,
+                'chord_id'      => $penempatanBaru->chord_id,
+                'chord_name'    => $penempatanBaru->chord ? $penempatanBaru->chord->name : '',
+                'position'      => $penempatanBaru->position,
+                'start_beat'    => $penempatanBaru->start_beat,
             ],
         ], 201);
     }
@@ -178,11 +178,11 @@ class ChordPlacementController extends Controller
     {
         // 1. Otorisasi & Validasi Input
         $placement->loadMissing('lyricLine.section.song');
-        $line = $placement->lyricLine;
-        $song = $line->section->song;
-        Gate::authorize('update', $song);
+        $barisInduk = $placement->lyricLine;
+        $laguInduk = $barisInduk->section->song;
+        Gate::authorize('update', $laguInduk);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'position'   => ['sometimes', 'required', 'integer', 'min:0'],
             'start_beat' => ['sometimes', 'required', 'integer', 'min:1'],
             'force'      => ['sometimes', 'boolean'],
@@ -193,20 +193,20 @@ class ChordPlacementController extends Controller
             'start_beat.min'     => 'Beat minimal 1.',
         ]);
 
-        $hasPosition = array_key_exists('position', $validatedInput);
-        $hasStartBeat = array_key_exists('start_beat', $validatedInput);
+        $adaPosisi = array_key_exists('position', $inputTervalidasi);
+        $adaBeatAwal = array_key_exists('start_beat', $inputTervalidasi);
 
-        if (!$hasPosition && !$hasStartBeat) {
+        if (!$adaPosisi && !$adaBeatAwal) {
             return response()->json([
                 'message' => 'Koordinat position atau start_beat wajib dikirim.',
                 'errors'  => ['position' => ['Koordinat target wajib diisi.']],
             ], 422);
         }
 
-        if ($hasPosition) {
-            $newPosition = (int) $validatedInput['position'];
-            $lineLength = mb_strlen($line->content, 'UTF-8');
-            if ($newPosition >= $lineLength) {
+        if ($adaPosisi) {
+            $posisiBaru = (int) $inputTervalidasi['position'];
+            $panjangBaris = mb_strlen($barisInduk->content, 'UTF-8');
+            if ($posisiBaru >= $panjangBaris) {
                 return response()->json([
                     'message' => 'Posisi huruf melebihi panjang teks baris lirik.',
                     'errors'  => ['position' => ['Posisi huruf di luar panjang teks baris.']],
@@ -214,62 +214,62 @@ class ChordPlacementController extends Controller
             }
         }
 
-        $force = (bool) ($validatedInput['force'] ?? false);
+        $paksaTimpa = (bool) ($inputTervalidasi['force'] ?? false);
 
         // 2. Query Database
-        $result = DB::transaction(function () use ($song, $line, $placement, $validatedInput, $hasPosition, $hasStartBeat, $force) {
-            Song::where('id', $song->id)->lockForUpdate()->first();
+        $hasilTransaksi = DB::transaction(function () use ($laguInduk, $barisInduk, $placement, $inputTervalidasi, $adaPosisi, $adaBeatAwal, $paksaTimpa) {
+            Song::where('id', $laguInduk->id)->lockForUpdate()->first();
 
-            $conflicts = [];
+            $petaKonflik = [];
 
-            if ($hasPosition) {
-                $newPosition = (int) $validatedInput['position'];
-                $positionConflict = ChordPlacement::where('lyric_line_id', $line->id)
-                    ->where('position', $newPosition)
+            if ($adaPosisi) {
+                $posisiBaru = (int) $inputTervalidasi['position'];
+                $konflikPosisi = ChordPlacement::where('lyric_line_id', $barisInduk->id)
+                    ->where('position', $posisiBaru)
                     ->where('id', '!=', $placement->id)
                     ->with('chord')
                     ->first();
 
-                if ($positionConflict !== null) {
-                    $conflicts[$positionConflict->id] = $positionConflict;
+                if ($konflikPosisi !== null) {
+                    $petaKonflik[$konflikPosisi->id] = $konflikPosisi;
                 }
             }
 
-            if ($hasStartBeat) {
-                $newStartBeat = (int) $validatedInput['start_beat'];
-                $beatConflict = ChordPlacement::where('start_beat', $newStartBeat)
+            if ($adaBeatAwal) {
+                $beatAwalBaru = (int) $inputTervalidasi['start_beat'];
+                $konflikBeat = ChordPlacement::where('start_beat', $beatAwalBaru)
                     ->where('id', '!=', $placement->id)
-                    ->whereHas('lyricLine.section', function ($sectionQuery) use ($song) {
-                        $sectionQuery->where('song_id', $song->id);
+                    ->whereHas('lyricLine.section', function ($querySection) use ($laguInduk) {
+                        $querySection->where('song_id', $laguInduk->id);
                     })
                     ->with('chord')
                     ->first();
 
-                if ($beatConflict !== null) {
-                    $conflicts[$beatConflict->id] = $beatConflict;
+                if ($konflikBeat !== null) {
+                    $petaKonflik[$konflikBeat->id] = $konflikBeat;
                 }
             }
 
-            $conflictList = array_values($conflicts);
+            $daftarKonflik = array_values($petaKonflik);
 
-            if ($conflictList !== [] && !$force) {
+            if ($daftarKonflik !== [] && !$paksaTimpa) {
                 return [
                     'status'    => 409,
-                    'conflicts' => $conflictList,
+                    'conflicts' => $daftarKonflik,
                 ];
             }
 
-            if ($conflictList !== [] && $force) {
-                foreach ($conflictList as $conflictingPlacement) {
-                    $conflictingPlacement->delete();
+            if ($daftarKonflik !== [] && $paksaTimpa) {
+                foreach ($daftarKonflik as $penempatanKonflik) {
+                    $penempatanKonflik->delete();
                 }
             }
 
-            if ($hasPosition) {
-                $placement->position = (int) $validatedInput['position'];
+            if ($adaPosisi) {
+                $placement->position = (int) $inputTervalidasi['position'];
             }
-            if ($hasStartBeat) {
-                $placement->start_beat = (int) $validatedInput['start_beat'];
+            if ($adaBeatAwal) {
+                $placement->start_beat = (int) $inputTervalidasi['start_beat'];
             }
             $placement->save();
             $placement->load('chord');
@@ -281,39 +281,39 @@ class ChordPlacementController extends Controller
         });
 
         // 3. Response / Render View
-        if ($result['status'] === 409) {
-            $conflictList = $result['conflicts'];
+        if ($hasilTransaksi['status'] === 409) {
+            $daftarKonflik = $hasilTransaksi['conflicts'];
 
-            $conflictsPayload = [];
-            foreach ($conflictList as $item) {
-                $conflictsPayload[] = [
-                    'id'         => $item->id,
-                    'chord_id'   => $item->chord_id,
-                    'chord_name' => $item->chord ? $item->chord->name : '',
-                    'position'   => $item->position,
-                    'start_beat' => $item->start_beat,
+            $payloadKonflik = [];
+            foreach ($daftarKonflik as $itemKonflik) {
+                $payloadKonflik[] = [
+                    'id'         => $itemKonflik->id,
+                    'chord_id'   => $itemKonflik->chord_id,
+                    'chord_name' => $itemKonflik->chord ? $itemKonflik->chord->name : '',
+                    'position'   => $itemKonflik->position,
+                    'start_beat' => $itemKonflik->start_beat,
                 ];
             }
 
             return response()->json([
                 'message'   => 'Koordinat target sudah digunakan oleh chord lain.',
-                'conflict'  => $conflictsPayload[0],
-                'conflicts' => $conflictsPayload,
+                'conflict'  => $payloadKonflik[0],
+                'conflicts' => $payloadKonflik,
             ], 409);
         }
 
-        $updated = $result['placement'];
+        $penempatanDiperbarui = $hasilTransaksi['placement'];
 
         return response()->json([
             'success'   => true,
             'message'   => 'Posisi chord berhasil diperbarui.',
             'placement' => [
-                'id'            => $updated->id,
-                'lyric_line_id' => $updated->lyric_line_id,
-                'chord_id'      => $updated->chord_id,
-                'chord_name'    => $updated->chord ? $updated->chord->name : '',
-                'position'      => $updated->position,
-                'start_beat'    => $updated->start_beat,
+                'id'            => $penempatanDiperbarui->id,
+                'lyric_line_id' => $penempatanDiperbarui->lyric_line_id,
+                'chord_id'      => $penempatanDiperbarui->chord_id,
+                'chord_name'    => $penempatanDiperbarui->chord ? $penempatanDiperbarui->chord->name : '',
+                'position'      => $penempatanDiperbarui->position,
+                'start_beat'    => $penempatanDiperbarui->start_beat,
             ],
         ]);
     }
@@ -331,7 +331,7 @@ class ChordPlacementController extends Controller
         $placement->loadMissing('lyricLine.section.song');
         Gate::authorize('update', $placement->lyricLine->section->song);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'coordinate' => ['required', 'in:position,start_beat'],
         ], [
             'coordinate.required' => 'Koordinat yang dilepas wajib ditentukan.',
@@ -339,8 +339,8 @@ class ChordPlacementController extends Controller
         ]);
 
         // 2. Query Database
-        $coordinate = $validatedInput['coordinate'];
-        $placement->{$coordinate} = null;
+        $koordinatDilepas = $inputTervalidasi['coordinate'];
+        $placement->{$koordinatDilepas} = null;
         $placement->save();
         $placement->load('chord');
 

@@ -42,71 +42,71 @@ class PronunciationGenerator
      * - SongTimelineController::show (GET /songs/{song}/timeline?transpose=N)
      * - Pengujian unit PronunciationGeneratorTest & MusicServicesTest
      *
-     * @param string $chordName Nama chord (mis. 'A', 'F#m7', 'G/Bb')
+     * @param string $namaChord Nama chord (mis. 'A', 'F#m7', 'G/Bb')
      * @return string Kalimat pengucapan chord
      */
-    public function generate(string $chordName): string
+    public function generate(string $namaChord): string
     {
-        $trimmed = trim($chordName);
-        if ($trimmed === '') {
+        $teksBersih = trim($namaChord);
+        if ($teksBersih === '') {
             return '';
         }
 
-        $resolvedConfig = $this->loadConfig();
+        $configAktif = $this->loadConfig();
 
         // 1. Cek pemisahan slash bass chord (contoh: 'C#/D', 'G/Bb', 'F#m7/C#')
         // Catatan: '6/9' bukan slash bass chord karena setelah '/' berupa angka, bukan nada [A-G]
-        $mainChord = $trimmed;
-        $bassPart = null;
+        $chordUtama = $teksBersih;
+        $bagianBas = null;
 
-        if (preg_match('/^(.*?)\/([A-G][#b♯♭]?)$/u', $trimmed, $slashMatches)) {
-            $mainChord = $slashMatches[1];
-            $bassPart = $slashMatches[2];
+        if (preg_match('/^(.*?)\/([A-G][#b♯♭]?)$/u', $teksBersih, $cocokGarisMiring)) {
+            $chordUtama = $cocokGarisMiring[1];
+            $bagianBas = $cocokGarisMiring[2];
         }
 
-        $tokens = [];
+        $daftarToken = [];
 
         // 2. Parse nada akar (root note) dan aksidental pada main chord
-        if (preg_match('/^([A-G])([#b♯♭]?)(.*)$/u', $mainChord, $rootMatches)) {
-            $rootLetter = $rootMatches[1];
-            $rootAccidental = $rootMatches[2];
-            $suffix = $rootMatches[3];
+        if (preg_match('/^([A-G])([#b♯♭]?)(.*)$/u', $chordUtama, $cocokNadaDasar)) {
+            $hurufNadaDasar = $cocokNadaDasar[1];
+            $aksidentalNadaDasar = $cocokNadaDasar[2];
+            $akhiranChord = $cocokNadaDasar[3];
 
-            $tokens[] = $this->buildNoteToken($rootLetter, $rootAccidental, $resolvedConfig);
+            $daftarToken[] = $this->buildNoteToken($hurufNadaDasar, $aksidentalNadaDasar, $configAktif);
 
             // 3. Parse bagian suffix (kualitas, ekstensi, alterasi, angka)
-            if (trim($suffix) !== '') {
-                $suffixTokens = $this->tokenizeSuffix($suffix, $resolvedConfig);
-                foreach ($suffixTokens as $token) {
-                    $tokens[] = $token;
+            if (trim($akhiranChord) !== '') {
+                $daftarTokenAkhiran = $this->tokenizeSuffix($akhiranChord, $configAktif);
+                foreach ($daftarTokenAkhiran as $token) {
+                    $daftarToken[] = $token;
                 }
             }
         } else {
             // Jika format tidak diawali nada A-G standar, tokenisasi langsung sebagai suffix
-            $tokens = $this->tokenizeSuffix($mainChord, $resolvedConfig);
+            $daftarToken = $this->tokenizeSuffix($chordUtama, $configAktif);
         }
 
         // 4. Parse bagian bass note jika ada slash chord
-        if ($bassPart !== null) {
-            $slashWord = isset($resolvedConfig['slash']) && is_string($resolvedConfig['slash'])
-                ? trim($resolvedConfig['slash'])
+        if ($bagianBas !== null) {
+            $kataGarisMiring = isset($configAktif['slash']) && is_string($configAktif['slash'])
+                ? trim($configAktif['slash'])
                 : '';
 
-            if ($slashWord !== '') {
-                $tokens[] = $slashWord;
+            if ($kataGarisMiring !== '') {
+                $daftarToken[] = $kataGarisMiring;
             }
 
-            if (preg_match('/^([A-G])([#b♯♭]?)$/u', $bassPart, $bassMatches)) {
-                $bassLetter = $bassMatches[1];
-                $bassAccidental = $bassMatches[2];
+            if (preg_match('/^([A-G])([#b♯♭]?)$/u', $bagianBas, $cocokBas)) {
+                $hurufBas = $cocokBas[1];
+                $aksidentalBas = $cocokBas[2];
 
-                $tokens[] = $this->buildNoteToken($bassLetter, $bassAccidental, $resolvedConfig);
+                $daftarToken[] = $this->buildNoteToken($hurufBas, $aksidentalBas, $configAktif);
             } else {
-                $tokens[] = $bassPart;
+                $daftarToken[] = $bagianBas;
             }
         }
 
-        return trim(preg_replace('/\s+/u', ' ', implode(' ', $tokens)) ?? '');
+        return trim(preg_replace('/\s+/u', ' ', implode(' ', $daftarToken)) ?? '');
     }
 
     /**
@@ -117,43 +117,43 @@ class PronunciationGenerator
      * - GenerateChordAudio::formatTextForTts
      * - Pengujian unit PronunciationGeneratorTest
      *
-     * @param string $pronunciationText Teks pengucapan yang tersimpan di database
+     * @param string $teksPelafalan Teks pengucapan yang tersimpan di database
      * @return string Teks yang siap dikirim ke edge-tts
      */
-    public function applyTtsRespelling(string $pronunciationText): string
+    public function applyTtsRespelling(string $teksPelafalan): string
     {
-        $trimmedText = trim($pronunciationText);
-        if ($trimmedText === '') {
+        $teksPelafalanBersih = trim($teksPelafalan);
+        if ($teksPelafalanBersih === '') {
             return '';
         }
 
-        $resolvedConfig = $this->loadConfig();
-        $isEnabled = (bool) ($resolvedConfig['tts_respelling_enabled'] ?? false);
-        $respellingMap = $resolvedConfig['tts_respelling'] ?? [];
+        $configAktif = $this->loadConfig();
+        $apakahAktif = (bool) ($configAktif['tts_respelling_enabled'] ?? false);
+        $petaEjaanUlang = $configAktif['tts_respelling'] ?? [];
 
-        if (!$isEnabled || !is_array($respellingMap) || count($respellingMap) === 0) {
-            return $trimmedText;
+        if (!$apakahAktif || !is_array($petaEjaanUlang) || count($petaEjaanUlang) === 0) {
+            return $teksPelafalanBersih;
         }
 
         // Urutkan kata kunci dari yang terpanjang lebih dulu agar tidak saling menimpa
-        uksort($respellingMap, function (string $a, string $b): int {
-            return mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8');
+        uksort($petaEjaanUlang, function (string $kataA, string $kataB): int {
+            return mb_strlen($kataB, 'UTF-8') <=> mb_strlen($kataA, 'UTF-8');
         });
 
-        $resultText = $trimmedText;
-        foreach ($respellingMap as $sourceWord => $replacementWord) {
-            if (!is_string($sourceWord) || !is_string($replacementWord) || $sourceWord === '') {
+        $teksHasil = $teksPelafalanBersih;
+        foreach ($petaEjaanUlang as $kataAsal => $kataPengganti) {
+            if (!is_string($kataAsal) || !is_string($kataPengganti) || $kataAsal === '') {
                 continue;
             }
 
-            $pattern = '/(?<!\p{L})' . preg_quote($sourceWord, '/') . '(?!\p{L})/iu';
-            $replaced = preg_replace($pattern, $replacementWord, $resultText);
-            if ($replaced !== null) {
-                $resultText = $replaced;
+            $polaRegex = '/(?<!\p{L})' . preg_quote($kataAsal, '/') . '(?!\p{L})/iu';
+            $hasilGanti = preg_replace($polaRegex, $kataPengganti, $teksHasil);
+            if ($hasilGanti !== null) {
+                $teksHasil = $hasilGanti;
             }
         }
 
-        return trim(preg_replace('/\s+/u', ' ', $resultText) ?? '');
+        return trim(preg_replace('/\s+/u', ' ', $teksHasil) ?? '');
     }
 
     /**
@@ -163,45 +163,45 @@ class PronunciationGenerator
      * Fungsi ini digunakan pada:
      * - PronunciationGenerator::generate
      *
-     * @param string $noteLetter Huruf nada alami (A-G)
-     * @param string $accidental Simbol aksidental ('', '#', '♯', 'b', '♭')
-     * @param array<string, mixed> $resolvedConfig Konfigurasi terpadu
+     * @param string $hurufNada Huruf nada alami (A-G)
+     * @param string $tandaAksidental Simbol aksidental ('', '#', '♯', 'b', '♭')
+     * @param array<string, mixed> $configAktif Konfigurasi terpadu
      * @return string Token nama nada tunggal
      */
-    private function buildNoteToken(string $noteLetter, string $accidental, array $resolvedConfig): string
+    private function buildNoteToken(string $hurufNada, string $tandaAksidental, array $configAktif): string
     {
-        $notesMap = isset($resolvedConfig['notes']) && is_array($resolvedConfig['notes'])
-            ? $resolvedConfig['notes']
+        $petaNada = isset($configAktif['notes']) && is_array($configAktif['notes'])
+            ? $configAktif['notes']
             : [];
-        $accidentalsMap = isset($resolvedConfig['accidentals']) && is_array($resolvedConfig['accidentals'])
-            ? $resolvedConfig['accidentals']
+        $petaAksidental = isset($configAktif['accidentals']) && is_array($configAktif['accidentals'])
+            ? $configAktif['accidentals']
             : [];
-        $spacedNotes = isset($resolvedConfig['spaced_accidental_notes']) && is_array($resolvedConfig['spaced_accidental_notes'])
-            ? $resolvedConfig['spaced_accidental_notes']
+        $daftarNadaSpasi = isset($configAktif['spaced_accidental_notes']) && is_array($configAktif['spaced_accidental_notes'])
+            ? $configAktif['spaced_accidental_notes']
             : [];
-        $useIrregularFlats = (bool) ($resolvedConfig['use_irregular_flats'] ?? false);
-        $irregularFlats = isset($resolvedConfig['irregular_flats']) && is_array($resolvedConfig['irregular_flats'])
-            ? $resolvedConfig['irregular_flats']
+        $pakaiMolKhusus = (bool) ($configAktif['use_irregular_flats'] ?? false);
+        $daftarMolKhusus = isset($configAktif['irregular_flats']) && is_array($configAktif['irregular_flats'])
+            ? $configAktif['irregular_flats']
             : [];
 
-        $spokenNote = $notesMap[$noteLetter] ?? $noteLetter;
+        $nadaTerucap = $petaNada[$hurufNada] ?? $hurufNada;
 
-        if ($accidental === '') {
-            return $spokenNote;
+        if ($tandaAksidental === '') {
+            return $nadaTerucap;
         }
 
-        $isFlatAccidental = ($accidental === 'b' || $accidental === '♭');
-        if ($isFlatAccidental && $useIrregularFlats && isset($irregularFlats[$noteLetter])) {
-            return (string) $irregularFlats[$noteLetter];
+        $apakahAksidentalMol = ($tandaAksidental === 'b' || $tandaAksidental === '♭');
+        if ($apakahAksidentalMol && $pakaiMolKhusus && isset($daftarMolKhusus[$hurufNada])) {
+            return (string) $daftarMolKhusus[$hurufNada];
         }
 
-        $accidentalSuffix = $accidentalsMap[$accidental] ?? $accidental;
+        $akhiranAksidental = $petaAksidental[$tandaAksidental] ?? $tandaAksidental;
 
-        if (in_array($noteLetter, $spacedNotes, true)) {
-            return $spokenNote . ' ' . $accidentalSuffix;
+        if (in_array($hurufNada, $daftarNadaSpasi, true)) {
+            return $nadaTerucap . ' ' . $akhiranAksidental;
         }
 
-        return $spokenNote . $accidentalSuffix;
+        return $nadaTerucap . $akhiranAksidental;
     }
 
     /**
@@ -211,126 +211,126 @@ class PronunciationGenerator
      * Fungsi ini digunakan pada:
      * - PronunciationGenerator::generate
      *
-     * @param string $suffix Bagian setelah nada akar dan aksidental akar
-     * @param array<string, mixed> $resolvedConfig Konfigurasi terpadu
+     * @param string $akhiranChord Bagian setelah nada akar dan aksidental akar
+     * @param array<string, mixed> $configAktif Konfigurasi terpadu
      * @return array<int, string>
      */
-    private function tokenizeSuffix(string $suffix, array $resolvedConfig): array
+    private function tokenizeSuffix(string $akhiranChord, array $configAktif): array
     {
         // Bersihkan tanda kurung pengelompokan menjadi spasi
-        $cleanSuffix = trim(str_replace(['(', ')', '[', ']'], ' ', $suffix));
+        $akhiranBersih = trim(str_replace(['(', ')', '[', ']'], ' ', $akhiranChord));
 
-        $splitNumbersMap = $this->getSortedSplitNumbersMap($resolvedConfig);
-        $multiCharSymbols = $this->getSortedSymbolsByLength($resolvedConfig, true);
-        $singleCharSymbols = $this->getSortedSymbolsByLength($resolvedConfig, false);
-        $suffixAccidentals = $this->getActiveSuffixAccidentals($resolvedConfig);
+        $petaAngkaTerpisah = $this->getSortedSplitNumbersMap($configAktif);
+        $simbolMultiKarakter = $this->getSortedSymbolsByLength($configAktif, true);
+        $simbolSatuKarakter = $this->getSortedSymbolsByLength($configAktif, false);
+        $aksidentalAkhiran = $this->getActiveSuffixAccidentals($configAktif);
 
-        $tokens = [];
-        $cursor = 0;
-        $length = mb_strlen($cleanSuffix, 'UTF-8');
-        $previousTokenWasDigit = false;
+        $daftarToken = [];
+        $posisiKursor = 0;
+        $panjangAkhiran = mb_strlen($akhiranBersih, 'UTF-8');
+        $apakahTokenSebelumnyaAngka = false;
 
-        while ($cursor < $length) {
-            $char = mb_substr($cleanSuffix, $cursor, 1, 'UTF-8');
+        while ($posisiKursor < $panjangAkhiran) {
+            $karakter = mb_substr($akhiranBersih, $posisiKursor, 1, 'UTF-8');
 
-            // Lewati spasi tanpa mengubah status previousTokenWasDigit (untuk kasus seperti C7(-5))
-            if ($char === ' ') {
-                $cursor++;
+            // Lewati spasi tanpa mengubah status apakahTokenSebelumnyaAngka (untuk kasus seperti C7(-5))
+            if ($karakter === ' ') {
+                $posisiKursor++;
                 continue;
             }
 
             // 1. Cek angka majemuk khusus seperti '6/9' dan '69'
-            $matchedSplitNumber = false;
-            foreach ($splitNumbersMap as $pattern => $numberParts) {
-                $patternStr = (string) $pattern;
-                $patternLength = mb_strlen($patternStr, 'UTF-8');
-                if (mb_substr($cleanSuffix, $cursor, $patternLength, 'UTF-8') === $patternStr) {
-                    foreach ($numberParts as $numberPart) {
-                        $numberTokens = $this->formatNumberTokens((string) $numberPart, $resolvedConfig);
-                        foreach ($numberTokens as $numberToken) {
-                            $tokens[] = $numberToken;
+            $cocokAngkaTerpisah = false;
+            foreach ($petaAngkaTerpisah as $polaRegex => $daftarBagianAngka) {
+                $teksPola = (string) $polaRegex;
+                $panjangPola = mb_strlen($teksPola, 'UTF-8');
+                if (mb_substr($akhiranBersih, $posisiKursor, $panjangPola, 'UTF-8') === $teksPola) {
+                    foreach ($daftarBagianAngka as $itemBagianAngka) {
+                        $daftarTokenAngka = $this->formatNumberTokens((string) $itemBagianAngka, $configAktif);
+                        foreach ($daftarTokenAngka as $tokenAngka) {
+                            $daftarToken[] = $tokenAngka;
                         }
                     }
-                    $cursor += $patternLength;
-                    $previousTokenWasDigit = true;
-                    $matchedSplitNumber = true;
+                    $posisiKursor += $panjangPola;
+                    $apakahTokenSebelumnyaAngka = true;
+                    $cocokAngkaTerpisah = true;
                     break;
                 }
             }
 
-            if ($matchedSplitNumber) {
+            if ($cocokAngkaTerpisah) {
                 continue;
             }
 
             // 2. Greedy longest-match untuk simbol multi-karakter (mis. half-dim, major, minor, omit, maj, min, sus)
-            $matchedMultiSymbol = false;
-            foreach ($multiCharSymbols as $symbol => $spokenWord) {
-                $symbolLength = mb_strlen($symbol, 'UTF-8');
-                if (mb_substr($cleanSuffix, $cursor, $symbolLength, 'UTF-8') === $symbol) {
-                    $tokens[] = $spokenWord;
-                    $cursor += $symbolLength;
-                    $previousTokenWasDigit = false;
-                    $matchedMultiSymbol = true;
+            $cocokSimbolMulti = false;
+            foreach ($simbolMultiKarakter as $simbol => $kataUcap) {
+                $panjangSimbol = mb_strlen($simbol, 'UTF-8');
+                if (mb_substr($akhiranBersih, $posisiKursor, $panjangSimbol, 'UTF-8') === $simbol) {
+                    $daftarToken[] = $kataUcap;
+                    $posisiKursor += $panjangSimbol;
+                    $apakahTokenSebelumnyaAngka = false;
+                    $cocokSimbolMulti = true;
                     break;
                 }
             }
 
-            if ($matchedMultiSymbol) {
+            if ($cocokSimbolMulti) {
                 continue;
             }
 
             // 3. Aturan khusus tanda minus '-': langsung setelah angka berarti flat (mol), selain itu minor
-            if ($char === '-' && $previousTokenWasDigit) {
-                $flatWord = $suffixAccidentals['b'] ?? $suffixAccidentals['♭'] ?? '-';
-                $tokens[] = $flatWord;
-                $cursor++;
-                $previousTokenWasDigit = false;
+            if ($karakter === '-' && $apakahTokenSebelumnyaAngka) {
+                $kataMol = $aksidentalAkhiran['b'] ?? $aksidentalAkhiran['♭'] ?? '-';
+                $daftarToken[] = $kataMol;
+                $posisiKursor++;
+                $apakahTokenSebelumnyaAngka = false;
                 continue;
             }
 
             // 4. Aksidental di dalam suffix ('#', '♯', 'b', '♭') memakai peta suffix_accidentals
-            if (isset($suffixAccidentals[$char])) {
-                $tokens[] = $suffixAccidentals[$char];
-                $cursor++;
-                $previousTokenWasDigit = false;
+            if (isset($aksidentalAkhiran[$karakter])) {
+                $daftarToken[] = $aksidentalAkhiran[$karakter];
+                $posisiKursor++;
+                $apakahTokenSebelumnyaAngka = false;
                 continue;
             }
 
             // 5. Simbol satu karakter (mis. 'M', 'Δ', 'm', '-', 'o', '°', 'ø', '+')
-            if (isset($singleCharSymbols[$char])) {
-                $tokens[] = $singleCharSymbols[$char];
-                $cursor++;
-                $previousTokenWasDigit = false;
+            if (isset($simbolSatuKarakter[$karakter])) {
+                $daftarToken[] = $simbolSatuKarakter[$karakter];
+                $posisiKursor++;
+                $apakahTokenSebelumnyaAngka = false;
                 continue;
             }
 
             // 6. Rangkaian digit angka (ekstensi seperti 2, 4, 5, 6, 7, 9, 11, 13)
-            if (ctype_digit($char)) {
-                $digitRun = '';
-                while ($cursor < $length) {
-                    $nextChar = mb_substr($cleanSuffix, $cursor, 1, 'UTF-8');
-                    if (!ctype_digit($nextChar)) {
+            if (ctype_digit($karakter)) {
+                $deretAngka = '';
+                while ($posisiKursor < $panjangAkhiran) {
+                    $karakterBerikutnya = mb_substr($akhiranBersih, $posisiKursor, 1, 'UTF-8');
+                    if (!ctype_digit($karakterBerikutnya)) {
                         break;
                     }
-                    $digitRun .= $nextChar;
-                    $cursor++;
+                    $deretAngka .= $karakterBerikutnya;
+                    $posisiKursor++;
                 }
 
-                $numberTokens = $this->formatNumberTokens($digitRun, $resolvedConfig);
-                foreach ($numberTokens as $numberToken) {
-                    $tokens[] = $numberToken;
+                $daftarTokenAngka = $this->formatNumberTokens($deretAngka, $configAktif);
+                foreach ($daftarTokenAngka as $tokenAngka) {
+                    $daftarToken[] = $tokenAngka;
                 }
-                $previousTokenWasDigit = true;
+                $apakahTokenSebelumnyaAngka = true;
                 continue;
             }
 
             // 7. Karakter tidak dikenal dipertahankan sebagai token sendiri
-            $tokens[] = $char;
-            $cursor++;
-            $previousTokenWasDigit = false;
+            $daftarToken[] = $karakter;
+            $posisiKursor++;
+            $apakahTokenSebelumnyaAngka = false;
         }
 
-        return $tokens;
+        return $daftarToken;
     }
 
     /**
@@ -340,37 +340,37 @@ class PronunciationGenerator
      * Fungsi ini digunakan pada:
      * - PronunciationGenerator::tokenizeSuffix
      *
-     * @param string $digitRun Rangkaian karakter angka (mis. '7', '11', '13', '25')
-     * @param array<string, mixed> $resolvedConfig Konfigurasi terpadu
+     * @param string $deretAngka Rangkaian karakter angka (mis. '7', '11', '13', '25')
+     * @param array<string, mixed> $configAktif Konfigurasi terpadu
      * @return array<int, string>
      */
-    private function formatNumberTokens(string $digitRun, array $resolvedConfig): array
+    private function formatNumberTokens(string $deretAngka, array $configAktif): array
     {
-        $numbersAsWords = (bool) ($resolvedConfig['numbers_as_words'] ?? true);
-        if (!$numbersAsWords) {
-            return [$digitRun];
+        $apakahAngkaSebagaiKata = (bool) ($configAktif['numbers_as_words'] ?? true);
+        if (!$apakahAngkaSebagaiKata) {
+            return [$deretAngka];
         }
 
-        $numbersMap = isset($resolvedConfig['numbers']) && is_array($resolvedConfig['numbers'])
-            ? $resolvedConfig['numbers']
+        $petaAngka = isset($configAktif['numbers']) && is_array($configAktif['numbers'])
+            ? $configAktif['numbers']
             : [];
 
         // Prioritaskan kecocokan angka penuh (mis. '11' -> 'sebelas', '13' -> 'tiga belas')
-        if (isset($numbersMap[$digitRun])) {
-            return [(string) $numbersMap[$digitRun]];
+        if (isset($petaAngka[$deretAngka])) {
+            return [(string) $petaAngka[$deretAngka]];
         }
 
         // Fallback per digit untuk angka multi-digit yang belum ada di tabel
-        $digitTokens = [];
-        $digitLength = strlen($digitRun);
-        for ($index = 0; $index < $digitLength; $index++) {
-            $singleDigit = $digitRun[$index];
-            $digitTokens[] = isset($numbersMap[$singleDigit])
-                ? (string) $numbersMap[$singleDigit]
-                : $singleDigit;
+        $daftarTokenDigit = [];
+        $panjangDeretAngka = strlen($deretAngka);
+        for ($indeks = 0; $indeks < $panjangDeretAngka; $indeks++) {
+            $angkaTunggal = $deretAngka[$indeks];
+            $daftarTokenDigit[] = isset($petaAngka[$angkaTunggal])
+                ? (string) $petaAngka[$angkaTunggal]
+                : $angkaTunggal;
         }
 
-        return $digitTokens;
+        return $daftarTokenDigit;
     }
 
     /**
@@ -379,28 +379,28 @@ class PronunciationGenerator
      * Fungsi ini digunakan pada:
      * - PronunciationGenerator::tokenizeSuffix
      *
-     * @param array<string, mixed> $resolvedConfig
+     * @param array<string, mixed> $configAktif
      * @return array<int|string, array<int, string>>
      */
-    private function getSortedSplitNumbersMap(array $resolvedConfig): array
+    private function getSortedSplitNumbersMap(array $configAktif): array
     {
-        $rawMap = isset($resolvedConfig['split_numbers']) && is_array($resolvedConfig['split_numbers'])
-            ? $resolvedConfig['split_numbers']
+        $petaMentah = isset($configAktif['split_numbers']) && is_array($configAktif['split_numbers'])
+            ? $configAktif['split_numbers']
             : [];
 
-        $filteredMap = [];
-        foreach ($rawMap as $key => $parts) {
-            $keyStr = (string) $key;
-            if ($keyStr !== '' && is_array($parts)) {
-                $filteredMap[$keyStr] = $parts;
+        $petaTersaring = [];
+        foreach ($petaMentah as $kunci => $daftarBagian) {
+            $teksKunci = (string) $kunci;
+            if ($teksKunci !== '' && is_array($daftarBagian)) {
+                $petaTersaring[$teksKunci] = $daftarBagian;
             }
         }
 
-        uksort($filteredMap, function (int|string $a, int|string $b): int {
-            return mb_strlen((string) $b, 'UTF-8') <=> mb_strlen((string) $a, 'UTF-8');
+        uksort($petaTersaring, function (int|string $kataA, int|string $kataB): int {
+            return mb_strlen((string) $kataB, 'UTF-8') <=> mb_strlen((string) $kataA, 'UTF-8');
         });
 
-        return $filteredMap;
+        return $petaTersaring;
     }
 
     /**
@@ -409,33 +409,33 @@ class PronunciationGenerator
      * Fungsi ini digunakan pada:
      * - PronunciationGenerator::tokenizeSuffix
      *
-     * @param array<string, mixed> $resolvedConfig
-     * @param bool $multiCharOnly True untuk panjang >= 2, false untuk panjang === 1
+     * @param array<string, mixed> $configAktif
+     * @param bool $hanyaMultiKarakter True untuk panjang >= 2, false untuk panjang === 1
      * @return array<string, string>
      */
-    private function getSortedSymbolsByLength(array $resolvedConfig, bool $multiCharOnly): array
+    private function getSortedSymbolsByLength(array $configAktif, bool $hanyaMultiKarakter): array
     {
-        $symbols = isset($resolvedConfig['symbols']) && is_array($resolvedConfig['symbols'])
-            ? $resolvedConfig['symbols']
+        $daftarSimbol = isset($configAktif['symbols']) && is_array($configAktif['symbols'])
+            ? $configAktif['symbols']
             : [];
 
-        $filtered = [];
-        foreach ($symbols as $symbol => $spokenWord) {
-            $symbolKey = (string) $symbol;
-            $symbolLen = mb_strlen($symbolKey, 'UTF-8');
+        $petaTersaring = [];
+        foreach ($daftarSimbol as $simbol => $kataUcap) {
+            $kunciSimbol = (string) $simbol;
+            $panjangKunciSimbol = mb_strlen($kunciSimbol, 'UTF-8');
 
-            if ($multiCharOnly && $symbolLen >= 2) {
-                $filtered[$symbolKey] = (string) $spokenWord;
-            } elseif (!$multiCharOnly && $symbolLen === 1) {
-                $filtered[$symbolKey] = (string) $spokenWord;
+            if ($hanyaMultiKarakter && $panjangKunciSimbol >= 2) {
+                $petaTersaring[$kunciSimbol] = (string) $kataUcap;
+            } elseif (!$hanyaMultiKarakter && $panjangKunciSimbol === 1) {
+                $petaTersaring[$kunciSimbol] = (string) $kataUcap;
             }
         }
 
-        uksort($filtered, function (string $a, string $b): int {
-            return mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8');
+        uksort($petaTersaring, function (string $kataA, string $kataB): int {
+            return mb_strlen($kataB, 'UTF-8') <=> mb_strlen($kataA, 'UTF-8');
         });
 
-        return $filtered;
+        return $petaTersaring;
     }
 
     /**
@@ -444,20 +444,20 @@ class PronunciationGenerator
      * Fungsi ini digunakan pada:
      * - PronunciationGenerator::tokenizeSuffix
      *
-     * @param array<string, mixed> $resolvedConfig
+     * @param array<string, mixed> $configAktif
      * @return array<string, string>
      */
-    private function getActiveSuffixAccidentals(array $resolvedConfig): array
+    private function getActiveSuffixAccidentals(array $configAktif): array
     {
-        $stylesMap = isset($resolvedConfig['suffix_accidentals']) && is_array($resolvedConfig['suffix_accidentals'])
-            ? $resolvedConfig['suffix_accidentals']
+        $petaGaya = isset($configAktif['suffix_accidentals']) && is_array($configAktif['suffix_accidentals'])
+            ? $configAktif['suffix_accidentals']
             : [];
-        $selectedStyle = isset($resolvedConfig['suffix_accidental_style']) && is_string($resolvedConfig['suffix_accidental_style'])
-            ? $resolvedConfig['suffix_accidental_style']
+        $gayaTerpilih = isset($configAktif['suffix_accidental_style']) && is_string($configAktif['suffix_accidental_style'])
+            ? $configAktif['suffix_accidental_style']
             : 'indonesian';
 
-        if (isset($stylesMap[$selectedStyle]) && is_array($stylesMap[$selectedStyle])) {
-            return $stylesMap[$selectedStyle];
+        if (isset($petaGaya[$gayaTerpilih]) && is_array($petaGaya[$gayaTerpilih])) {
+            return $petaGaya[$gayaTerpilih];
         }
 
         return [];
@@ -475,32 +475,32 @@ class PronunciationGenerator
      */
     private function loadConfig(): array
     {
-        $baseConfig = [];
+        $configDasar = [];
 
         if (function_exists('config')) {
             try {
-                $appConfig = config('pronunciation');
-                if (is_array($appConfig)) {
-                    $baseConfig = $appConfig;
+                $configAplikasi = config('pronunciation');
+                if (is_array($configAplikasi)) {
+                    $configDasar = $configAplikasi;
                 }
             } catch (\Throwable) {
                 // Abaikan jika kontainer config Laravel belum diboot
             }
         }
 
-        if ($baseConfig === []) {
-            $configFile = __DIR__ . '/../../config/pronunciation.php';
-            if (file_exists($configFile)) {
-                /** @var array<string, mixed> $fileRules */
-                $fileRules = require $configFile;
-                $baseConfig = $fileRules;
+        if ($configDasar === []) {
+            $pathConfig = __DIR__ . '/../../config/pronunciation.php';
+            if (file_exists($pathConfig)) {
+                /** @var array<string, mixed> $aturanBerkas */
+                $aturanBerkas = require $pathConfig;
+                $configDasar = $aturanBerkas;
             }
         }
 
         if ($this->config !== null) {
-            return array_merge($baseConfig, $this->config);
+            return array_merge($configDasar, $this->config);
         }
 
-        return $baseConfig;
+        return $configDasar;
     }
 }

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Hash;
  *   [Lirik "Judul Lagu Berikutnya"]
  *   ...
  *
- * - Blok lirik dipasangkan dengan daftar $songs BERDASARKAN URUTAN (blok ke-1 = lagu ke-1, dst).
+ * - Blok lirik dipasangkan dengan daftar $daftarLagu BERDASARKAN URUTAN (blok ke-1 = lagu ke-1, dst).
  *   Kalau judul di header berbeda dengan judul di daftar, muncul peringatan (tetap diproses).
  * - Baris kosong diabaikan, CRLF/BOM/kurung tutup yang hilang (mis. "[Verse 1") ditangani.
  * - Section berulang tulis lengkap tiap kali muncul.
@@ -30,25 +30,25 @@ class ChordcueSeeder extends Seeder
 {
     public function run(): void
     {
-        $now = now();
+        $waktuSekarang = now();
 
         // ---- Admin (pemilik semua lagu) ----
-        $adminId = DB::table('users')->where('username', 'admin')->value('id');
-        if (!$adminId) {
-            $adminId = DB::table('users')->insertGetId([
+        $idAdmin = DB::table('users')->where('username', 'admin')->value('id');
+        if (!$idAdmin) {
+            $idAdmin = DB::table('users')->insertGetId([
                 'username'   => 'admin',
                 'email'      => 'admin@chordcue.test',
                 'password'   => Hash::make('password'),
                 'role'       => 'admin',
                 'song_limit' => 100,
-                'created_at' => $now,
-                'updated_at' => $now,
+                'created_at' => $waktuSekarang,
+                'updated_at' => $waktuSekarang,
             ]);
         }
 
         // ---- Daftar lagu ----
         // [slug, judul, artis, [kategori nama => tipe]]
-        $songs = [
+        $daftarLagu = [
             ['sempurna', 'Sempurna', 'Andra and the Backbone', ['Pop Rock' => 'genre', 'Romantis' => 'mood', 'Indonesia' => 'location']],
             ['sesi-potret', 'Sesi Potret', 'Ari Lesmana', ['Pop' => 'genre', 'Sendu' => 'mood', 'Indonesia' => 'location']],
             ['kota-ini-tak-sama-tanpamu', 'Kota Ini Tak Sama Tanpamu', 'Nadhif Basalamah', ['Pop' => 'genre', 'Sendu' => 'mood', 'Indonesia' => 'location']],
@@ -66,115 +66,115 @@ class ChordcueSeeder extends Seeder
             ['24k-magic', '24K Magic', 'Bruno Mars', ['Funk Pop' => 'genre', 'Ceria' => 'mood', 'Barat' => 'location']],
         ];
 
-        $file = database_path('seeders/lyrics/dummy-lirik.txt');
-        $blocks = is_file($file) ? $this->parseCombined(file_get_contents($file)) : [];
-        if (!$blocks) {
+        $pathBerkasLirik = database_path('seeders/lyrics/dummy-lirik.txt');
+        $daftarBlokLirik = is_file($pathBerkasLirik) ? $this->parseCombined(file_get_contents($pathBerkasLirik)) : [];
+        if (!$daftarBlokLirik) {
             $this->command?->warn('dummy-lirik.txt tidak ditemukan / kosong, lagu dibuat tanpa lirik.');
         }
 
-        foreach ($songs as $idx => [$slug, $title, $artistName, $cats]) {
+        foreach ($daftarLagu as $indeksLagu => [$slugLagu, $judulLagu, $namaArtis, $petaKategori]) {
             // artist
-            $artistId = DB::table('artists')->where('name', $artistName)->value('id')
-                ?? DB::table('artists')->insertGetId(['name' => $artistName]);
+            $idArtis = DB::table('artists')->where('name', $namaArtis)->value('id')
+                ?? DB::table('artists')->insertGetId(['name' => $namaArtis]);
 
             // skip kalau lagu sudah ada
-            $exists = DB::table('songs')->where('title', $title)->where('artist_id', $artistId)->exists();
-            if ($exists) {
-                $this->command?->warn("Skip (sudah ada): $title");
+            $apakahSudahAda = DB::table('songs')->where('title', $judulLagu)->where('artist_id', $idArtis)->exists();
+            if ($apakahSudahAda) {
+                $this->command?->warn("Skip (sudah ada): $judulLagu");
                 continue;
             }
 
-            $songId = DB::table('songs')->insertGetId([
-                'user_id'    => $adminId,
-                'title'      => $title,
-                'artist_id'  => $artistId,
+            $idLagu = DB::table('songs')->insertGetId([
+                'user_id'    => $idAdmin,
+                'title'      => $judulLagu,
+                'artist_id'  => $idArtis,
                 'visibility' => 'public',
-                'created_at' => $now,
-                'updated_at' => $now,
+                'created_at' => $waktuSekarang,
+                'updated_at' => $waktuSekarang,
             ]);
 
             // categories
-            foreach ($cats as $catName => $catType) {
-                $catId = DB::table('categories')->where('name', $catName)->value('id')
-                    ?? DB::table('categories')->insertGetId(['name' => $catName, 'type' => $catType]);
-                DB::table('category_song')->insertOrIgnore(['category_id' => $catId, 'song_id' => $songId]);
+            foreach ($petaKategori as $namaKategori => $tipeKategori) {
+                $idKategori = DB::table('categories')->where('name', $namaKategori)->value('id')
+                    ?? DB::table('categories')->insertGetId(['name' => $namaKategori, 'type' => $tipeKategori]);
+                DB::table('category_song')->insertOrIgnore(['category_id' => $idKategori, 'song_id' => $idLagu]);
             }
 
             // lyrics
-            $block = $blocks[$idx] ?? null;
-            if (!$block) {
-                $this->command?->warn("Blok lirik ke-" . ($idx + 1) . " tidak ada: $title");
+            $blokLirik = $daftarBlokLirik[$indeksLagu] ?? null;
+            if (!$blokLirik) {
+                $this->command?->warn("Blok lirik ke-" . ($indeksLagu + 1) . " tidak ada: $judulLagu");
                 continue;
             }
-            if ($this->norm($block['title']) !== $this->norm($title)) {
-                $this->command?->warn("Header lirik \"{$block['title']}\" dipasangkan dengan \"$title\" (cek urutan!)");
+            if ($this->norm($blokLirik['title']) !== $this->norm($judulLagu)) {
+                $this->command?->warn("Header lirik \"{$blokLirik['title']}\" dipasangkan dengan \"$judulLagu\" (cek urutan!)");
             }
-            $this->seedLyrics($songId, $block['sections']);
-            $this->command?->info("OK: $title");
+            $this->seedLyrics($idLagu, $blokLirik['sections']);
+            $this->command?->info("OK: $judulLagu");
         }
     }
 
-    private function norm(string $s): string
+    private function norm(string $teksMasukan): string
     {
-        return preg_replace('/[^a-z0-9]/', '', mb_strtolower($s));
+        return preg_replace('/[^a-z0-9]/', '', mb_strtolower($teksMasukan));
     }
 
     /** Pecah file gabungan menjadi blok per lagu. */
-    private function parseCombined(string $text): array
+    private function parseCombined(string $teksGabungan): array
     {
-        $text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
-        $blocks = [];
-        $b = null;   // index blok aktif
-        $s = null;   // index section aktif
+        $teksGabungan = preg_replace('/^\xEF\xBB\xBF/', '', $teksGabungan);
+        $daftarBlokLirik = [];
+        $indeksBlokAktif = null;   // index blok aktif
+        $indeksSectionAktif = null;   // index section aktif
 
-        foreach (preg_split('/\R/u', $text) as $raw) {
-            $line = trim($raw);
-            if ($line === '') {
+        foreach (preg_split('/\R/u', $teksGabungan) as $barisMentah) {
+            $barisLirik = trim($barisMentah);
+            if ($barisLirik === '') {
                 continue;
             }
-            if ($line[0] === '[') {
-                $label = trim(rtrim(substr($line, 1), ']'));
-                if (stripos($label, 'Lirik') === 0) {
-                    $title = trim(preg_replace('/^Lirik\s*/iu', '', $label), " \t\"'\u{201C}\u{201D}");
-                    $blocks[] = ['title' => $title, 'sections' => []];
-                    $b = count($blocks) - 1;
-                    $s = null;
-                } elseif ($b !== null) {
-                    $blocks[$b]['sections'][] = ['name' => $label, 'lines' => []];
-                    $s = count($blocks[$b]['sections']) - 1;
+            if ($barisLirik[0] === '[') {
+                $labelHeader = trim(rtrim(substr($barisLirik, 1), ']'));
+                if (stripos($labelHeader, 'Lirik') === 0) {
+                    $judulLagu = trim(preg_replace('/^Lirik\s*/iu', '', $labelHeader), " \t\"'\u{201C}\u{201D}");
+                    $daftarBlokLirik[] = ['title' => $judulLagu, 'sections' => []];
+                    $indeksBlokAktif = count($daftarBlokLirik) - 1;
+                    $indeksSectionAktif = null;
+                } elseif ($indeksBlokAktif !== null) {
+                    $daftarBlokLirik[$indeksBlokAktif]['sections'][] = ['name' => $labelHeader, 'lines' => []];
+                    $indeksSectionAktif = count($daftarBlokLirik[$indeksBlokAktif]['sections']) - 1;
                 }
                 continue;
             }
-            if ($b === null) {
+            if ($indeksBlokAktif === null) {
                 continue;
             }
-            if ($s === null) {
-                $blocks[$b]['sections'][] = ['name' => 'Verse', 'lines' => []];
-                $s = 0;
+            if ($indeksSectionAktif === null) {
+                $daftarBlokLirik[$indeksBlokAktif]['sections'][] = ['name' => 'Verse', 'lines' => []];
+                $indeksSectionAktif = 0;
             }
-            $blocks[$b]['sections'][$s]['lines'][] = $line;
+            $daftarBlokLirik[$indeksBlokAktif]['sections'][$indeksSectionAktif]['lines'][] = $barisLirik;
         }
-        return $blocks;
+        return $daftarBlokLirik;
     }
 
-    private function seedLyrics(int $songId, array $sections): void
+    private function seedLyrics(int $idLagu, array $daftarSection): void
     {
-        foreach ($sections as $i => $section) {
-            $sectionId = DB::table('song_sections')->insertGetId([
-                'song_id'  => $songId,
-                'name'     => $section['name'],
-                'sequence' => $i + 1,
+        foreach ($daftarSection as $indeksSection => $itemSection) {
+            $idSection = DB::table('song_sections')->insertGetId([
+                'song_id'  => $idLagu,
+                'name'     => $itemSection['name'],
+                'sequence' => $indeksSection + 1,
             ]);
-            $rows = [];
-            foreach ($section['lines'] as $n => $content) {
-                $rows[] = [
-                    'song_section_id' => $sectionId,
-                    'line_number'     => $n + 1,
-                    'content'         => $content,
+            $daftarBarisInsert = [];
+            foreach ($itemSection['lines'] as $indeksBaris => $isiBaris) {
+                $daftarBarisInsert[] = [
+                    'song_section_id' => $idSection,
+                    'line_number'     => $indeksBaris + 1,
+                    'content'         => $isiBaris,
                 ];
             }
-            if ($rows) {
-                DB::table('lyric_lines')->insert($rows);
+            if ($daftarBarisInsert) {
+                DB::table('lyric_lines')->insert($daftarBarisInsert);
             }
         }
     }

@@ -25,69 +25,69 @@ class RegenerateChordPronunciationCommand extends Command
      * Fungsi ini digunakan pada:
      * - Perintah artisan: php artisan chords:regenerate-pronunciation [--dry-run|--apply]
      */
-    public function handle(PronunciationGenerator $pronunciationGenerator): int
+    public function handle(PronunciationGenerator $pembuatPelafalan): int
     {
-        $isApply = (bool) $this->option('apply') && ! (bool) $this->option('dry-run');
+        $apakahTerapkan = (bool) $this->option('apply') && ! (bool) $this->option('dry-run');
 
-        $chords = DB::table('chords')
+        $daftarChord = DB::table('chords')
             ->orderBy('id')
             ->get(['id', 'name', 'pronunciation', 'file_path']);
 
-        if ($chords->isEmpty()) {
+        if ($daftarChord->isEmpty()) {
             $this->info('Tabel chords kosong.');
             return self::SUCCESS;
         }
 
-        $tableRows = [];
-        $changedCount = 0;
-        $flaggedRows = [];
+        $daftarBarisTabel = [];
+        $jumlahBerubah = 0;
+        $daftarBarisTerbendera = [];
 
-        foreach ($chords as $chord) {
-            $oldPronunciation = (string) ($chord->pronunciation ?? '');
-            $newPronunciation = $pronunciationGenerator->generate((string) $chord->name);
-            $hasAudio = $chord->file_path !== null && trim((string) $chord->file_path) !== '';
+        foreach ($daftarChord as $itemChord) {
+            $pelafalanLama = (string) ($itemChord->pronunciation ?? '');
+            $pelafalanBaru = $pembuatPelafalan->generate((string) $itemChord->name);
+            $punyaAudio = $itemChord->file_path !== null && trim((string) $itemChord->file_path) !== '';
 
-            $isChanged = $oldPronunciation !== $newPronunciation;
-            if ($isChanged) {
-                $changedCount++;
+            $apakahBerubah = $pelafalanLama !== $pelafalanBaru;
+            if ($apakahBerubah) {
+                $jumlahBerubah++;
             }
 
-            $flagReason = $this->detectSuspiciousOutput($newPronunciation);
-            if ($flagReason !== null) {
-                $flaggedRows[] = "{$chord->name} => '{$newPronunciation}' ({$flagReason})";
+            $alasanPeringatan = $this->detectSuspiciousOutput($pelafalanBaru);
+            if ($alasanPeringatan !== null) {
+                $daftarBarisTerbendera[] = "{$itemChord->name} => '{$pelafalanBaru}' ({$alasanPeringatan})";
             }
 
-            if ($isApply && $isChanged) {
+            if ($apakahTerapkan && $apakahBerubah) {
                 DB::table('chords')
-                    ->where('id', $chord->id)
-                    ->update(['pronunciation' => $newPronunciation]);
+                    ->where('id', $itemChord->id)
+                    ->update(['pronunciation' => $pelafalanBaru]);
             }
 
-            $tableRows[] = [
-                $chord->id,
-                $chord->name,
-                $oldPronunciation,
-                $newPronunciation,
-                $hasAudio ? 'yes' : 'no',
-                $flagReason ?? ($isChanged ? ($isApply ? 'updated' : 'will update') : 'unchanged'),
+            $daftarBarisTabel[] = [
+                $itemChord->id,
+                $itemChord->name,
+                $pelafalanLama,
+                $pelafalanBaru,
+                $punyaAudio ? 'yes' : 'no',
+                $alasanPeringatan ?? ($apakahBerubah ? ($apakahTerapkan ? 'updated' : 'will update') : 'unchanged'),
             ];
         }
 
         $this->table(
             ['ID', 'Name', 'Old Pronunciation', 'New Pronunciation', 'file_path', 'Status'],
-            $tableRows
+            $daftarBarisTabel
         );
 
-        $modeLabel = $isApply ? 'APPLY' : 'DRY-RUN';
-        $this->info("[{$modeLabel}] Total: {$chords->count()} chord | Berubah: {$changedCount} | Mencurigakan: " . count($flaggedRows));
+        $labelMode = $apakahTerapkan ? 'APPLY' : 'DRY-RUN';
+        $this->info("[{$labelMode}] Total: {$daftarChord->count()} chord | Berubah: {$jumlahBerubah} | Mencurigakan: " . count($daftarBarisTerbendera));
 
-        if (count($flaggedRows) > 0) {
-            foreach ($flaggedRows as $warning) {
-                $this->warn("PERINGATAN: {$warning}");
+        if (count($daftarBarisTerbendera) > 0) {
+            foreach ($daftarBarisTerbendera as $peringatan) {
+                $this->warn("PERINGATAN: {$peringatan}");
             }
         }
 
-        if (! $isApply) {
+        if (! $apakahTerapkan) {
             $this->line('Tidak ada data yang diubah. Gunakan --apply untuk menerapkan perubahan.');
         }
 
@@ -100,13 +100,13 @@ class RegenerateChordPronunciationCommand extends Command
      * Fungsi ini digunakan pada:
      * - RegenerateChordPronunciationCommand::handle
      */
-    private function detectSuspiciousOutput(string $pronunciation): ?string
+    private function detectSuspiciousOutput(string $teksPelafalan): ?string
     {
-        if (trim($pronunciation) === '') {
+        if (trim($teksPelafalan) === '') {
             return 'hasil kosong';
         }
 
-        if (preg_match('/[#♯♭\/°øΔ+]/u', $pronunciation) === 1) {
+        if (preg_match('/[#♯♭\/°øΔ+]/u', $teksPelafalan) === 1) {
             return 'masih mengandung simbol mentah';
         }
 

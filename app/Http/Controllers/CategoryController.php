@@ -52,24 +52,24 @@ class CategoryController extends Controller
     public function index(Request $request): View
     {
         // 1. Otorisasi & Validasi Input
-        $requestedType = (string) $request->input('type', 'genre');
-        $activeType = array_key_exists($requestedType, self::TYPES) ? $requestedType : 'genre';
+        $tipeDiminta = (string) $request->input('type', 'genre');
+        $activeType = array_key_exists($tipeDiminta, self::TYPES) ? $tipeDiminta : 'genre';
         $searchKeyword = trim((string) $request->input('q', ''));
 
         // 2. Query Database
         $typeCounts = [];
-        foreach (array_keys(self::TYPES) as $typeKey) {
-            $typeCounts[$typeKey] = Category::where('type', $typeKey)->count();
+        foreach (array_keys(self::TYPES) as $kunciTipe) {
+            $typeCounts[$kunciTipe] = Category::where('type', $kunciTipe)->count();
         }
 
-        $categoriesQuery = Category::withCount('songs')
+        $queryKategori = Category::withCount('songs')
             ->where('type', $activeType);
 
         if ($searchKeyword !== '') {
-            $categoriesQuery->where('name', 'like', '%' . $searchKeyword . '%');
+            $queryKategori->where('name', 'like', '%' . $searchKeyword . '%');
         }
 
-        $categories = $categoriesQuery
+        $categories = $queryKategori
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
@@ -99,7 +99,7 @@ class CategoryController extends Controller
             'name' => trim((string) $request->input('name', '')),
         ]);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('categories', 'name')],
             'type' => ['required', 'string', Rule::in(array_keys(self::TYPES))],
         ], [
@@ -111,17 +111,17 @@ class CategoryController extends Controller
         ]);
 
         // 2. Query Database
-        $category = Category::create([
-            'name' => $validatedInput['name'],
-            'type' => $validatedInput['type'],
+        $kategoriBaru = Category::create([
+            'name' => $inputTervalidasi['name'],
+            'type' => $inputTervalidasi['type'],
         ]);
 
-        $typeLabel = self::TYPES[$category->type]['label'];
+        $labelTipe = self::TYPES[$kategoriBaru->type]['label'];
 
         // 3. Response / Render View
         return redirect()
-            ->route('admin.categories.index', ['type' => $category->type])
-            ->with('status', "{$typeLabel} \"{$category->name}\" berhasil ditambahkan.");
+            ->route('admin.categories.index', ['type' => $kategoriBaru->type])
+            ->with('status', "{$labelTipe} \"{$kategoriBaru->name}\" berhasil ditambahkan.");
     }
 
     /**
@@ -138,7 +138,7 @@ class CategoryController extends Controller
             'name' => trim((string) $request->input('name', '')),
         ]);
 
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('categories', 'name')->ignore($category->id)],
             'type' => ['required', 'string', Rule::in(array_keys(self::TYPES))],
         ], [
@@ -151,16 +151,16 @@ class CategoryController extends Controller
 
         // 2. Query Database
         $category->update([
-            'name' => $validatedInput['name'],
-            'type' => $validatedInput['type'],
+            'name' => $inputTervalidasi['name'],
+            'type' => $inputTervalidasi['type'],
         ]);
 
-        $typeLabel = self::TYPES[$category->type]['label'];
+        $labelTipe = self::TYPES[$category->type]['label'];
 
         // 3. Response / Render View
         return redirect()
             ->route('admin.categories.index', ['type' => $category->type])
-            ->with('status', "{$typeLabel} \"{$category->name}\" berhasil diperbarui.");
+            ->with('status', "{$labelTipe} \"{$category->name}\" berhasil diperbarui.");
     }
 
     /**
@@ -173,21 +173,21 @@ class CategoryController extends Controller
     public function destroy(Category $category): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input & 2. Query Database
-        $categoryName = $category->name;
-        $categoryType = $category->type;
-        $typeLabel = self::TYPES[$categoryType]['label'] ?? 'Kategori';
-        $attachedSongsCount = $category->songs()->count();
+        $namaKategori = $category->name;
+        $tipeKategori = $category->type;
+        $labelTipe = self::TYPES[$tipeKategori]['label'] ?? 'Kategori';
+        $jumlahLaguTerkait = $category->songs()->count();
 
         $category->songs()->detach();
         $category->delete();
 
-        $statusMessage = $attachedSongsCount > 0
-            ? "{$typeLabel} \"{$categoryName}\" berhasil dihapus dan dilepas dari {$attachedSongsCount} lagu."
-            : "{$typeLabel} \"{$categoryName}\" berhasil dihapus.";
+        $pesanStatus = $jumlahLaguTerkait > 0
+            ? "{$labelTipe} \"{$namaKategori}\" berhasil dihapus dan dilepas dari {$jumlahLaguTerkait} lagu."
+            : "{$labelTipe} \"{$namaKategori}\" berhasil dihapus.";
 
         // 3. Response / Render View
         return redirect()
-            ->route('admin.categories.index', ['type' => $categoryType])
-            ->with('status', $statusMessage);
+            ->route('admin.categories.index', ['type' => $tipeKategori])
+            ->with('status', $pesanStatus);
     }
 }

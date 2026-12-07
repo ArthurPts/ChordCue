@@ -14,11 +14,11 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        $now = now();
-        $password = Hash::make('password');
+        $waktuSekarang = now();
+        $kataSandiHash = Hash::make('password');
 
         // [username, email, role, song_limit]
-        $users = [
+        $daftarPengguna = [
             ['admin', 'admin@chordcue.test', 'admin', 100],
             ['budi', 'budi@chordcue.test', 'user', 5],
             ['sari', 'sari@chordcue.test', 'user', 5],
@@ -32,16 +32,16 @@ class UserSeeder extends Seeder
             ['tamu', 'tamu@chordcue.test', 'user', 1],
         ];
 
-        foreach ($users as [$username, $email, $role, $limit]) {
+        foreach ($daftarPengguna as [$namaPengguna, $alamatEmail, $peranPengguna, $kuotaLagu]) {
             DB::table('users')->updateOrInsert(
-                ['username' => $username],
+                ['username' => $namaPengguna],
                 [
-                    'email'      => $email,
-                    'password'   => $password,
-                    'role'       => $role,
-                    'song_limit' => $limit,
-                    'created_at' => $now,
-                    'updated_at' => $now,
+                    'email'      => $alamatEmail,
+                    'password'   => $kataSandiHash,
+                    'role'       => $peranPengguna,
+                    'song_limit' => $kuotaLagu,
+                    'created_at' => $waktuSekarang,
+                    'updated_at' => $waktuSekarang,
                 ]
             );
         }

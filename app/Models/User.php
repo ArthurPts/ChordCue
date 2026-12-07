@@ -59,8 +59,8 @@ class User extends Authenticatable
      */
     public function deleteWithSongs(): void
     {
-        foreach ($this->songs as $song) {
-            $song->deleteWithFiles();
+        foreach ($this->songs as $itemLagu) {
+            $itemLagu->deleteWithFiles();
         }
 
         $this->delete();
