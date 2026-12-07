@@ -112,25 +112,25 @@ Setelah mempelajari modul ini, kamu mampu:
 
 ---
 
-## 4. Bedah Kode Endpoint Timeline (`SongTimelineController.php` L58–175)
+## 4. Bedah Kode Endpoint Timeline (`app/Http/Controllers/SongTimelineController.php` L55–68)
 
 Endpoint `GET /songs/{song}/timeline?transpose=N` menyiapkan JSON yang dikonsumsi langsung oleh `player.js`:
 
 ```php
-// L58-65: Memuat placement yang sudah ditaruh pada huruf lirik
-$song->loadMissing(['artist', 'sections' => function ($sectionQuery) {
-    $sectionQuery->orderBy('sequence');
-    $sectionQuery->with(['lines' => function ($lineQuery) {
-        $lineQuery->orderBy('line_number');
-        $lineQuery->with(['placements' => function ($placementQuery) {
-            $placementQuery->whereNotNull('position')
-                ->orderBy('position')
-                ->orderByRaw('CASE WHEN start_beat IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('start_beat')
-                ->with('chord');
+        $song->loadMissing(['artist', 'sections' => function ($sectionQuery) {
+            $sectionQuery->orderBy('sequence');
+            $sectionQuery->with(['lines' => function ($lineQuery) {
+                $lineQuery->orderBy('line_number');
+                $lineQuery->with(['placements' => function ($placementQuery) {
+                    // Tampilkan semua placement yang sudah memiliki position di lirik (walau start_beat belum diatur)
+                    $placementQuery->whereNotNull('position')
+                        ->orderBy('position')
+                        ->orderByRaw('CASE WHEN start_beat IS NULL THEN 1 ELSE 0 END')
+                        ->orderBy('start_beat')
+                        ->with('chord');
+                }]);
+            }]);
         }]);
-    }]);
-}]);
 ```
 
 - **Perhatikan detail aktual (berbeda dari catatan lama di spec):**

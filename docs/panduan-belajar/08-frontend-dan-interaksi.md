@@ -56,9 +56,10 @@ Perhatikan sesuatu yang unik di `tailwind.config.js`: konfigurasi proyek **mengg
 
 ```js
 export function mergeEditorMixins(base, extension) {
-    const target = Object.assign({}, base);
-    Object.defineProperties(target, Object.getOwnPropertyDescriptors(extension));
-    return target;
+    const merged = {};
+    Object.defineProperties(merged, Object.getOwnPropertyDescriptors(base));
+    Object.defineProperties(merged, Object.getOwnPropertyDescriptors(extension));
+    return merged;
 }
 ```
 
@@ -68,36 +69,37 @@ export function mergeEditorMixins(base, extension) {
 ### B. Helper AJAX CSRF-Safe (`requestJson`) — `resources/js/alpine/editor-shared.js` L141–171
 
 ```js
-async requestJson(url, method, body = null, isFormData = false) {
-    const headers = {
-        Accept: 'application/json',
-        'X-CSRF-TOKEN': this.csrfToken,
-    };
+        async requestJson(url, method, body = null, isFormData = false) {
+            const headers = {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': this.csrfToken,
+            };
 
-    const options = {
-        method,
-        headers,
-    };
+            const options = {
+                method,
+                headers,
+                credentials: 'same-origin',
+            };
 
-    if (body !== null) {
-        if (isFormData) {
-            options.body = body;
-        } else {
-            headers['Content-Type'] = 'application/json';
-            options.body = JSON.stringify(body);
-        }
-    }
+            if (body !== null) {
+                if (isFormData) {
+                    options.body = body;
+                } else {
+                    headers['Content-Type'] = 'application/json';
+                    options.body = JSON.stringify(body);
+                }
+            }
 
-    const response = await fetch(url, options);
-    let data = {};
-    try {
-        data = await response.json();
-    } catch (err) {
-        data = {};
-    }
+            const response = await fetch(url, options);
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (e) {
+                data = {};
+            }
 
-    return { status: response.status, ok: response.ok, data };
-},
+            return { status: response.status, ok: response.ok, data };
+        },
 ```
 
 | Baris | Kode | Penjelasan Pemula |

@@ -215,12 +215,14 @@ class Song extends Model
             return null;
         }
 
-        $ttsDiskName = config('tts.disk', 'public');
-        if (!Storage::disk($ttsDiskName)->exists($this->file_path)) {
-            return null;
+        $diskName = config('tts.disk', 'public');
+        $disk = Storage::disk($diskName);
+
+        if ($disk->exists($this->file_path)) {
+            return $disk->url($this->file_path);
         }
 
-        return Storage::disk($ttsDiskName)->url($this->file_path);
+        return null;
     }
 ```
 

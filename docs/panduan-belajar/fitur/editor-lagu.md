@@ -61,26 +61,25 @@ flowchart TD
 
 ## 4. Bedah Kode Line-by-Line
 
-### A. Menangani Teks Lirik yang Memendek (`LyricLineController.php` L113–126)
+### A. Menangani Teks Lirik yang Memendek (`LyricLineController.php` L129–142)
 
 Bayangkan sebuah baris `"Kau begitu sempurna"` memiliki chord `G` pada `position = 15`. Lalu user mengedit liriknya menjadi `"Kau"` (panjang hanya 3 karakter, indeks `0..2`). Posisi `15` sekarang berada di luar teks! Lihat cara backend menanganinya:
 
 **File:** `app/Http/Controllers/LyricLineController.php`  
-**Lokasi:** Baris 113–126
+**Lokasi:** Baris 129–142
 
 ```php
             if (array_key_exists('content', $validatedInput)) {
-                $lineLength = mb_strlen($line->content, 'UTF-8');
-                $outOfBoundsPlacements = $line->placements()
-                    ->whereNotNull('position')
-                    ->where('position', '>=', $lineLength)
-                    ->get();
+                $newLength = mb_strlen($line->content, 'UTF-8');
+                $placements = $line->placements()->get();
 
-                foreach ($outOfBoundsPlacements as $oobPlacement) {
-                    if ($oobPlacement->start_beat === null) {
-                        $oobPlacement->delete();
-                    } else {
-                        $oobPlacement->update(['position' => null]);
+                foreach ($placements as $placement) {
+                    if ($placement->position !== null && (int) $placement->position >= $newLength) {
+                        if ($placement->start_beat === null) {
+                            $placement->delete();
+                        } else {
+                            $placement->update(['position' => null]);
+                        }
                     }
                 }
             }
@@ -88,9 +87,9 @@ Bayangkan sebuah baris `"Kau begitu sempurna"` memiliki chord `G` pada `position
 
 | Baris | Penjelasan |
 |---|---|
-| 114 | `mb_strlen(..., 'UTF-8')` menghitung panjang karakter secara akurat (termasuk karakter multi-byte UTF-8, lebih aman daripada `strlen`). |
-| 115–118 | Mengambil semua placement di baris tersebut yang huruf posisinya (`position`) melebihi panjang lirik baru. |
-| 120–125 | **Aturan cerdas:** Jika chord itu **belum punya `start_beat`**, ia tidak berguna lagi sehingga dihapus total. Sebaliknya jika chord itu **sudah punya `start_beat`**, server hanya mengosongkan `position = null` agar waktu ketukannya di Beat Editor tidak hilang! Placement tersebut lalu muncul di daftar *Unused Placements* sidebar Beat Editor agar bisa ditaruh kembali ke huruf. |
+| 130 | `mb_strlen(..., 'UTF-8')` menghitung panjang karakter secara akurat (termasuk karakter multi-byte UTF-8, lebih aman daripada `strlen`). |
+| 131–134 | Memeriksa seluruh placement di baris tersebut untuk mencari chord yang indeks hurufnya (`position`) berada di luar panjang teks baru (`>= $newLength`). |
+| 135–140 | **Aturan cerdas:** Jika chord itu **belum punya `start_beat`**, ia tidak berguna lagi sehingga dihapus total. Sebaliknya jika chord itu **sudah punya `start_beat`**, server hanya mengosongkan `position = null` agar waktu ketukannya di Beat Editor tidak hilang! Placement tersebut lalu muncul di daftar *Unused Placements* sidebar agar bisa ditaruh kembali ke huruf. |
 
 ### B. Melepas Koordinat secara Independen (`ChordPlacementController.php` L292–324)
 

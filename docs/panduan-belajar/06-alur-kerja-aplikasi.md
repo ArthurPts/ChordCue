@@ -85,39 +85,51 @@ sequenceDiagram
 Saat user menyeret (*drag and drop*) chord ke atas lirik di Simple Editor atau ke kotak beat di Beat Editor, browser mengirim AJAX `POST /lines/{line}/placements`. Lihat bagaimana backend memprosesnya baris demi baris:
 
 **File:** `app/Http/Controllers/ChordPlacementController.php`  
-**Lokasi:** Baris 72–112
+**Lokasi:** Baris 72–128
 
 ```php
         $result = DB::transaction(function () use ($song, $line, $validatedInput, $position, $startBeat, $force) {
             Song::where('id', $song->id)->lockForUpdate()->first();
 
-            $conflict = null;
+            $conflicts = [];
 
             if ($position !== null) {
-                $conflict = ChordPlacement::where('lyric_line_id', $line->id)
+                $positionConflict = ChordPlacement::where('lyric_line_id', $line->id)
                     ->where('position', $position)
                     ->with('chord')
                     ->first();
+
+                if ($positionConflict !== null) {
+                    $conflicts[$positionConflict->id] = $positionConflict;
+                }
             }
 
-            if ($conflict === null && $startBeat !== null) {
-                $conflict = ChordPlacement::where('start_beat', $startBeat)
+            if ($startBeat !== null) {
+                $beatConflict = ChordPlacement::where('start_beat', $startBeat)
                     ->whereHas('lyricLine.section', function ($sectionQuery) use ($song) {
                         $sectionQuery->where('song_id', $song->id);
                     })
                     ->with('chord')
                     ->first();
+
+                if ($beatConflict !== null) {
+                    $conflicts[$beatConflict->id] = $beatConflict;
+                }
             }
 
-            if ($conflict !== null && !$force) {
+            $conflictList = array_values($conflicts);
+
+            if ($conflictList !== [] && !$force) {
                 return [
-                    'status'   => 409,
-                    'conflict' => $conflict,
+                    'status'    => 409,
+                    'conflicts' => $conflictList,
                 ];
             }
 
-            if ($conflict !== null && $force) {
-                $conflict->delete();
+            if ($conflictList !== [] && $force) {
+                foreach ($conflictList as $conflictingPlacement) {
+                    $conflictingPlacement->delete();
+                }
             }
 
             $placement = ChordPlacement::create([
@@ -132,10 +144,10 @@ Saat user menyeret (*drag and drop*) chord ke atas lirik di Simple Editor atau k
 |---|---|---|
 | 72 | `DB::transaction(function () use (...) {` | Membungkus semua query di dalamnya dalam **satu transaksi atomik**: jika satu langkah gagal, semua perubahan dibatalkan (*rollback*) agar data tidak setengah jadi. |
 | 73 | `Song::where('id', $song->id)->lockForUpdate()->first();` | Mengunci baris lagu di database selama transaksi berjalan. Jika dua tab browser mencoba menaruh chord di beat yang sama bersamaan, tab kedua harus mengantre sampai tab pertama selesai! |
-| 77–82 | `ChordPlacement::where('lyric_line_id', $line->id)->where('position', $position)->first()` | Mengecek apakah sudah ada chord lain di **indeks huruf** (`position`) yang sama pada baris ini. |
-| 84–91 | `if ($conflict === null && $startBeat !== null)` ... | Jika tidak bentrok di huruf, mengecek apakah sudah ada chord lain di **ketukan (`start_beat`) yang sama di seluruh lagu**. |
-| 93–98 | `if ($conflict !== null && !$force)` | Jika ada tabrakan dan user belum menyetujui timpa (`force=false`), transaksi mengembalikan sinyal HTTP **`409 Conflict`** agar UI memunculkan modal konfirmasi *"Timpa chord?"*. |
-| 100–109 | `if ($conflict !== null && $force) { $conflict->delete(); } ... create(...)` | Jika user menekan **Timpa**, chord lama dihapus dan chord baru dibuat dalam satu transaksi yang aman. |
+| 77–86 | `if ($position !== null) { ... $conflicts[$positionConflict->id] = ... }` | Mengecek apakah sudah ada chord lain di **indeks huruf** (`position`) yang sama pada baris ini, lalu menyimpannya ke daftar `$conflicts` berdasarkan ID. |
+| 88–99 | `if ($startBeat !== null) { ... $conflicts[$beatConflict->id] = ... }` | Tetap mengecek secara **independen** apakah sudah ada chord lain di **ketukan (`start_beat`) yang sama di seluruh lagu**, agar tabrakan dua koordinat sekaligus tidak terlewat. |
+| 103–108 | `if ($conflictList !== [] && !$force)` | Jika ada satu atau lebih tabrakan dan user belum menyetujui timpa (`force=false`), transaksi mengembalikan sinyal HTTP **`409 Conflict`** agar UI memunculkan modal konfirmasi *"Timpa chord?"*. |
+| 110–121 | `foreach ($conflictList as $conflictingPlacement) { $conflictingPlacement->delete(); } ... create(...)` | Jika user menekan **Timpa**, seluruh placement yang bertabrakan dihapus secara atomik dan placement baru dibuat dalam satu transaksi yang aman. |
 
 ---
 

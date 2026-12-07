@@ -97,11 +97,12 @@ export function measureSpeechEnd(buffer, thresholdDb = -40.0) {
 
 ### B. Menghitung Anchor Dasar (`computeAnchors`) & Persiapan Awal (`adjustAnchorsForInitialPreparation`)
 
-**Lokasi:** `resources/js/audio/audio-engine.js` L54–111 & L147–178
+**Lokasi:** `resources/js/audio/audio-engine.js` L54–116 & L154–191
 
 ```js
 export function adjustAnchorsForInitialPreparation({
     anchors,
+    countInDurationSec,
     countInDuration,
     firstCuePreparationSec,
 } = {}) {
@@ -109,27 +110,32 @@ export function adjustAnchorsForInitialPreparation({
         return anchors;
     }
 
-    const baseLead = Math.max(0, Number(anchors.leadTime || 0));
-    const countIn = Math.max(0, Number(countInDuration || anchors.countInDuration || 0));
-    const firstCueNeed = Math.max(0, Number(firstCuePreparationSec || 0));
-    const requiredPreparation = Math.max(countIn, firstCueNeed);
-    const preparationShift = Math.max(0, requiredPreparation - baseLead);
+    const baseLeadTimeSec = Math.max(0, Number(anchors.leadTime || 0));
+    const resolvedCountInSec = Math.max(
+        0,
+        Number(countInDurationSec ?? countInDuration ?? anchors.countInDurationSec ?? anchors.countInDuration ?? 0)
+    );
+    const firstCueNeedSec = Math.max(0, Number(firstCuePreparationSec || 0));
+    const requiredPreparationSec = Math.max(resolvedCountInSec, firstCueNeedSec);
+    const preparationShiftSec = Math.max(0, requiredPreparationSec - baseLeadTimeSec);
 
-    if (preparationShift <= 0) {
+    if (preparationShiftSec <= 0) {
         return {
             ...anchors,
             preparationShift: 0,
+            preparationShiftSec: 0,
         };
     }
 
     return {
         ...anchors,
-        leadTime: baseLead + preparationShift,
-        mulaiLagu: anchors.mulaiLagu + preparationShift,
-        mulaiCountIn: anchors.mulaiCountIn + preparationShift,
-        offsetStartTime: anchors.offsetStartTime + preparationShift,
-        backingStartAudioTime: anchors.backingStartAudioTime + preparationShift,
-        preparationShift,
+        leadTime: baseLeadTimeSec + preparationShiftSec,
+        mulaiLagu: anchors.mulaiLagu + preparationShiftSec,
+        mulaiCountIn: anchors.mulaiCountIn + preparationShiftSec,
+        offsetStartTime: anchors.offsetStartTime + preparationShiftSec,
+        backingStartAudioTime: anchors.backingStartAudioTime + preparationShiftSec,
+        preparationShift: preparationShiftSec,
+        preparationShiftSec,
     };
 }
 ```

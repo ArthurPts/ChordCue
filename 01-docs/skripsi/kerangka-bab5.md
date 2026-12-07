@@ -52,13 +52,13 @@
 
 8. ### **Tabel Chord\_Placements**
 
-   [Isi: jelaskan implementasi tabel chord_placements untuk mencatat posisi penempatan chord pada indeks karakter lirik (position) di Simple Editor dan nomor ketukan global (start_beat) di Beat Editor sebagai pemicu penjadwalan audio TTS, beserta relasinya ke tabel lyric_lines dan tabel chords]
+   [Isi: jelaskan implementasi tabel chord_placements untuk mencatat posisi penempatan chord pada indeks karakter lirik (position) di Simple Editor dan nomor ketukan global (start_beat) di Beat Editor sebagai pemicu penjadwalan audio TTS, beserta relasi foreign key ke tabel lyric_lines (ON DELETE CASCADE) dan tabel chords (ON DELETE RESTRICT agar chord yang sedang digunakan pada lagu tidak dapat dihapus)]
 
 ##### **Gambar 5.8** Struktur tabel chord\_placements
 
 9. ### **Tabel Chords**
 
-   [Isi: jelaskan implementasi tabel chords untuk menyimpan daftar master chord yang mencakup nama notasi chord unik (name), teks pelafalan Bahasa Indonesia untuk konversi TTS (pronunciation), dan path berkas audio MP3 (file_path), beserta relasinya terhadap tabel chord_placements dan tabel chord_diagrams]
+   [Isi: jelaskan implementasi tabel chords untuk menyimpan daftar master chord yang mencakup nama notasi chord unik (name), teks pelafalan Bahasa Indonesia untuk konversi TTS (pronunciation), dan path berkas audio MP3 (file_path), beserta relasi one-to-many terhadap tabel chord_placements (ON DELETE RESTRICT) dan tabel chord_diagrams (ON DELETE CASCADE)]
 
 ##### **Gambar 5.9** Struktur tabel chords
 
@@ -175,7 +175,7 @@
 
 5. ### **Fitur Pembentukan Pelafalan dan Konversi Audio Text-to-Speech (TTS)**
 
-   [Isi: jelaskan implementasi konversi simbol notasi chord menjadi teks pelafalan Bahasa Indonesia dengan metode greedy longest-match pada layanan PronunciationGenerator, lapisan pra-pemrosesan respelling fonetik khusus TTS, sanitasi penamaan berkas MP3, serta eksekusi background job GenerateChordAudio yang memanggil pustaka PHP native afaya/edge-tts melalui antrean Laravel Queue]
+   [Isi: jelaskan implementasi konversi simbol notasi chord menjadi teks pelafalan Bahasa Indonesia dengan metode greedy longest-match pada layanan PronunciationGenerator, lapisan pra-pemrosesan respelling fonetik khusus TTS, sanitasi penamaan berkas MP3, serta eksekusi background job GenerateChordAudio yang mengimplementasikan ShouldBeUnique (uniqueId) untuk mencegah duplikasi antrean saat polling dan memanggil pustaka PHP native afaya/edge-tts sebagai driver bawaan (dengan opsi fallback CLI Python) melalui antrean Laravel Queue]
 
 ###### **Listing 5.18** Fungsi generate() pada PronunciationGenerator
 
@@ -192,7 +192,7 @@
 \[Tabel kode\]
 <!-- sumber: app/Services/PronunciationGenerator.php::applyTtsRespelling -->
 
-###### **Listing 5.21** Fungsi fileName() dan handle() pada job GenerateChordAudio
+###### **Listing 5.21** Fungsi uniqueId(), fileName(), handle(), dan synthesizeViaPhpPackage() pada job GenerateChordAudio
 
 \[Tabel kode\]
 <!-- sumber: app/Jobs/GenerateChordAudio.php::handle -->
@@ -211,9 +211,9 @@
 \[Tabel kode\]
 <!-- sumber: app/Http/Controllers/SongAudioController.php::updateOffset -->
 
-7. ### **Fitur Sesi Latihan, Player Audio, dan Transpose Chord**
+7. ### **Fitur Sesi Latihan, Player Audio, Auto-Scroll, dan Transpose Chord**
 
-   [Isi: jelaskan implementasi algoritma pergeseran nada kromatik 12 semitone pada layanan ChordTransposer, penyediaan endpoint JSON timeline lagu yang turut menangani pembuatan chord hasil transpose secara on-demand pada SongTimelineController, serta implementasi modul Web Audio API pada AudioEngine untuk pemangkasan keheningan akhir audio dengan RMS, sinkronisasi count-in dan offset backing track, persiapan awal chord pertama ($T_{\text{persiapan}} = \max(B, D_1 + M)$) dengan pergeseran seragam $\Delta$, kebijakan toleransi kegagalan audio TTS per-chord agar tidak memblokir pemutaran, serta penjadwalan aba-aba suara chord (anticipatory cue scheduling)]
+   [Isi: jelaskan implementasi algoritma pergeseran nada kromatik 12 semitone pada layanan ChordTransposer, penyediaan endpoint JSON timeline lagu yang turut menangani pembuatan chord hasil transpose secara on-demand pada SongTimelineController, implementasi modul Web Audio API pada AudioEngine untuk pemangkasan keheningan akhir audio dengan RMS, sinkronisasi count-in dan offset backing track, persiapan awal chord pertama ($T_{\text{persiapan}} = \max(T_{\text{countIn}}, D_1 + M_{\text{cue}})$) dengan pergeseran seragam $\Delta = \max(0, T_{\text{persiapan}} - T_{\text{lead,dasar}})$, penjadwalan aba-aba suara chord (anticipatory cue scheduling), kebijakan degradasi anggun (graceful degradation) saat audio TTS chord gagal/polling timeout maupun backing track gagal dimuat sehingga hanya menonaktifkan jalur audio terdampak tanpa memblokir tombol Putar, metronom, dan auto-scroll, modul gulir otomatis berbasis interpolasi jangkar beat ke posisi DOM Y pada AutoScrollController, serta orkestrasi sisi antarmuka pada komponen Alpine chordsheetPlayer]
 
 ###### **Listing 5.24** Fungsi show() pada SongController
 
@@ -245,35 +245,45 @@
 \[Tabel kode\]
 <!-- sumber: resources/js/audio/audio-engine.js::play -->
 
+###### **Listing 5.30** Fungsi buildBeatScrollAnchors(), computeAutoScrollMetrics(), computeAnchoredScrollY(), dan tick() pada AutoScrollController
+
+\[Tabel kode\]
+<!-- sumber: resources/js/player/auto-scroll.js::buildBeatScrollAnchors -->
+
+###### **Listing 5.31** Fungsi fetchTimeline(), startPollingAudio(), dan play() pada komponen chordsheetPlayer
+
+\[Tabel kode\]
+<!-- sumber: resources/js/alpine/player.js::fetchTimeline -->
+
 8. ### **Fitur Pustaka Chord dan Kelola Chord (Admin)**
 
-   [Isi: jelaskan implementasi penampilan katalog Pustaka Chord beserta pratinjau diagram jari, penambahan chord kustom baru oleh administrator disertai pengunggahan gambar diagram dan pengiriman job TTS, pembaruan data chord yang memicu regenerasi audio apabila nama atau cara baca berubah, serta penghapusan chord dengan validasi keterpakaiandi lagu dan pembersihan berkas fisik]
+   [Isi: jelaskan implementasi penampilan katalog Pustaka Chord beserta pratinjau diagram jari, penambahan chord kustom baru oleh administrator disertai pengunggahan gambar diagram dan pengiriman job TTS, pembaruan data chord yang memicu regenerasi audio apabila nama atau cara baca berubah, serta penghapusan chord dengan validasi keterpakaian di lagu dan pembersihan berkas fisik]
 
-###### **Listing 5.30** Fungsi index() dan store() pada ChordController
+###### **Listing 5.32** Fungsi index() dan store() pada ChordController
 
 \[Tabel kode\]
 <!-- sumber: app/Http/Controllers/ChordController.php::store -->
 
-###### **Listing 5.31** Fungsi update() pada ChordController
+###### **Listing 5.33** Fungsi update() pada ChordController
 
 \[Tabel kode\]
 <!-- sumber: app/Http/Controllers/ChordController.php::update -->
 
-###### **Listing 5.32** Fungsi destroy() pada ChordController dan deleteWithFiles() pada model Chord
+###### **Listing 5.34** Fungsi destroy() pada ChordController dan deleteWithFiles() pada model Chord
 
 \[Tabel kode\]
 <!-- sumber: app/Models/Chord.php::deleteWithFiles -->
 
 9. ### **Fitur Admin Kelola User**
 
-   [Isi: jelaskan implementasi halaman manajemen pengguna bagi administrator yang menyediakan pencarian akun, penyaringan berdasarkan peran (Admin atau Member), serta penghapusan akun pengguna beserta seluruh lagu dan berkas audio miliknya secara berantai]
+   [Isi: jelaskan implementasi halaman manajemen pengguna bagi administrator yang menyediakan pencarian akun, penyaringan berdasarkan peran (Admin atau Member), pembaruan peran (role) serta batas kuota lagu (song_limit 0 hingga 255) dengan proteksi agar administrator tidak dapat mengubah peran akunnya sendiri, serta penghapusan akun pengguna beserta seluruh lagu dan berkas audio miliknya secara berantai]
 
-###### **Listing 5.33** Fungsi index() dan destroy() pada UserController
+###### **Listing 5.35** Fungsi index(), update(), dan destroy() pada UserController
 
 \[Tabel kode\]
 <!-- sumber: app/Http/Controllers/UserController.php::index -->
 
-###### **Listing 5.34** Fungsi deleteWithSongs() pada model User
+###### **Listing 5.36** Fungsi deleteWithSongs() pada model User
 
 \[Tabel kode\]
 <!-- sumber: app/Models/User.php::deleteWithSongs -->
@@ -282,7 +292,7 @@
 
     [Isi: jelaskan implementasi daftar manajemen seluruh lagu publik dan privat bagi administrator yang menyajikan statistik ringkas serta pemfilteran berdasarkan judul, artis, visibilitas, dan username pemilik lagu]
 
-###### **Listing 5.35** Route handler manajemen seluruh lagu (admin.songs.index) pada routes/web.php
+###### **Listing 5.37** Route handler manajemen seluruh lagu (admin.songs.index) pada routes/web.php
 
 \[Tabel kode\]
 <!-- sumber: routes/web.php::admin.songs.index -->
@@ -291,12 +301,12 @@
 
     [Isi: jelaskan implementasi operasi CRUD terpadu untuk ketiga tipe kategori (Genre, Mood, dan Lokasi) pada CategoryController termasuk pelepasan relasi pivot saat kategori dihapus, serta operasi CRUD data master artis pada ArtistController yang dilengkapi pembatasan penghapusan (restrict) apabila artis masih digunakan pada lagu]
 
-###### **Listing 5.36** Fungsi index(), store(), update(), dan destroy() pada CategoryController
+###### **Listing 5.38** Fungsi index(), store(), update(), dan destroy() pada CategoryController
 
 \[Tabel kode\]
 <!-- sumber: app/Http/Controllers/CategoryController.php::index -->
 
-###### **Listing 5.37** Fungsi index(), store(), update(), dan destroy() pada ArtistController
+###### **Listing 5.39** Fungsi index(), store(), update(), dan destroy() pada ArtistController
 
 \[Tabel kode\]
 <!-- sumber: app/Http/Controllers/ArtistController.php::index -->
@@ -373,49 +383,51 @@
 
 9. ### **Halaman Admin Kelola User**
 
-   [Isi: jelaskan implementasi tampilan halaman Kelola Pengguna khusus administrator yang memuat dua kartu statistik (Total User dan Admin), bilah pencarian username atau email, dropdown filter peran (Semua Role, Admin, Member), serta tabel daftar pengguna dengan informasi jumlah lagu dan tombol aksi Hapus beserta konfirmasinya]
+   [Isi: jelaskan implementasi tampilan halaman Kelola Pengguna khusus administrator yang memuat dua kartu statistik (Total User dan Admin), bilah pencarian username atau email, dropdown filter peran (Semua Role, Admin, Member), tabel daftar pengguna dengan informasi jumlah lagu terhadap kuota (Lagu / Kuota), jendela modal Edit Role & Kuota Pengguna (0 hingga 255), serta tombol aksi Hapus beserta konfirmasinya]
 
 ##### **Gambar 5.28** Tampilan daftar pengguna dan filter peran pada halaman Admin Kelola User
 
-##### **Gambar 5.29** Tampilan dialog konfirmasi penghapusan pengguna pada halaman Admin Kelola User
+##### **Gambar 5.29** Tampilan modal form Edit Role & Kuota Pengguna pada halaman Admin Kelola User
+
+##### **Gambar 5.30** Tampilan dialog konfirmasi penghapusan pengguna pada halaman Admin Kelola User
 
 10. ### **Halaman Admin Kelola Lagu**
 
     [Isi: jelaskan implementasi tampilan halaman Kelola Lagu khusus administrator yang menampilkan tiga kartu statistik (Total Lagu, Public, dan Private), bilah pencarian judul atau artis, filter visibilitas, kolom pencarian username pemilik lagu, serta tabel daftar seluruh lagu dengan tombol aksi Putar, Edit, dan Hapus]
 
-##### **Gambar 5.30** Tampilan daftar seluruh lagu dan kontrol filter pada halaman Admin Kelola Lagu
+##### **Gambar 5.31** Tampilan daftar seluruh lagu dan kontrol filter pada halaman Admin Kelola Lagu
 
 11. ### **Halaman Admin Kelola Kategori**
 
     [Isi: jelaskan implementasi tampilan halaman Kelola Kategori khusus administrator yang mengelola tiga tipe kategori dalam satu halaman melalui kartu tab pemilih (Genre, Mood, dan Lokasi), dilengkapi bilah pencarian, tabel data kategori beserta jumlah keterpakaian di lagu, jendela modal Tambah Kategori, jendela modal Edit Kategori, serta jendela modal konfirmasi Hapus Kategori]
 
-##### **Gambar 5.31** Tampilan daftar kategori dan tab pemilih tipe (Genre, Mood, Lokasi) pada halaman Admin Kelola Kategori
+##### **Gambar 5.32** Tampilan daftar kategori dan tab pemilih tipe (Genre, Mood, Lokasi) pada halaman Admin Kelola Kategori
 
-##### **Gambar 5.32** Tampilan modal form Tambah Kategori pada halaman Admin Kelola Kategori
+##### **Gambar 5.33** Tampilan modal form Tambah Kategori pada halaman Admin Kelola Kategori
 
-##### **Gambar 5.33** Tampilan modal form Edit Kategori pada halaman Admin Kelola Kategori
+##### **Gambar 5.34** Tampilan modal form Edit Kategori pada halaman Admin Kelola Kategori
 
-##### **Gambar 5.34** Tampilan modal konfirmasi Hapus Kategori pada halaman Admin Kelola Kategori
+##### **Gambar 5.35** Tampilan modal konfirmasi Hapus Kategori pada halaman Admin Kelola Kategori
 
 12. ### **Halaman Admin Kelola Artist**
 
     [Isi: jelaskan implementasi tampilan halaman Kelola Artis khusus administrator yang menyajikan dua kartu statistik (Total Artis dan Artis Terpakai), bilah pencarian nama artis, tabel daftar artis dengan indikator lencana status pemakaian ("Dipakai di Lagu" dengan tombol Hapus nonaktif dan "Belum Dipakai" dengan tombol Hapus aktif), serta jendela modal Tambah Artis, Edit Artis, dan konfirmasi Hapus Artis]
 
-##### **Gambar 5.35** Tampilan daftar artis dan kartu statistik pada halaman Admin Kelola Artist
+##### **Gambar 5.36** Tampilan daftar artis dan kartu statistik pada halaman Admin Kelola Artist
 
-##### **Gambar 5.36** Tampilan modal form Tambah Artis pada halaman Admin Kelola Artist
+##### **Gambar 5.37** Tampilan modal form Tambah Artis pada halaman Admin Kelola Artist
 
-##### **Gambar 5.37** Tampilan modal form Edit Artis pada halaman Admin Kelola Artist
+##### **Gambar 5.38** Tampilan modal form Edit Artis pada halaman Admin Kelola Artist
 
-##### **Gambar 5.38** Tampilan modal konfirmasi Hapus Artis pada halaman Admin Kelola Artist
+##### **Gambar 5.39** Tampilan modal konfirmasi Hapus Artis pada halaman Admin Kelola Artist
 
 13. ### **Halaman Add & Edit Chord (Mode Admin pada Pustaka Chord)**
 
     [Isi: jelaskan implementasi tampilan fitur manajemen chord khusus administrator pada halaman Pustaka Chord, yaitu kemunculan tombol Tambah Chord di header dan tombol Edit di panel pratinjau, jendela modal Buat Chord Baru untuk mengisi nama chord, cara baca tanpa simbol, dan unggah diagram jari, serta jendela modal Edit Chord untuk memperbarui data atau menghapus chord]
 
-##### **Gambar 5.39** Tampilan modal form Buat Chord Baru (Add Custom Chord) pada mode Admin
+##### **Gambar 5.40** Tampilan modal form Buat Chord Baru (Add Custom Chord) pada mode Admin
 
-##### **Gambar 5.40** Tampilan modal form Edit dan Hapus Chord pada mode Admin
+##### **Gambar 5.41** Tampilan modal form Edit dan Hapus Chord pada mode Admin
 
 ---
 
@@ -425,4 +437,4 @@
 2. Selain 10 tabel domain utama pada Subbab 5.1, di folder `database/migrations/` terdapat 7 tabel infrastruktur bawaan Laravel (`password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, dan `failed_jobs`) yang tidak dibuatkan subbab terpisah karena Bab 4 Subbab 4.2 telah menyatakan bahwa tabel bawaan Laravel tidak dimasukkan sebagai entitas pada ERD.
 3. Terdapat perbedaan kecil antara penamaan di Bab 4 dan implementasi antarmuka di codebase yang perlu dijelaskan saat menulis narasi Subbab 5.3, yaitu fitur *Create New Song* (Subbab 5.3.4) dan *Add/Edit Chord* (Subbab 5.3.13) diimplementasikan sebagai komponen modal dialog di dalam halaman *My Songs* dan *Pustaka Chord* (bukan halaman dengan URL tersendiri), sedangkan pada halaman *Admin Kelola User* (Subbab 5.3.9) administrator dapat mencari, memfilter peran, memperbarui `role` dan `song_limit` melalui modal edit (`PATCH /admin/users/{user}`), serta menghapus pengguna (dengan proteksi agar tidak dapat menghapus atau menurunkan role akun sendiri).
 4. Pada Subbab 5.3 telah ditambahkan satu subbab halaman yang benar-benar ada di codebase (`routes/web.php` dan `resources/views/profile/edit.blade.php`) namun belum tercantum di Bab 4 Subbab 4.5, yaitu **Halaman Pengaturan Profil** (Subbab 5.3.8), dengan urutan seluruh halaman dikelompokkan mulai dari halaman pengguna umum/member (5.3.1–5.3.8) diikuti halaman khusus administrator (5.3.9–5.3.13).
-5. Secara keseluruhan, kerangka Bab 5 ini memuat **40 placeholder gambar** (`Gambar 5.1` s/d `Gambar 5.40`, terdiri atas 10 gambar struktur tabel basis data dan 30 gambar tampilan antarmuka sistem) serta **37 placeholder listing kode program** (`Listing 5.1` s/d `Listing 5.37` yang tersebar pada 11 subbab fitur).
+5. Secara keseluruhan, kerangka Bab 5 ini memuat **41 placeholder gambar** (`Gambar 5.1` s/d `Gambar 5.41`, terdiri atas 10 gambar struktur tabel basis data dan 31 gambar tampilan antarmuka sistem) serta **39 placeholder listing kode program** (`Listing 5.1` s/d `Listing 5.39` yang tersebar pada 11 subbab fitur).

@@ -61,7 +61,7 @@ Setelah mempelajari bab ini, kamu mampu:
 ```php
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user() || $request->user()->role !== 'admin') {
+        if (! $request->user() || $request->user()->role !== 'admin') {
             abort(403, 'Akses khusus administrator.');
         }
 
@@ -72,7 +72,7 @@ Setelah mempelajari bab ini, kamu mampu:
 | Baris | Kode | Penjelasan |
 |---|---|---|
 | 18 | `handle(Request $request, Closure $next): Response` | Setiap request yang lewat grup `admin` masuk ke fungsi ini lebih dulu sebelum menyentuh Controller. `$next` adalah fungsi penerus ke tujuan berikutnya. |
-| 20 | `if (!$request->user() \|\| $request->user()->role !== 'admin')` | Mengecek apakah user belum login (`null`) **atau** kolom `role`-nya bukan `'admin'`. |
+| 20 | `if (! $request->user() \|\| $request->user()->role !== 'admin')` | Mengecek apakah user belum login (`null`) **atau** kolom `role`-nya bukan `'admin'`. |
 | 21 | `abort(403, ...)` | Menghentikan request seketika dan mengirim HTTP `403 Forbidden`. |
 | 24 | `return $next($request);` | Jika benar admin, teruskan request ke Controller. |
 
@@ -101,7 +101,7 @@ Setelah mempelajari bab ini, kamu mampu:
 - **Mengapa `view` memakai `?User $user` (boleh null) sedangkan `update` memakai `User $user`?**
   Karena lagu publik boleh dilihat oleh **Guest** (`$user === null`), sehingga `?User` mengizinkan Laravel mengecek policy untuk tamu. Sebaliknya, aksi `update` atau `delete` selalu membutuhkan pengguna yang sudah login.
 
-### C. Controller `SongController::store()` (`app/Http/Controllers/SongController.php` L62–118)
+### C. Controller `SongController::store()` (`app/Http/Controllers/SongController.php` L64–138)
 
 ```php
     public function store(Request $request)
@@ -112,47 +112,76 @@ Setelah mempelajari bab ini, kamu mampu:
             'artist' => ['nullable', 'string', 'max:255'],
             'default_key' => ['nullable', 'string', 'max:45'],
             'bpm' => 'required|integer|min:40|max:240',
-            'time_signature' => 'required|in:4/4,3/4,2/4,6/8',
+            'time_signature' => 'required|string|in:4/4,3/4,2/4,6/8',
             'visibility' => 'required|in:public,private',
         ], [
-            'title.max' => 'Judul lagu maksimal 120 karakter.',
+            'title.required' => 'Judul lagu wajib diisi.',
+            'default_key.max' => 'Nada dasar maksimal 45 karakter.',
+            'bpm.required' => 'BPM wajib diisi.',
+            'bpm.integer' => 'BPM harus berupa angka.',
+            'bpm.min' => 'BPM minimal 40.',
+            'bpm.max' => 'BPM maksimal 240.',
+            'time_signature.required' => 'Time signature wajib dipilih.',
+            'visibility.required' => 'Visibilitas lagu wajib dipilih.',
         ]);
 
-        // Cek Kuota Lagu Pengguna
-        if (auth()->user()->role !== 'admin') {
-            $songCount = Song::where('user_id', auth()->id())->count();
-            if ($songCount >= auth()->user()->song_limit) {
-                return back()->with('error', 'Kuota lagu Anda telah penuh (Maksimal ' . auth()->user()->song_limit . ' lagu).');
-            }
-        }
-
-        // 2. Query Database
-        $artistId = null;
-        if (!empty($validated['artist']) && trim($validated['artist']) !== '') {
-            $artistName = trim($validated['artist']);
-            $artist = Artist::firstOrCreate(['name' => $artistName]);
-            $artistId = $artist->id;
-        }
-
+        // 2. Query Database (Transaksi + lockForUpdate pada baris user untuk mencegah race condition kuota)
+        $trimmedArtist = isset($validated['artist']) ? trim($validated['artist']) : '';
         [$numerator, $denominator] = explode('/', $validated['time_signature']);
+        $trimmedKey = isset($validated['default_key']) ? trim($validated['default_key']) : '';
 
-        $song = Song::create([
-            'user_id' => auth()->id(),
-            'title' => $validated['title'],
-            'artist_id' => $artistId,
-            'default_key' => !empty($validated['default_key']) ? trim($validated['default_key']) : null,
-            'bpm' => $validated['bpm'],
-            'time_signature_numerator' => (int) $numerator,
-            'time_signature_denominator' => (int) $denominator,
-            'visibility' => $validated['visibility'],
-        ]);
+        $creationResult = DB::transaction(function () use ($validated, $trimmedArtist, $numerator, $denominator, $trimmedKey) {
+            $lockedUser = User::where('id', auth()->id())->lockForUpdate()->firstOrFail();
 
-        // 3. Response / Redirect
-        return redirect()->route('my.songs')->with('success', 'Lagu baru berhasil dibuat!');
+            if ($lockedUser->role !== 'admin') {
+                $currentSongCount = Song::where('user_id', $lockedUser->id)->count();
+                if ($currentSongCount >= $lockedUser->song_limit) {
+                    return [
+                        'quota_exceeded' => true,
+                        'song_limit'     => $lockedUser->song_limit,
+                        'song'           => null,
+                    ];
+                }
+            }
+
+            $artistId = null;
+            if ($trimmedArtist !== '') {
+                $artist = Artist::firstOrCreate([
+                    'name' => $trimmedArtist,
+                ]);
+                $artistId = $artist->id;
+            }
+
+            $song = Song::create([
+                'user_id'                    => $lockedUser->id,
+                'title'                      => $validated['title'],
+                'artist_id'                  => $artistId,
+                'default_key'                => $trimmedKey !== '' ? $trimmedKey : null,
+                'bpm'                        => (int) $validated['bpm'],
+                'time_signature_numerator'   => (int) $numerator,
+                'time_signature_denominator' => (int) $denominator,
+                'visibility'                 => $validated['visibility'],
+            ]);
+
+            return [
+                'quota_exceeded' => false,
+                'song_limit'     => $lockedUser->song_limit,
+                'song'           => $song,
+            ];
+        });
+
+        if ($creationResult['quota_exceeded']) {
+            return back()->with('error', 'Batas kuota lagu (' . $creationResult['song_limit'] . ' lagu) telah tercapai. Hapus lagu lama untuk membuat lagu baru.');
+        }
+
+        $song = $creationResult['song'];
+
+        // 3. Response / Render View
+        return redirect()->route('my.songs')->with('status', 'Lagu "' . $song->title . '" berhasil dibuat.');
     }
 ```
 
-- **Perhatikan alur linear 3 tahap:** (1) Validasi & cek kuota → (2) Resolusi `Artist::firstOrCreate` + pecah `"4/4"` dengan `explode('/', ...)` + `Song::create` → (3) Redirect ke `my.songs`.
+- **Perhatikan alur linear 3 tahap:** (1) Validasi input → (2) Transaksi DB + `lockForUpdate()` pada baris `users` agar dua request bersamaan tidak bisa melampaui `song_limit`, resolusi `Artist::firstOrCreate`, pecah `"4/4"` dengan `explode('/', ...)`, dan `Song::create` → (3) Redirect ke `my.songs` dengan flash `status`.
 - **Perbaikan audit 29 Nov 2026:** Baris 66 (`'title' => 'required|string|max:120'`) diselaraskan dari sebelumnya `max:255` agar sesuai dengan panjang `VARCHAR(120)` di tabel `songs`.
 
 ---

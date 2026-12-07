@@ -29,33 +29,67 @@ Panel admin adalah ruang kontrol pengelola sistem. Seluruh rute berada di dalam 
 
 ## 2. Bedah Kode Line-by-Line Aturan Keamanan Penghapusan
 
-### A. User: Cegah Admin Hapus Diri Sendiri (`UserController.php` L52–61)
+### A. User: Ubah Role/Kuota & Cegah Admin Hapus/Turunkan Diri Sendiri (`app/Http/Controllers/UserController.php` L54–98)
 
 ```php
+    public function update(Request $request, User $user)
+    {
+        // 1. Otorisasi & Validasi Input (Otorisasi ditangani oleh middleware 'admin')
+        $validated = $request->validate([
+            'role'       => ['required', 'string', 'in:user,admin'],
+            'song_limit' => ['required', 'integer', 'min:0', 'max:255'],
+        ], [
+            'role.required'      => 'Role pengguna wajib dipilih.',
+            'role.in'            => 'Role pengguna hanya boleh bernilai Member (user) atau Admin (admin).',
+            'song_limit.required'=> 'Kuota lagu wajib diisi.',
+            'song_limit.integer' => 'Kuota lagu harus berupa angka bulat.',
+            'song_limit.min'     => 'Kuota lagu minimal 0.',
+            'song_limit.max'     => 'Kuota lagu maksimal 255.',
+        ]);
+
+        if ($user->id === auth()->id() && $validated['role'] !== $user->role) {
+            return back()->with('error', 'Anda tidak dapat mengubah role akun Anda sendiri.');
+        }
+
+        // 2. Query Database
+        $user->update([
+            'role'       => $validated['role'],
+            'song_limit' => (int) $validated['song_limit'],
+        ]);
+
+        // 3. Response / Redirect
+        return back()->with('status', 'Data pengguna "' . $user->username . '" berhasil diperbarui.');
+    }
+
     public function destroy(User $user)
     {
         if ($user->id === auth()->id()) {
-            return back()->with('error', 'Tidak dapat menghapus akun sendiri.');
+            return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
         }
 
         $user->deleteWithSongs();
 
-        return redirect()->route('admin.users.index')->with('success', 'Pengguna berhasil dihapus.');
+        return back()->with('status', 'Pengguna dan seluruh lagunya berhasil dihapus.');
     }
 ```
 
-- **Penjelasan:** Baris 54 melindungi admin agar tidak secara tidak sengaja menghapus akunnya sendiri yang sedang login, dan baris 58 memanggil `deleteWithSongs()` agar seluruh file *backing track* milik user tersebut ikut bersih dari storage. *(Catatan: pada `UserController.php` saat ini hanya terdapat `index` dan `destroy`; belum ada endpoint UI untuk mengubah `role` atau `song_limit` dari tabel admin.)*
+- **Penjelasan:** Baris 69 melindungi admin agar tidak menurunkan role akunnya sendiri saat memperbarui role/`song_limit` (`PATCH /admin/users/{user}`), baris 91 melindungi admin agar tidak menghapus akunnya sendiri, dan baris 95 memanggil `deleteWithSongs()` agar seluruh file *backing track* milik user tersebut ikut bersih dari storage.
 
 ### B. Artis vs Kategori: Dua Strategi Penghapusan yang Berbeda
 
 1. **`ArtistController::destroy()` (`app/Http/Controllers/ArtistController.php` L122–139) — Menolak jika masih dipakai:**
    ```php
-   if ($artist->songs()->count() > 0) {
-       return back()->with('error', 'Artis tidak dapat dihapus karena masih memiliki lagu terkait.');
+   $songsCount = $artist->songs()->count();
+   if ($songsCount > 0) {
+       return redirect()
+           ->route('admin.artists.index')
+           ->with('error', "Artis \"{$artist->name}\" tidak dapat dihapus karena masih digunakan pada {$songsCount} lagu.");
    }
+
+   $artistName = $artist->name;
    $artist->delete();
    ```
-   Meskipun di migrasi `songs.artist_id` menggunakan `nullOnDelete()`, controller sengaja menolak penghapusan artis yang masih punya lagu agar data katalog tidak mendadak kehilangan keterangan artis secara massal.
+   Selaras dengan constraint database `songs.artist_id` (`NULL, ON DELETE RESTRICT, ON UPDATE CASCADE`), controller menolak penghapusan artis yang masih dipakai oleh lagu agar data katalog tidak kehilangan relasi artisnya.
 
 2. **`CategoryController::destroy()` (`app/Http/Controllers/CategoryController.php` L173–192) — Melepas relasi pivot lalu menghapus kategori:**
    ```php
