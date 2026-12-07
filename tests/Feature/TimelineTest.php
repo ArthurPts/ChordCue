@@ -287,10 +287,10 @@ test('transpose ke chord yang sudah ada di DB tetapi belum memiliki audio otomat
 
     // Verifikasi GenerateChordAudio tetap di-dispatch untuk chord eksisting yang belum punya audio
     Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $job) use ($existingD) {
-        return $job->chordId === $existingD->id;
+        return $job->idChord === $existingD->id;
     });
     Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $job) use ($existingBm) {
-        return $job->chordId === $existingBm->id;
+        return $job->idChord === $existingBm->id;
     });
 });
 

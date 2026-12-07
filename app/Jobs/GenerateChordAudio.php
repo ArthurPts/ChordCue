@@ -29,7 +29,7 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
     public int $timeout = 90;
     public int $uniqueFor = 120;
 
-    public function __construct(public int $chordId, public bool $force = false)
+    public function __construct(public int $idChord, public bool $paksaBuatUlang = false)
     {
         $this->tries = max(1, (int) config('tts.tries', 3));
         $this->timeout = max(10, (int) config('tts.job_timeout', 90));
@@ -41,9 +41,9 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
      */
     public function uniqueId(): string
     {
-        return $this->force
-            ? 'generate-chord-audio-' . $this->chordId . '-force-' . Str::uuid()->toString()
-            : 'generate-chord-audio-' . $this->chordId;
+        return $this->paksaBuatUlang
+            ? 'generate-chord-audio-' . $this->idChord . '-force-' . Str::uuid()->toString()
+            : 'generate-chord-audio-' . $this->idChord;
     }
 
     public function backoff(): array
@@ -71,14 +71,14 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
 
     public function handle(): void
     {
-        $dataChord = DB::table('chords')->where('id', $this->chordId)->first();
+        $dataChord = DB::table('chords')->where('id', $this->idChord)->first();
         if (!$dataChord) {
             return;
         }
 
         $diskTts = Storage::disk(config('tts.disk'));
 
-        if (!$this->force && $dataChord->file_path && $diskTts->exists($dataChord->file_path)) {
+        if (!$this->paksaBuatUlang && $dataChord->file_path && $diskTts->exists($dataChord->file_path)) {
             return; // sudah ada
         }
 
@@ -86,7 +86,7 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
         $pathRelatif = trim((string) config('tts.directory', 'chords/audio'), '/') . '/' . self::fileName($dataChord->name) . '.mp3';
         $diskTts->makeDirectory(dirname($pathRelatif));
 
-        if (!$this->force && $diskTts->exists($pathRelatif) && $diskTts->size($pathRelatif) > 0) {
+        if (!$this->paksaBuatUlang && $diskTts->exists($pathRelatif) && $diskTts->size($pathRelatif) > 0) {
             if ($dataChord->file_path !== $pathRelatif) {
                 DB::table('chords')->where('id', $dataChord->id)->update(['file_path' => $pathRelatif]);
             }

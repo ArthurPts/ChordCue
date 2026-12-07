@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\Storage;
 class SongTimelineController extends Controller
 {
     public function __construct(
-        private ChordTransposer $transposer,
-        private PronunciationGenerator $pronunciationGenerator
+        private ChordTransposer $transposerChord,
+        private PronunciationGenerator $pembuatPelafalan
     ) {
     }
 
@@ -72,7 +72,7 @@ class SongTimelineController extends Controller
             ? $lagu->default_key
             : null;
         if ($kunciTranspose && $langkahTranspose !== 0) {
-            $kunciTranspose = $this->transposer->transpose($kunciTranspose, $langkahTranspose);
+            $kunciTranspose = $this->transposerChord->transpose($kunciTranspose, $langkahTranspose);
         }
 
         // Susun data backing track
@@ -100,7 +100,7 @@ class SongTimelineController extends Controller
                     $namaChordTarget = $chordAsli ? $chordAsli->name : '';
 
                     if ($langkahTranspose !== 0 && $namaChordTarget !== '') {
-                        $namaChordTarget = $this->transposer->transpose($namaChordTarget, $langkahTranspose);
+                        $namaChordTarget = $this->transposerChord->transpose($namaChordTarget, $langkahTranspose);
                     }
 
                     if (!isset($cacheChord[$namaChordTarget])) {
@@ -108,7 +108,7 @@ class SongTimelineController extends Controller
                             $modelChord = $chordAsli;
                         } else {
                             // Cari atau buat chord baru secara aman terhadap race condition (§7.5 no. 6)
-                            $pelafalan = $this->pronunciationGenerator->generate($namaChordTarget);
+                            $pelafalan = $this->pembuatPelafalan->generate($namaChordTarget);
                             try {
                                 $modelChord = Chord::firstOrCreate(
                                     ['name' => $namaChordTarget],

@@ -15,9 +15,9 @@ namespace App\Services;
 class PronunciationGenerator
 {
     /**
-     * @param array<string, mixed>|null $config Override konfigurasi kustom (opsional, untuk testing)
+     * @param array<string, mixed>|null $configKustom Override konfigurasi kustom (opsional, untuk testing)
      */
-    public function __construct(private ?array $config = null)
+    public function __construct(private ?array $configKustom = null)
     {
     }
 
@@ -497,8 +497,8 @@ class PronunciationGenerator
             }
         }
 
-        if ($this->config !== null) {
-            return array_merge($configDasar, $this->config);
+        if ($this->configKustom !== null) {
+            return array_merge($configDasar, $this->configKustom);
         }
 
         return $configDasar;

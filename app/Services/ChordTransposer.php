@@ -18,7 +18,7 @@ class ChordTransposer
      *
      * @var array<int, string>
      */
-    private array $sharpScale = [
+    private array $tanggaNadaKres = [
         0  => 'C',
         1  => 'C#',
         2  => 'D',
@@ -38,7 +38,7 @@ class ChordTransposer
      *
      * @var array<int, string>
      */
-    private array $flatScale = [
+    private array $tanggaNadaMol = [
         0  => 'C',
         1  => 'Db',
         2  => 'D',
@@ -58,7 +58,7 @@ class ChordTransposer
      *
      * @var array<string, int>
      */
-    private array $noteIndices = [
+    private array $petaIndeksNada = [
         'C'  => 0,  'B#' => 0,
         'C#' => 1,  'Db' => 1,
         'D'  => 2,
@@ -187,18 +187,18 @@ class ChordTransposer
      */
     private function shiftNote(string $nada, int $jumlahSemitone): string
     {
-        if (!isset($this->noteIndices[$nada])) {
+        if (!isset($this->petaIndeksNada[$nada])) {
             return $nada;
         }
 
-        $indeksSaatIni = $this->noteIndices[$nada];
+        $indeksSaatIni = $this->petaIndeksNada[$nada];
 
         // Normalisasi pergeseran semitone dalam modular 12
         $indeksBaru = ($indeksSaatIni + ($jumlahSemitone % 12) + 12) % 12;
 
         // Memakai flat scale jika nada asal memakai 'b', selain itu sharp scale (§7.5 no. 3)
         $pakaiMol = str_contains($nada, 'b');
-        $tanggaNada = $pakaiMol ? $this->flatScale : $this->sharpScale;
+        $tanggaNada = $pakaiMol ? $this->tanggaNadaMol : $this->tanggaNadaKres;
 
         return $tanggaNada[$indeksBaru];
     }

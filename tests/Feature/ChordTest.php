@@ -94,7 +94,7 @@ test('admin can create a new chord with optional diagram upload', function () {
         'chord_id' => $createdChord->id,
     ]);
     Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $job) use ($createdChord) {
-        return $job->chordId === $createdChord->id;
+        return $job->idChord === $createdChord->id;
     });
 });
 
@@ -115,7 +115,7 @@ test('admin can create a new chord without diagram and uses default placeholder'
     $createdChord = Chord::where('name', 'Cdim7')->first();
     expect($createdChord->diagram_url)->toContain('No_Image_Available.jpg');
     Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $job) use ($createdChord) {
-        return $job->chordId === $createdChord->id;
+        return $job->idChord === $createdChord->id;
     });
 });
 
@@ -178,7 +178,7 @@ test('admin can update an existing chord', function () {
         'pronunciation' => 'Updated Pronunciation',
     ]);
     Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $job) use ($chord) {
-        return $job->chordId === $chord->id && $job->force === true;
+        return $job->idChord === $chord->id && $job->paksaBuatUlang === true;
     });
 });
 
@@ -205,7 +205,7 @@ test('updating chord name or pronunciation removes old audio file and queues tts
     Storage::disk('public')->assertMissing($oldAudioPath);
     expect($chord->fresh()->file_path)->toBeNull();
     Queue::assertPushed(GenerateChordAudio::class, function (GenerateChordAudio $job) use ($chord) {
-        return $job->chordId === $chord->id && $job->force === true;
+        return $job->idChord === $chord->id && $job->paksaBuatUlang === true;
     });
 });
 

@@ -22,7 +22,7 @@ class ServeAllCommand extends Command
     protected $description = 'Jalankan php artisan serve beserta queue worker (TTS) sekaligus';
 
     /** @var array<string, Process> */
-    private array $processes = [];
+    private array $daftarProses = [];
 
     public function handle(): int
     {
@@ -30,7 +30,7 @@ class ServeAllCommand extends Command
         $pathArtisan = base_path('artisan');
         $lingkunganAnak = $this->buildCleanChildEnv();
 
-        $this->processes['server'] = new Process(
+        $this->daftarProses['server'] = new Process(
             [$binerPhp, $pathArtisan, 'serve', '--host=' . $this->option('host'), '--port=' . $this->option('port')],
             base_path(),
             $lingkunganAnak
@@ -40,7 +40,7 @@ class ServeAllCommand extends Command
             // queue:listen memuat ulang kode & .env tiap job, nyaman untuk development
             $maksPercobaanWorker = max(1, (int) config('tts.tries', 3));
             $batasWaktuWorker = max(10, (int) config('tts.job_timeout', 90));
-            $this->processes['worker'] = new Process(
+            $this->daftarProses['worker'] = new Process(
                 [$binerPhp, $pathArtisan, 'queue:listen', '--tries=' . $maksPercobaanWorker, '--timeout=' . $batasWaktuWorker, '--sleep=1'],
                 base_path(),
                 $lingkunganAnak
@@ -49,7 +49,7 @@ class ServeAllCommand extends Command
 
         register_shutdown_function(fn () => $this->stopAll());
 
-        foreach ($this->processes as $namaLayanan => $proses) {
+        foreach ($this->daftarProses as $namaLayanan => $proses) {
             $proses->setTimeout(null);
             $proses->start(function (string $tipeKeluaran, string $bufferKeluaran) use ($namaLayanan) {
                 foreach (preg_split('/\R/', rtrim($bufferKeluaran)) as $barisKeluaran) {
@@ -63,12 +63,12 @@ class ServeAllCommand extends Command
         $this->info('Server + worker berjalan. Tekan Ctrl+C untuk berhenti.');
 
         // Berhenti kalau salah satu proses mati
-        while (collect($this->processes)->every(fn (Process $itemProses) => $itemProses->isRunning())) {
+        while (collect($this->daftarProses)->every(fn (Process $itemProses) => $itemProses->isRunning())) {
             usleep(200000);
         }
 
         $kodeKeluar = 0;
-        foreach ($this->processes as $namaLayanan => $proses) {
+        foreach ($this->daftarProses as $namaLayanan => $proses) {
             if (!$proses->isRunning() && $proses->getExitCode() !== 0) {
                 $this->error("Proses [$namaLayanan] berhenti dengan kode {$proses->getExitCode()}.");
                 $kodeKeluar = 1;
@@ -118,7 +118,7 @@ class ServeAllCommand extends Command
 
     private function stopAll(): void
     {
-        foreach ($this->processes as $proses) {
+        foreach ($this->daftarProses as $proses) {
             if ($proses->isRunning()) {
                 $proses->stop(3);
             }
