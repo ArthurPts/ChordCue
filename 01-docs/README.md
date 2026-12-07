@@ -36,11 +36,11 @@ Direktori `01-docs/` menyimpan seluruh dokumen spesifikasi, panduan desain, setu
 - [PLAN.md](plans/PLAN.md) — Rencana implementasi sistem inti ChordCue.
 - [AUTOSCROLL_PLAN.md](plans/AUTOSCROLL_PLAN.md) — Rencana implementasi fitur *auto-scroll* Player.
 - [CLEANUP_PLAN.md](plans/CLEANUP_PLAN.md) — Rencana audit & pembersihan kode awal.
+- [guide-and-mentoring-task.md](plans/guide-and-mentoring-task.md) — Catatan rencana penyusunan panduan belajar & mentoring codebase.
 
 ### 5. `skripsi/` — Dokumen Tugas Akhir
 - [BAB1-3_160423183.md](skripsi/BAB1-3_160423183.md) — Naskah BAB 1–3.
 - [BAB4_160423183.md](skripsi/BAB4_160423183.md) — Naskah BAB 4.
-- [BAB5_160423183.md](skripsi/BAB5_160423183.md) — Naskah BAB 5.
 - [kerangka-bab5.md](skripsi/kerangka-bab5.md) — Kerangka penulisan BAB 5.
 
 ### 6. `arsip/` — Arsip Historis & Mockup Awal

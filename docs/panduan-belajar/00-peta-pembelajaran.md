@@ -43,7 +43,7 @@ flowchart TD
 | **A. Fondasi** | [02 — Fondasi Pemrograman](02-fondasi-pemrograman.md) | Client-server, HTTP, variabel/function PHP & JS, `async/await`, DOM | Bab 01 |
 | **A. Fondasi** | [03 — Teknologi yang Digunakan](03-teknologi-yang-digunakan.md) | PHP 8.2+, Laravel 12, Breeze, Alpine, Tailwind, Vite, `edge-tts` | Bab 02 |
 | **B. Gambaran Besar** | [04 — Arsitektur dan Struktur Proyek](04-arsitektur-dan-struktur-proyek.md) | Pola MVC + Service + Job + Policy, struktur direktori aktual | Bab 01–03 |
-| **B. Gambaran Besar** | [05 — Database dan Relasi](05-database-dan-relasi.md) | 10 tabel inti ChordCue + 3 tabel bawaan Laravel, ERD, migrasi, Eloquent | Bab 04 |
+| **B. Gambaran Besar** | [05 — Database dan Relasi](05-database-dan-relasi.md) | 10 tabel inti ChordCue + 7 tabel infrastruktur Laravel (12 file migrasi), ERD, Eloquent | Bab 04 |
 | **C. Alur Eksekusi** | [06 — Alur Kerja Aplikasi](06-alur-kerja-aplikasi.md) | Perjalanan request dari browser ke DB dan audio player secara berurutan | Bab 04–05 |
 | **C. Alur Eksekusi** | [07 — Backend dan Routing](07-backend-dan-routing.md) | `routes/web.php`, middleware `auth`/`admin`, `SongPolicy`, controller, service, job | Bab 05–06 |
 | **C. Alur Eksekusi** | [08 — Frontend dan Interaksi](08-frontend-dan-interaksi.md) | Blade, Tailwind token (`tokens.css`), Alpine `x-data`, `fetch` JSON, Web Audio | Bab 06–07 |

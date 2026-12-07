@@ -31,8 +31,8 @@ Setelah mempelajari bab ini, kamu mampu:
 | **Database** | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | `mysql`, `127.0.0.1`, `3306`, `chordcue` | `config/database.php` | Koneksi ke MySQL 8 |
 | **Session & Cache** | `SESSION_DRIVER`, `CACHE_STORE` | `database`, `database` | `config/session.php`, `cache.php` | Menyimpan sesi login dan cache ke tabel DB |
 | **Queue** | `QUEUE_CONNECTION` | **`database`** *(atau `sync` jika tanpa worker)* | `config/queue.php` | Menentukan apakah job `GenerateChordAudio` masuk tabel `jobs` untuk worker atau dieksekusi langsung |
-| **Edge-TTS** | `TTS_DRIVER`, `TTS_VOICE`, `TTS_RATE`, `TTS_ENABLED`, `TTS_TRIES`, `TTS_TIMEOUT`, `TTS_JOB_TIMEOUT`, `TTS_DISK`, `TTS_DIRECTORY` *(+ `TTS_COMMAND` khusus fallback `python`)* | `php`, `id-ID-ArdiNeural`, `+0%`, `true`, `3`, `60`, `90`, `public`, `chords/audio` | `config/tts.php` | Mengatur driver TTS (`php` = `afaya/edge-tts` bawaan, `python` = fallback CLI), suara, batas waktu proses, dan lokasi simpan MP3 |
-| **ChordCue** | `CHORDCUE_BACKING_TRACK_MAX_MB`, `CHORDCUE_CHORD_DIAGRAM_MAX_MB`, `CHORDCUE_CUE_MARGIN_MS`, `CHORDCUE_PLAYER_POLL_INTERVAL_SECONDS`, `CHORDCUE_PLAYER_POLL_TIMEOUT_SECONDS` | `15`, `2`, `1000`, `3`, `60` | `config/chordcue.php` | Batas upload MP3/diagram, margin aba-aba chord (ms), serta interval & timeout polling Player |
+| **Edge-TTS** | `TTS_DRIVER`, `TTS_VOICE`, `TTS_RATE`, `TTS_ENABLED`, `TTS_TRIES`, `TTS_TIMEOUT`, `TTS_JOB_TIMEOUT`, `TTS_DISK`, `TTS_DIRECTORY` *(+ `TTS_COMMAND` khusus fallback `python`, serta opsional `TTS_WSS_URL` & `TTS_SEC_MS_GEC_VERSION`)* | `php`, `id-ID-ArdiNeural`, `+0%`, `true`, `3`, `60`, `90`, `public`, `chords/audio` | `config/tts.php` | Mengatur driver TTS (`php` = `afaya/edge-tts` bawaan, `python` = fallback CLI), suara, batas waktu proses, dan lokasi simpan MP3 |
+| **ChordCue** | `CHORDCUE_BACKING_TRACK_MAX_MB`, `CHORDCUE_CHORD_DIAGRAM_MAX_MB`, `CHORDCUE_CUE_MARGIN_MS`, `CHORDCUE_PLAYER_POLL_INTERVAL_SECONDS`, `CHORDCUE_PLAYER_POLL_TIMEOUT_SECONDS` *(+ opsional `CHORDCUE_SPEECH_SILENCE_DB` & `CHORDCUE_CHORD_CUE_TRIM_MS`)* | `15`, `2`, `1000`, `3`, `60` *(opsional: `-40.0`, `0`)* | `config/chordcue.php` | Batas upload MP3/diagram, margin aba-aba chord (ms), kalibrasi akhir ucapan TTS, serta interval & timeout polling Player |
 
 > **Catatan `TTS_DRIVER`:** Secara bawaan `TTS_DRIVER=php` memakai pustaka Composer `afaya/edge-tts` (hanya butuh ekstensi PHP `json` & `openssl`, tanpa Python). Variabel `TTS_COMMAND` hanya dipakai jika kamu secara eksplisit mengganti ke `TTS_DRIVER=python`.
 
@@ -76,7 +76,7 @@ php artisan serve:all
 3. Jalankan `composer install --no-dev --optimize-autoloader`, `npm run build`, `php artisan migrate --force`, dan `php artisan storage:link`.
 4. Jalankan cache optimasi Laravel: `php artisan config:cache`, `php artisan route:cache`, `php artisan view:cache`.
 5. Jalankan `php artisan queue:work --tries=3 --timeout=90` secara persisten di background menggunakan manajer proses seperti **Supervisor** (jangan memakai `serve:all`, karena di production web dilayani oleh Nginx/Apache + PHP-FPM).
-6. Pastikan folder `storage/` dan `bootstrap/cache/` dapat ditulisi oleh user web server (`www-data`), dan bila file audio ditaruh di object storage/CDN terpisah (mis. S3), aktifkan header **CORS** agar `fetch()` dari `AudioEngine` diizinkan browser.
+6. Pastikan folder `storage/` dan `bootstrap/cache/` dapat ditulisi oleh user web server (`www-data`), dan bila file audio ditaruh di object storage/CDN terpisah (mis. S3), aktifkan header **CORS** agar `fetch()` dari `MesinAudio` diizinkan browser.
 
 ---
 
@@ -91,7 +91,7 @@ php artisan serve:all
 ## 5. Latihan & Kuis
 
 ### Latihan
-1. Buka `config/tts.php` L25 dan jelaskan bagaimana string `TTS_COMMAND="py -m edge_tts"` diubah menjadi array perintah `['py', '-m', 'edge_tts']`.
+1. Buka `config/tts.php` L35 dan jelaskan bagaimana string `TTS_COMMAND="py -m edge_tts"` diubah menjadi array perintah `['py', '-m', 'edge_tts']`.
 2. Buka `app/Console/Commands/ServeAllCommand.php` L39–47 dan temukan dari config mana nilai `--tries` dan `--timeout` diambil.
 
 ### Kuis

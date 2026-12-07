@@ -60,8 +60,10 @@ Sistem warna ChordCue menggunakan token semantik berbasis CSS Custom Variables y
 | `text-ink` | `--color-text-primary` | `#E8EEF9` | 13.5:1 di `#0A0F1A` | Teks judul utama dan isi penting berbobot. |
 | `text-ink-secondary` | `--color-text-secondary` | `#A3AEC4` | 7.6:1 di `#0A0F1A` | Teks pendukung, nama artis, label form, ikon netral. |
 | `text-ink-tertiary` | `--color-text-tertiary` | `#8A95AB` | 5.2:1 di `#0A0F1A` | Placeholder form, hint keterangan rentang BPM. |
+| `text-ink-disabled` | `--color-text-disabled` | `#5B6478` | N/A | Teks dan ikon dalam status nonaktif (`disabled`). |
 | `text-error` / `bg-error-tint` | `--color-error` / `--color-error-tint` | `#E5766E` / `#2A232F` | 4.8:1 | Aksi destruktif (Hapus), alert error, status gagal. |
-| `text-success` | `--color-success` | `#5CC8A1` | 9.2:1 di `#0A0F1A` | Indikator sukses simpan, status berhasil. |
+| `text-warning` / `bg-warning-tint` | `--color-warning` / `--color-warning-tint` | `#E4B65B` / `#2B2620` | N/A | Status peringatan, indikator menunggu/degradasi audio. |
+| `text-success` / `bg-success-tint` | `--color-success` / `--color-success-tint` | `#5CC8A1` / `#162C2B` | 9.2:1 di `#0A0F1A` | Indikator sukses simpan, status berhasil. |
 
 > [!IMPORTANT]
 > **Larangan Warna Hex Arbitrer**: Dilarang menggunakan warna hex kustom seperti `#DE6D62`, `#E06D63`, atau `#5B8DF6` langsung di Blade. Gunakan utility semantik di atas untuk menjamin konsistensi palet studio.
@@ -72,7 +74,7 @@ Sistem warna ChordCue menggunakan token semantik berbasis CSS Custom Variables y
 
 ### A. Tipografi
 Aplikasi mengandalkan **System Font Stack** bawaan sistem operasi tanpa memuat file font eksternal:
-- **UI Utama**: `font-sans` (`ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`).
+- **UI Utama**: `font-sans` (`ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`).
 - **Data Metrik Musik**: `font-mono` (`ui-monospace, "SF Mono", Menlo, Consolas, monospace`) untuk BPM, birama, nama chord, dan penomoran teknis.
 
 ### B. Matriks Border Radius
@@ -80,42 +82,42 @@ Aplikasi mengandalkan **System Font Stack** bawaan sistem operasi tanpa memuat f
 - `rounded-sm`: **8px** — tombol formulir, tombol tabel, input teks, dropdown, badge chip.
 - `rounded-md`: **10px** — batang navbar, dropzone upload diagram, kartu filter.
 - `rounded-lg`: **12px** — kartu lagu, kontainer modal, wrapper tabel admin, panel pratinjau pustaka chord.
-- `rounded-full`: **9999px** — indikator radio, pill status, avatar bulat, tombol paginasi.
+- `rounded-full`: **999px** — indikator radio, pill status, avatar bulat *(catatan: tombol paginasi memakai `rounded-sm` / 8px)*.
 
 ---
 
 ## 4. Standar Desain Komponen
 
 ### A. Kartu Lagu (*Song Card*)
-- **Struktur**: `bg-surface-1 border border-subtle rounded-lg p-16 sm:p-20 hover:border-accent/40 transition-all`.
-- **Hierarki**: judul tebal (`font-bold text-ink text-base sm:text-lg`), nama artis (`text-ink-secondary text-xs sm:text-sm`), baris metrik BPM (`font-mono text-accent`) + birama (`font-mono text-ink-secondary`) + tag kategori, tombol Putar berkontras tinggi dan tombol Edit sekunder.
+- **Struktur**: `bg-surface-1 border border-subtle rounded-lg p-20 hover:border-accent/40 hover:bg-surface-2/20 transition-all`.
+- **Hierarki**: judul lagu (`text-ink`), nama artis (`text-ink-secondary`), baris metrik BPM (`font-mono text-ink`), Nada (`font-mono text-ink`), dan birama (`font-mono text-ink`) + tag kategori, tombol `Mulai Latihan` di katalog publik atau aksi `Putar` / `Edit` / `Hapus` di mode kelola (`$bisaKelola`).
 
 ### B. Pustaka Chord (*Chord Library*)
 - **Kapasitas**: **25 chord per halaman**, grid 5 kolom di desktop (`ChordController@index`).
 - **Panel Pratinjau Kanan**: sticky di desktop (`lg:sticky lg:top-[88px] self-start`).
-- **Interaksi Reaktif**: Alpine.js (`@click="selectChord({...})"`) memperbarui gambar diagram, nama chord, dan cara baca secara instan.
-- **Diagram**: gambar diagram (unggahan admin, fallback `No_Image_Available.jpg`) duduk langsung di kartu tanpa outline ganda maupun latar pastel. Visualisasi fret SVG sudah dihapus.
+- **Interaksi Reaktif**: Alpine.js (`@click="pilihChord({...})"`) memperbarui gambar diagram, nama chord, dan cara baca secara instan.
+- **Diagram**: gambar diagram (unggahan admin, fallback `No_Image_Available.jpg`) dirender dalam kontainer berlatar `bg-white` agar garis hitam diagram mudah dibaca. Visualisasi fret SVG sudah dihapus.
 
 ### C. Paginasi Mengambang
-- `<x-pagination>` memakai `fixed bottom-0 inset-x-0 z-sticky backdrop-blur-md bg-base/90 border-t border-subtle/50 py-12 flex justify-center`.
-- Halaman berpaginasi (`welcome`, `my-songs`, `chords`, `admin/songs`, `admin/users`) memakai `pb-[88px]` agar konten terbawah tidak tertutup.
+- `<x-pagination>` memakai `fixed bottom-0 inset-x-0 z-sticky py-10 px-16 bg-base/90 backdrop-blur-md border-t border-subtle flex items-center justify-center`.
+- Halaman berpaginasi (`welcome`, `my-songs`, `chords`, `admin/songs`, `admin/users`, `admin/artists`, `admin/categories`) memakai `pb-[88px]` agar konten terbawah tidak tertutup.
 
-### D. Modal Dialog (*Create Song, Create Chord, Edit Chord*)
+### D. Modal Dialog (*Create Song, Create Chord, Edit Chord, & Admin Modals*)
 - **Backdrop**: `bg-overlay backdrop-blur-sm fixed inset-0`.
-- **Kontainer**: `bg-surface-1 border border-subtle rounded-lg shadow-2xl p-24 sm:p-28 max-w-[520px]`.
+- **Kontainer**: `bg-surface-1 border border-subtle rounded-lg` dengan lebar adaptif sesuai konten (`max-w-[540px]` untuk Buat Lagu, `max-w-[520px]` untuk Chord, `max-w-[460px]` untuk Edit User, dan `max-w-dialog` / `480px` untuk modal Admin Artis & Kategori).
 - **Radio Publik/Privat**: lingkaran 18px, titik dalam 8px saat aktif, ikon 16px, dan teks penjelas hak akses.
 - **Rentang BPM**: **40 – 240 BPM** di UI (`min="40" max="240"`) dan validasi backend (`min:40|max:240`).
 - **Birama**: hanya `4/4`, `3/4`, `2/4`, `6/8`.
 - **Cara Baca Chord**: hanya huruf, angka, dan spasi (tanpa simbol) — berlaku di modal tambah & edit.
-- **Tombol Aksi**: tinggi **40px**; Batal `px-20 bg-surface-2 border border-subtle text-ink rounded-sm`, utama `px-24 bg-accent text-accent-on font-bold rounded-sm`.
+- **Tombol Aksi**: tinggi **40px**; Batal `bg-surface-2 border border-subtle text-ink rounded-sm`, utama `bg-accent text-accent-on font-medium rounded-sm`.
 
 ### E. Konsol Admin (*Kelola Lagu, Pengguna, Kategori, Artis*)
-- **Stat Cards**: angka monospaced yang tegas, label uppercase ringkas, tanpa garis ornamen.
+- **Stat Cards**: angka monospaced yang tegas, label `text-caption font-medium text-ink-secondary` (Title Case), tanpa garis ornamen.
 - **Toolbar Filter**: `bg-surface-1 border border-subtle rounded-lg p-14 sm:p-16`.
-- **Tabel Data**: header uppercase ringkas (`bg-surface-2/60 text-[11px] font-semibold text-ink-secondary`), baris hover halus, avatar inisial 32px, tombol aksi baris 32px.
+- **Tabel Data**: header ringkas (`border-b border-subtle bg-surface-2/60 text-caption font-medium text-ink-secondary`), baris hover halus, avatar inisial 32px, tombol aksi baris 32px.
 
 ### F. Autentikasi & Pengaturan Profil
-- **Form Tamu**: kartu terpusat `rounded-lg bg-surface-1 border border-subtle shadow-2xl p-24 sm:p-32 max-w-[460px]`, input 40px.
+- **Form Tamu**: kartu terpusat `rounded-lg bg-surface-1 border border-subtle p-24 sm:p-32 max-w-[460px]`, input 40px. *(Catatan: `tailwind.config.js` menghapus `boxShadow`, sehingga bayangan tidak dirender.)*
 - **Kartu Profil**: panel modular untuk informasi profil, ubah sandi, dan hapus akun.
 
 ---

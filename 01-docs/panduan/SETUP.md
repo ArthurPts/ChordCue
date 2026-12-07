@@ -30,7 +30,7 @@ copy .env.example .env
 ```
 
 ### 2. Periksa Pengaturan Penting di `.env`
-[.env.example](../../.env.example) sudah menyertakan seluruh variabel default ChordCue. Pastikan nilai berikut sesuai lingkungan lokal Anda:
+[.env.example](../../.env.example) sudah menyertakan variabel default utama ChordCue. Pastikan nilai berikut sesuai lingkungan lokal Anda:
 
 ```env
 DB_CONNECTION=mysql
@@ -63,6 +63,13 @@ CHORDCUE_CHORD_DIAGRAM_MAX_MB=2
 CHORDCUE_CUE_MARGIN_MS=1000
 CHORDCUE_PLAYER_POLL_INTERVAL_SECONDS=3
 CHORDCUE_PLAYER_POLL_TIMEOUT_SECONDS=60
+
+# Variabel opsional tambahan yang didukung config/chordcue.php & config/tts.php
+# (tidak tercantum di .env.example, pakai nilai bawaan bila tidak diisi):
+# CHORDCUE_SPEECH_SILENCE_DB=-40.0
+# CHORDCUE_CHORD_CUE_TRIM_MS=0
+# TTS_WSS_URL=
+# TTS_SEC_MS_GEC_VERSION=
 ```
 
 > **Catatan:** Pastikan ekstensi PHP `json` dan `openssl` aktif (keduanya aktif secara bawaan di XAMPP PHP 8.2+). Nilai `TTS_COMMAND` hanya dipakai apabila `TTS_DRIVER=python`.
@@ -120,7 +127,8 @@ php artisan serve:all
 php artisan serve:all --host=0.0.0.0 --port=8080
 php artisan serve:all --no-worker   # web server saja
 
-# Opsi 2 (Composer dev script): serve + queue:listen + npm run dev sekaligus
+# Opsi 2 (Composer dev script): serve + queue:listen (--tries=1) + npm run dev sekaligus
+# Catatan: script composer.json memakai --tries=1; gunakan serve:all untuk memakai TTS_TRIES & TTS_JOB_TIMEOUT dari config/tts.php
 composer dev
 
 # Opsi 3 (Manual di terminal terpisah):
@@ -149,8 +157,9 @@ php artisan queue:retry all
 
 ### Penghitungan Ulang Teks Pelafalan (`config/pronunciation.php`)
 ```powershell
-# Pratinjau perubahan teks pronunciation tanpa mengubah database (dry-run)
+# Pratinjau perubahan teks pronunciation tanpa mengubah database (dry-run, juga bisa eksplisit via --dry-run)
 php artisan chords:regenerate-pronunciation
+php artisan chords:regenerate-pronunciation --dry-run
 
 # Terapkan pembaruan pronunciation ke tabel chords (tanpa mengubah name/file_path)
 php artisan chords:regenerate-pronunciation --apply

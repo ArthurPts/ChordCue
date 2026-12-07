@@ -16,10 +16,10 @@ Gunakan aturan mental satu kalimat ini:
 |---|---|---|
 | **Variabel lokal PHP** | `$daftarLagu`, `$queryLagu`, `$inputTervalidasi`, `$galat`, `$itemArtis` | `$this`, `$request`, `$errors`, `$loop`, `$next`, `$message` (`@error`) |
 | **Route & Model Binding** | Placeholder & param kustom: `{lagu}`/`$lagu`, `{baris}`/`$baris`, `{penempatan}`/`$penempatan`, `{pengguna}`/`$pengguna`, `{kategori}`/`$kategori`, `{artis}`/`$artis` *(pengecualian baku glosarium: `{chord}`/`$chord`, `{section}`/`$section`)* | Nama route (`songs.show`, `admin.artists.index`), segmen URL (`/songs/.../timeline`), placeholder Breeze (`{token}`, `{id}`, `{hash}`) |
-| **Eloquent Model & DB** | Variabel penampung model: `$lagu`, `$itemChord`, `$penggunaAdmin` | Tabel (`songs`, `lyric_lines`), kolom (`backing_track_offset`, `default_key`, `start_beat`, `song_limit`), relasi (`$lagu->artist`, `$lagu->sections`), accessor (`$lagu->backing_track_url`), `$fillable`, `$hidden`, `$timestamps` |
+| **Eloquent Model & DB** | Variabel penampung model: `$lagu`, `$itemChord`, `$penggunaAdmin` | Tabel (`songs`, `lyric_lines`), kolom (`backing_track_offset`, `default_key`, `start_beat`, `song_limit`), relasi (`$lagu->artist`, `$lagu->sections`), accessor (`$chord->audio_url`, `$chord->diagram_url`), `$fillable`, `$hidden`, `$timestamps` |
 | **Controller → Blade** | Variabel view (`compact('daftarLagu', 'daftarArtis')`, `$dataEditor`, `$chordTerpilih`) & prop kustom (`:paginator-data`, `:lagu`, `:bisa-kelola`, `:daftar-artis`, `:item-chord`) | Slot & atribut bawaan Blade (`$slot`, `$attributes`, `$header`, `$errors`), prop komponen Breeze (`:active`, `:messages`, `:value`, `:disabled`, `:show`) |
 | **Form, Validasi & Session** | Variabel penampung: `$inputTervalidasi`, `$kataKunciPencarian` | Atribut `name="..."`, key validasi & `$request->input('...')` (`title`, `bpm`, `time_signature`, `category_ids`, `q`, `visibility`), flash key (`session('status')`, `session('error')`, `session('success')`) |
-| **Config, Env & Storage** | Variabel penampung: `$configPelafalan`, `$diskTts`, `$pathAudioLama` | Key di `config/*.php` & `.env` (`chordcue.cue_margin_ms`, `tts.timeout`), nama disk (`public`) |
+| **Config, Env & Storage** | Variabel penampung: `$configAktif`, `$diskTts`, `$pathAudioLama` | Key di `config/*.php` & `.env` (`chordcue.cue_margin_ms`, `tts.timeout`), nama disk (`public`) |
 | **JSON API & Bridge Blade→JS** | Variabel JS lokal & state Alpine (`dataTimeline`, `formMetadata`, `daftarSection`, `bpmSesi`) | Key JSON dari server (`audio_ready`, `pending_chords`, `start_beat`, `chord_name`, `backing_track_offset`), key config bridge `playerChordSheet({ songId, songBpm, cueMarginMs, ... })`, custom event `@backing-track-offset-updated.window` (`$event.detail.offset`) |
 | **Alpine.js & Browser API** | Komponen (`playerChordSheet`, `editorSimple`, `editorBeat`), state (`sedangMemutar`, `tampilModalTambah`), method (`putar()`, `simpanMetadata()`), `$refs` (`dekTape`, `lembarChord`, `elemenAudioBacking`) | Magic Alpine (`$event`, `$refs`, `$el`, `$watch`, `$dispatch`), directive (`x-data`, `x-show`, `x-model`), Web Audio/DOM API (`AudioContext`, `currentTime`, `decodeAudioData`, `createGain`, `scrollTo`, `dataTransfer`), nilai key `localStorage` (`'chordcue.player.autoScroll'`) |
 | **Artisan Command & Queue Job** | Properti kustom (`$daftarProses`, `$idChord`, `$paksaBuatUlang`) & variabel lokal | Properti framework (`$signature`, `$description`, `$tries`, `$timeout`, `$uniqueFor`) & flag CLI (`--force`, `--sync`, `--apply`) |
@@ -60,7 +60,7 @@ Gunakan aturan mental satu kalimat ini:
 
 Istilah teknis berbahasa Inggris yang diizinkan di Glosarium **TIDAK BOLEH berdiri sendiri** sebagai nama variabel. Selalu pasangkan dengan kata Indonesia atau awalan baku dari tabel di atas.
 
-- **Benar:** `$queryLagu`, `$configPelafalan`, `$cacheChord`, `$paginatorData`, `$daftarSection`, `$idSection`, `$bufferAudio`, `$nilaiBpm`, `$offsetBaru`, `$payloadSeret`, `$pathAudioLama`, `$anchorDasar`, `$diskTts`, `$modalKonflik`.
+- **Benar:** `$queryLagu`, `$configAktif`, `$cacheChord`, `$paginatorData`, `$daftarSection`, `$idSection`, `$bufferAudio`, `$nilaiBpm`, `$offsetBaru`, `$payloadSeret`, `$pathAudioLama`, `anchorDasar`, `$diskTts`, `$modalKonflik`.
 - **Salah:** `$query`, `$config`, `$cache`, `$paginator`, `$section`, `$buffer`, `$bpm`, `$offset`, `$payload`, `$path`, `$anchor`, `$disk`, `$modal`.
 - **Satu-satunya pengecualian yang disetujui:** parameter **implicit route model binding** `{chord}` (`$chord` di `ChordController`) dan `{section}` (`$section` di `SongSectionController` & `LyricLineController`), karena placeholder route wajib cocok persis dengan nama parameter controller.
 
@@ -75,7 +75,7 @@ Gunakan padanan berikut secara konsisten di seluruh kode baru agar satu konsep s
 | Istilah Inggris | Contoh Pemakaian Benar di Kode | DILARANG Memakai Terjemahan Ini |
 |---|---|---|
 | `chord` | `$daftarChord`, `$itemChord`, `$idChord`, `petaStatusChord` | `kunci`, `akor` |
-| `beat` | `$nilaiBeat`, `$beatPerBar`, `beatSaatIni`, `beatGlobal` | `ketukan` *(untuk nama variabel)* |
+| `beat` | `$nomorBeat`, `nilaiBeat`, `$beatPerBar`, `beatSaatIni`, `beatGlobal` | `ketukan` *(untuk nama variabel)* |
 | `bpm` | `$nilaiBpm`, `bpmLagu`, `bpmSesi` | `tempo` *(untuk variabel angka BPM)* |
 | `offset` | `$offsetBaru`, `offsetBackingTrack`, `inputOffset` | `pergeseranWaktu` |
 | `backingTrack` | `$urlBackingTrack`, `punyaBackingTrack`, `bufferBackingTrack` | `trekPengiring` |
@@ -85,12 +85,12 @@ Gunakan padanan berikut secara konsisten di seluruh kode baru agar satu konsep s
 | `editor` / `player` | `$dataEditor`, `$modeEditor`, `editorSimple`, `editorBeat`, `playerChordSheet` | `penyunting`, `pemutar` |
 | `modal` | `tampilModalTambah`, `tampilModalEdit`, `modalKonflik`, `bukaModalEdit` | `dialog` |
 | `cache` | `$cacheChord`, `cacheTataLetak` | `tembolok` |
-| `disk` | `$diskTts`, `$namaDisk`, `$diskPenyimpanan` | — |
+| `disk` | `$diskTts`, `$namaDisk`, `$namaDiskTts` | — |
 | `buffer` | `petaBufferChord`, `bufferBackingTrack`, `ambilBufferAudio` | `penyangga` |
 | `section` | `$daftarSection`, `$itemSection`, `$idSection`, `$querySection` | **`bagian`** |
 | `bar` | `$barAwal`, `$barAkhirTerpakai`, `barGlobal`, `barLokal`, `daftarBar` | **`birama`** *(dalam nama variabel; di teks UI "Birama" tetap boleh)* |
 | `query` | `$queryLagu`, `$queryArtis`, `$queryKategori`, `$queryPencarian` | **`kueri`** |
-| `config` | `$configPelafalan`, `$configKustom`, `configPlayer`, `configAwal` | **`konfigurasi`** |
+| `config` | `$configAktif`, `$configKustom`, `configPlayer`, `configAwal` | **`konfigurasi`** |
 | `payload` | `$payloadModalPengguna`, `payloadSeret`, `nilaiPayloadOffset` | `muatan` |
 | `path` | `$pathAudioLama`, `$pathDiagram`, `$pathTersimpan` | `jalur` *(untuk file path)* |
 | `anchor` | `anchorDasar`, `daftarAnchor`, `anchorBacaY`, `hitungAnchorWaktu` | `jangkar` *(dalam nama variabel)* |

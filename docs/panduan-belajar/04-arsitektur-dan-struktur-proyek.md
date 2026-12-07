@@ -37,7 +37,7 @@ flowchart TB
         BladeHTML --> Alpine
         Alpine -->|"Memanggil method playback/mute/bpm"| Engine
         Alpine -->|"Memulai/hentikan gulir"| Scroll
-        Scroll -->|"Membaca getClockSnapshot()"| Engine
+        Scroll -->|"Membaca ambilCuplikanJam()"| Engine
     end
 
     subgraph Server["Sisi Server (Laravel 12)"]
@@ -82,7 +82,7 @@ flowchart TB
 | `app/Policies/` | `SongPolicy` (`view`, `update`, `delete`) | Semua akses baca lagu privat & aksi tulis lagu wajib lewat policy |
 | `app/Jobs/` | `GenerateChordAudio` (`ShouldQueue`) | Mencoba maksimal `tts.tries` (3x), `backoff` `[5, 20]`, catat `file_path` hanya jika file MP3 valid (`> 0` byte) |
 | `resources/js/audio/` & `player/` | `audio-engine.js`, `auto-scroll.js` | **Bebas Alpine:** modul Vanilla JS murni agar dapat diuji langsung di Node.js (`tests/js/*.test.mjs`) tanpa browser! |
-| `resources/js/alpine/` | `editor-shared.js`, `simple-editor.js`, `beat-editor.js`, `player.js` | Lapisan penghubung UI Blade ↔ AJAX server ↔ `AudioEngine`/`AutoScrollController` |
+| `resources/js/alpine/` | `editor-shared.js`, `simple-editor.js`, `beat-editor.js`, `player.js` | Lapisan penghubung UI Blade ↔ AJAX server ↔ `MesinAudio`/`PengendaliGulirOtomatis` (konvensi penamaan di `NAMING_GUIDE.md`) |
 
 ---
 
@@ -91,31 +91,31 @@ flowchart TB
 Perhatikan bagaimana arsitektur Laravel menyatukan Controller, Policy, Service, Model, dan Job dalam satu file bersih:
 
 **File:** `app/Http/Controllers/SongTimelineController.php`  
-**Lokasi:** Baris 20–43
+**Lokasi:** Baris 21–43
 
 ```php
 class SongTimelineController extends Controller
 {
     public function __construct(
-        private ChordTransposer $transposer,
-        private PronunciationGenerator $pronunciationGenerator
+        private ChordTransposer $transposerChord,
+        private PronunciationGenerator $pembuatPelafalan
     ) {
     }
 
-    public function show(Request $request, Song $song): JsonResponse
+    public function show(Request $request, Song $lagu): JsonResponse
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('view', $song);
+        Gate::authorize('view', $lagu);
 ```
 
 ### Penjelasan Baris demi Baris
 
 | Baris | Kode Asli | Penjelasan |
 |---|---|---|
-| 20 | `class SongTimelineController extends Controller` | Mendeklarasikan class Controller yang mewarisi fitur dasar dari `Controller`. |
-| 22–26 | `public function __construct(private ChordTransposer $transposer, ...)` | **Constructor Promotion & Dependency Injection:** Saat Laravel memanggil controller ini, Laravel secara otomatis membuatkan instance `ChordTransposer` dan `PronunciationGenerator` lalu menyimpannya ke properti `$this->transposer` dan `$this->pronunciationGenerator`. |
-| 39 | `public function show(Request $request, Song $song): JsonResponse` | **Route-Model Binding:** Laravel otomatis mencari baris tabel `songs` sesuai `{song}` di URL. Kembaliannya berupa `JsonResponse` (bukan HTML view). |
-| 42 | `Gate::authorize('view', $song);` | Menghubungkan request dengan `SongPolicy::view()`. |
+| 21 | `class SongTimelineController extends Controller` | Mendeklarasikan class Controller yang mewarisi fitur dasar dari `Controller`. |
+| 23–27 | `public function __construct(private ChordTransposer $transposerChord, ...)` | **Constructor Promotion & Dependency Injection:** Saat Laravel memanggil controller ini, Laravel secara otomatis membuatkan instance `ChordTransposer` dan `PronunciationGenerator` lalu menyimpannya ke properti `$this->transposerChord` dan `$this->pembuatPelafalan`. |
+| 40 | `public function show(Request $request, Song $lagu): JsonResponse` | **Route-Model Binding:** Laravel otomatis mencari baris tabel `songs` sesuai `{lagu}` di URL. Kembaliannya berupa `JsonResponse` (bukan HTML view). |
+| 43 | `Gate::authorize('view', $lagu);` | Menghubungkan request dengan `SongPolicy::view()`. |
 
 **Mengapa `audio-engine.js` & `auto-scroll.js` dipisah dari `player.js`?**
 Karena `audio-engine.js` dan `auto-scroll.js` adalah JavaScript murni (*Vanilla JS*) yang tidak mengimpor Alpine atau DOM framework lain, kode perhitungan timing dan anchor scroll-nya bisa langsung diuji menggunakan `node --test tests/js/timing.test.mjs` dan `auto-scroll.test.mjs` dalam hitungan milidetik tanpa harus menyalakan browser.
@@ -125,7 +125,7 @@ Karena `audio-engine.js` dan `auto-scroll.js` adalah JavaScript murni (*Vanilla 
 ## 5. Error & Debugging Arsitektur
 
 - **Salah menempatkan logika musik di Blade/Alpine:** Jika logika transpose ditaruh hanya di JS tanpa server, maka chord baru tidak akan tercatat di tabel `chords` dan file MP3 TTS-nya tidak akan pernah di-generate oleh Laravel Queue.
-- **Memanggil `$song->delete()` langsung alih-alih `$song->deleteWithFiles()`:** Database memang menghapus baris `songs`, `song_sections`, `lyric_lines`, dan `chord_placements` (karena `cascadeOnDelete()`), tetapi file MP3 *backing track* di `storage/app/public/backing-tracks/` akan tertinggal menjadi file sampah (*orphan file*).
+- **Memanggil `$lagu->delete()` langsung alih-alih `$lagu->deleteWithFiles()`:** Database memang menghapus baris `songs`, `song_sections`, `lyric_lines`, dan `chord_placements` (karena `cascadeOnDelete()`), tetapi file MP3 *backing track* di `storage/app/public/backing-tracks/` akan tertinggal menjadi file sampah (*orphan file*).
 
 ---
 
@@ -134,7 +134,7 @@ Karena `audio-engine.js` dan `auto-scroll.js` adalah JavaScript murni (*Vanilla 
 ### Latihan
 1. Buka `bootstrap/app.php` baris 8–21. Temukan di baris mana alias middleware `'admin'` didaftarkan.
 2. Buka `resources/js/app.js` dan perhatikan file apa saja yang di-import saat build Vite.
-3. Buka `app/Http/Controllers/SongController.php` baris 151–163 (`editorBeat`). Perhatikan service apa yang di-inject langsung ke parameter method tersebut.
+3. Buka `app/Http/Controllers/SongController.php` baris 171–183 (`editorBeat`). Perhatikan service apa yang di-inject langsung ke parameter method tersebut.
 
 ### Kuis
 1. Mengapa Laravel 12 pada ChordCue tidak memakai file `app/Http/Kernel.php`?
@@ -143,7 +143,7 @@ Karena `audio-engine.js` dan `auto-scroll.js` adalah JavaScript murni (*Vanilla 
 #### Kunci Jawaban
 - **Latihan 1:** Baris 15–17 di `bootstrap/app.php` (`$middleware->alias(['admin' => EnsureUserIsAdmin::class])`).
 - **Latihan 2:** `./bootstrap`, `alpinejs`, `./alpine/player`, `./alpine/simple-editor`, `./alpine/beat-editor` (`player.js` lalu meng-import `audio-engine.js` & `auto-scroll.js`).
-- **Latihan 3:** `BeatGridBuilder $beatGridBuilder` (method injection pada baris 151).
+- **Latihan 3:** `BeatGridBuilder $pembuatGridBeat` (method injection pada baris 171).
 - **Kuis 1:** Mulai Laravel 11+, pendaftaran route dan middleware dipindahkan secara terpusat ke `bootstrap/app.php`.
 - **Kuis 2:** Pengecekan apakah chord masih dipakai di `chord_placements` terlewati dan file MP3 audio serta gambar diagram chord di `storage/app/public/` tidak ikut terhapus.
 
@@ -156,5 +156,5 @@ Karena `audio-engine.js` dan `auto-scroll.js` adalah JavaScript murni (*Vanilla 
 - **Lanjut ke:** [05 — Database dan Relasi](05-database-dan-relasi.md).
 
 - [ ] Saya dapat menggambar diagram alur komponen dari Browser sampai MySQL & `edge-tts`.
-- [ ] Saya mengerti mengapa `ChordTransposer`, `BeatGridBuilder`, dan `AudioEngine` dipisah dari Controller/Alpine.
+- [ ] Saya mengerti mengapa `ChordTransposer`, `BeatGridBuilder`, dan `MesinAudio` dipisah dari Controller/Alpine.
 - [ ] Saya tahu mengapa penghapusan lagu/chord/user harus memanggil method `*WithFiles()` / `deleteWithSongs()`.

@@ -33,10 +33,12 @@ Di ChordCue, komunikasi HTTP memakai beberapa **method** yang punya arti berbeda
 
 ## 2. Peta Lokasi File Contoh untuk Bab Ini
 
+> **Konvensi Penamaan Variabel (`NAMING_GUIDE.md`):** Seluruh variabel buatan sendiri di PHP, Blade, dan JavaScript/Alpine pada proyek ChordCue memakai **Bahasa Indonesia `camelCase`** (seperti `$lagu`, `$querySection`, `ambilTimeline()`, `sedangMemuat`), sedangkan nama bawaan **Laravel, kolom database, key JSON API, dan API browser** tetap **Bahasa Inggris** (`$request`, `loadMissing`, `visibility`, `audio_ready`, `fetch`, `AbortController`). Aturan lengkapnya ada di `NAMING_GUIDE.md` di root proyek.
+
 | File Sumber Asli | Baris yang Dibedah | Konsep yang Dipelajari |
 |---|---|---|
 | `app/Http/Controllers/SongController.php` | Baris 31–55 | Class, method PHP, parameter, return type, `$`, `->`, `::`, array, `view()` |
-| `resources/js/alpine/player.js` | Baris 338–375 | `async`/`await`, `AbortController`, `fetch()`, `try/catch`, `response.json()`, `Boolean()` |
+| `resources/js/alpine/player.js` | Baris 338–371 | `async`/`await`, `AbortController`, `fetch()`, `try/catch`, `response.json()`, `Boolean()` |
 
 ---
 
@@ -48,21 +50,21 @@ Berikut potongan kode **asli** dari proyek:
 **Lokasi:** Baris 31–55
 
 ```php
-    public function show(Song $song): View
+    public function show(Song $lagu): View
     {
         // 1. Otorisasi & Validasi Input
-        Gate::authorize('view', $song);
+        Gate::authorize('view', $lagu);
 
         // 2. Query Database
-        $song->loadMissing([
+        $lagu->loadMissing([
             'artist',
             'categories',
-            'sections' => function ($sectionQuery) {
-                $sectionQuery->orderBy('sequence');
-                $sectionQuery->with([
-                    'lines' => function ($lineQuery) {
-                        $lineQuery->orderBy('line_number');
-                        $lineQuery->with('placements.chord');
+            'sections' => function ($querySection) {
+                $querySection->orderBy('sequence');
+                $querySection->with([
+                    'lines' => function ($queryBaris) {
+                        $queryBaris->orderBy('line_number');
+                        $queryBaris->with('placements.chord');
                     },
                 ]);
             },
@@ -70,7 +72,7 @@ Berikut potongan kode **asli** dari proyek:
 
         // 3. Response / Render View
         return view('songs.player', [
-            'song' => $song,
+            'lagu' => $lagu,
         ]);
     }
 ```
@@ -79,25 +81,25 @@ Berikut potongan kode **asli** dari proyek:
 
 | Baris | Kode Asli | Arti Sederhana |
 |---|---|---|
-| 31 | `public function show(Song $song): View` | Mendefinisikan *method* `show` yang dapat dipanggil dari luar class (`public`), menerima 1 objek `$song` bertipe model `Song`, dan wajib mengembalikan objek `View` (`: View`). |
-| 34 | `Gate::authorize('view', $song);` | Memanggil method statis (`::`) `authorize` pada class `Gate`. Ini mengecek ke `SongPolicy::view()`: jika user tidak berhak melihat lagu privat, program langsung berhenti dan mengirim error HTTP `403`. |
-| 37–49 | `$song->loadMissing([...]);` | Memakai panah objek (`->`) untuk memanggil method `loadMissing()` pada objek `$song`. Ia meminta Eloquent mengambil relasi (`artist`, `categories`, `sections`, `lines`, dan `placements.chord`) **jika belum dimuat**. |
-| 40–45 | `'sections' => function ($sectionQuery) { ... }` | Memasangkan kunci `'sections'` dengan fungsi anonim (*closure*) untuk mengurutkan `sections` berdasarkan `sequence`, `lines` berdasarkan `line_number`, serta memuat `placements.chord`. |
-| 52–54 | `return view('songs.player', ['song' => $song]);` | Mengembalikan (`return`) hasil render template Blade `resources/views/songs/player.blade.php`, sambil menitipkan variabel `$song` ke dalam tampilan tersebut. |
+| 31 | `public function show(Song $lagu): View` | Mendefinisikan *method* `show` yang dapat dipanggil dari luar class (`public`), menerima 1 objek `$lagu` bertipe model `Song` (dari route binding `{lagu}`), dan wajib mengembalikan objek `View` (`: View`). |
+| 34 | `Gate::authorize('view', $lagu);` | Memanggil method statis (`::`) `authorize` pada class `Gate`. Ini mengecek ke `SongPolicy::view()`: jika user tidak berhak melihat lagu privat, program langsung berhenti dan mengirim error HTTP `403`. |
+| 37–49 | `$lagu->loadMissing([...]);` | Memakai panah objek (`->`) untuk memanggil method `loadMissing()` pada objek `$lagu`. Ia meminta Eloquent mengambil relasi (`artist`, `categories`, `sections`, `lines`, dan `placements.chord`) **jika belum dimuat**. |
+| 40–48 | `'sections' => function ($querySection) { ... }` | Memasangkan kunci `'sections'` dengan fungsi anonim (*closure*) untuk mengurutkan `sections` berdasarkan `sequence`, `lines` berdasarkan `line_number`, serta memuat `placements.chord`. |
+| 52–54 | `return view('songs.player', ['lagu' => $lagu]);` | Mengembalikan (`return`) hasil render template Blade `resources/views/songs/player.blade.php`, sambil menitipkan variabel `$lagu` ke dalam tampilan tersebut. |
 
 ### Kamus Syntax PHP Dasar yang Muncul
 
-- **Tanda `$` (`$song`, `$lineQuery`):** Di PHP, **semua nama variabel wajib diawali tanda `$`**. Tanpa `$`, PHP mengiranya sebagai konstanta atau nama class.
+- **Tanda `$` (`$lagu`, `$queryBaris`):** Di PHP, **semua nama variabel wajib diawali tanda `$`**. Tanpa `$`, PHP mengiranya sebagai konstanta atau nama class.
 - **Tanda `->` vs `::`:**
-  - `->` (*object operator*) dipakai untuk memanggil milik **satu objek tertentu** yang sudah ada, contoh: `$song->title` (ambil judul lagu ini) atau `$song->loadMissing(...)`.
+  - `->` (*object operator*) dipakai untuk memanggil milik **satu objek tertentu** yang sudah ada, contoh: `$lagu->title` (ambil judul lagu ini) atau `$lagu->loadMissing(...)`.
   - `::` (*scope resolution operator*) dipakai untuk memanggil **method statis milik class** secara langsung tanpa membuat objek dulu, contoh: `Gate::authorize(...)` atau `Chord::where(...)`.
-- **Array asosiatif `['kunci' => 'nilai']`:** Kumpulan data berpasangan kunci-nilai. Di baris 53, `'song' => $song` artinya di file Blade nanti tersedia variabel bernama `$song`.
-- **Nullable `?` (contoh `?User $user` atau `?string`):** Tanda tanya di depan tipe data berarti nilainya **boleh `null` (kosong)** — misalnya `$user` bernilai `null` saat pengunjung belum login (*guest*).
-- **Perulangan `foreach`:** Mengulang setiap elemen di daftar secara berurutan, misalnya `foreach ($song->sections as $section)` memproses satu per satu bagian lagu dari awal sampai akhir.
+- **Array asosiatif `['kunci' => 'nilai']`:** Kumpulan data berpasangan kunci-nilai. Di baris 53, `'lagu' => $lagu` artinya di file Blade nanti tersedia variabel bernama `$lagu`.
+- **Nullable `?` (contoh `?User $pengguna` atau `?string`):** Tanda tanya di depan tipe data berarti nilainya **boleh `null` (kosong)** — misalnya `$pengguna` bernilai `null` saat pengunjung belum login (*guest*).
+- **Perulangan `foreach`:** Mengulang setiap elemen di daftar secara berurutan, misalnya `foreach ($lagu->sections as $itemSection)` memproses satu per satu bagian lagu dari awal sampai akhir.
 
 **Apa dampaknya jika diubah?**
-- Jika baris 34 (`Gate::authorize('view', $song);`) dihapus, maka siapa pun (termasuk Guest) bisa membuka URL `/songs/5` walaupun lagu itu berstatus `private`!
-- Jika baris 41 (`$sectionQuery->orderBy('sequence');`) dihapus, urutan bagian lagu (*Intro, Verse, Chorus*) bisa tampil acak mengikuti urutan penyimpanan di database.
+- Jika baris 34 (`Gate::authorize('view', $lagu);`) dihapus, maka siapa pun (termasuk Guest) bisa membuka URL `/songs/5` walaupun lagu itu berstatus `private`!
+- Jika baris 41 (`$querySection->orderBy('sequence');`) dihapus, urutan bagian lagu (*Intro, Verse, Chorus*) bisa tampil acak mengikuti urutan penyimpanan di database.
 
 ---
 
@@ -106,73 +108,73 @@ Berikut potongan kode **asli** dari proyek:
 Sekarang lihat potongan kode asli dari sisi browser (frontend):
 
 **File:** `resources/js/alpine/player.js`  
-**Lokasi:** Baris 338–375
+**Lokasi:** Baris 338–371
 
 ```js
-        async fetchTimeline() {
-            const requestId = ++this.timelineRequestSeq;
+        async ambilTimeline() {
+            const idPermintaan = ++this.urutanPermintaanTimeline;
 
-            if (this.timelineFetchController) {
-                this.timelineFetchController.abort();
+            if (this.pengendaliFetchTimeline) {
+                this.pengendaliFetchTimeline.abort();
             }
-            const controller = new AbortController();
-            this.timelineFetchController = controller;
+            const pengendaliBatal = new AbortController();
+            this.pengendaliFetchTimeline = pengendaliBatal;
 
-            this.isLoading = true;
-            this.isPreloaded = false;
-            this.preloadFailed = false;
-            this.chordAudioUnavailable = false;
-            this.backingTrackFailed = false;
-            this.stopPolling();
-            this.updateStatusMessage();
+            this.sedangMemuat = true;
+            this.sudahPramuat = false;
+            this.pramuatGagal = false;
+            this.apakahAudioChordTakTersedia = false;
+            this.apakahBackingTrackGagal = false;
+            this.hentikanPolling();
+            this.perbaruiPesanStatus();
 
             try {
-                const response = await fetch(`/songs/${this.songId}/timeline?transpose=${this.currentTranspose}`, {
-                    signal: controller.signal,
+                const responsHttp = await fetch(`/songs/${this.idLagu}/timeline?transpose=${this.transposeSaatIni}`, {
+                    signal: pengendaliBatal.signal,
                 });
-                if (!response.ok) {
-                    throw new Error(`Gagal memuat timeline (Status: ${response.status})`);
+                if (!responsHttp.ok) {
+                    throw new Error(`Gagal memuat timeline (Status: ${responsHttp.status})`);
                 }
 
-                const data = await response.json();
-                if (requestId !== this.timelineRequestSeq) {
+                const dataRespons = await responsHttp.json();
+                if (idPermintaan !== this.urutanPermintaanTimeline) {
                     return;
                 }
 
-                this.timelineData = data;
-                this.displayKey = (data.song?.key && String(data.song.key).trim() !== '') ? data.song.key : '-';
-                this.audioReady = Boolean(data.audio_ready);
-                this.pendingChords = Number(data.pending_chords || 0);
+                this.dataTimeline = dataRespons;
+                this.tampilanKunciDasar = (dataRespons.song?.key && String(dataRespons.song.key).trim() !== '') ? dataRespons.song.key : '-';
+                this.audioSiap = Boolean(dataRespons.audio_ready);
+                this.jumlahChordMenunggu = Number(dataRespons.pending_chords || 0);
 ```
 
 ### Penjelasan Baris demi Baris
 
 | Baris | Kode Asli | Arti Sederhana |
 |---|---|---|
-| 338 | `async fetchTimeline() {` | Membuat fungsi asinkron (`async`) bernama `fetchTimeline` di dalam objek komponen Alpine. Kata kunci `async` mengizinkan kita memakai `await` di dalamnya. |
-| 339–345 | `const requestId = ++this.timelineRequestSeq;` & `new AbortController()` | Membatalkan request `/timeline` sebelumnya jika user menekan transpose beberapa kali secara cepat (*rapid transpose*) dan memberi nomor urut agar respons lama tidak menimpa data terbaru. |
-| 347–353 | `this.isLoading = true;` ... | `this` merujuk ke objek Player saat ini. Baris ini menyalakan indikator loading dan mereset status *preload* serta flag kegagalan audio sebelumnya. |
+| 338 | `async ambilTimeline() {` | Membuat fungsi asinkron (`async`) bernama `ambilTimeline` di dalam komponen Alpine `playerChordSheet`. Kata kunci `async` mengizinkan kita memakai `await` di dalamnya. |
+| 339–345 | `const idPermintaan = ++this.urutanPermintaanTimeline;` & `new AbortController()` | Membatalkan request `/timeline` sebelumnya jika user menekan transpose beberapa kali secara cepat (*rapid transpose*) dan memberi nomor urut agar respons lama tidak menimpa data terbaru. |
+| 347–353 | `this.sedangMemuat = true;` ... | `this` merujuk ke objek Player saat ini. Baris ini menyalakan indikator loading dan mereset status *preload* serta flag kegagalan audio sebelumnya. |
 | 355 | `try {` | Awal blok pengaman error: jika kode di dalam `try` gagal (mis. internet putus), program melompat ke blok `catch`, bukan crash diam-diam. |
-| 356–358 | `const response = await fetch(\`/songs/${this.songId}/timeline?transpose=${this.currentTranspose}\`, { signal: controller.signal });` | `fetch(...)` mengirim HTTP GET ke server dengan `signal` dari `AbortController`. Backtick `` `...` `` (*template literal*) menyisipkan nilai variabel lewat `${...}`. Kata kunci `await` menunggu balasan server selesai tanpa membekukan halaman web. |
-| 359–361 | `if (!response.ok) { throw new Error(...); }` | Jika status HTTP bukan sukses (mis. 403 atau 500), `response.ok` bernilai `false`, sehingga kita sengaja melempar error agar ditangani `catch`. |
-| 363–366 | `const data = await response.json(); if (requestId !== this.timelineRequestSeq) { return; }` | Mengubah teks JSON balasan dari server menjadi objek JavaScript, lalu memastikan request ini masih yang paling baru sebelum menimpa state. |
-| 369 | `this.displayKey = (data.song?.key && ...) ? data.song.key : '-';` | Operator `?.` (*optional chaining*) membaca `key` dengan aman tanpa error meski `data.song` belum ada. Tanda `? ... : ...` (*ternary*) memilih nilai kiri jika benar, atau `'-'` jika kosong. |
+| 356–358 | `const responsHttp = await fetch(\`/songs/${this.idLagu}/timeline?transpose=${this.transposeSaatIni}\`, { signal: pengendaliBatal.signal });` | `fetch(...)` mengirim HTTP GET ke server dengan `signal` dari `AbortController`. Backtick `` `...` `` (*template literal*) menyisipkan nilai variabel lewat `${...}`. Kata kunci `await` menunggu balasan server selesai tanpa membekukan halaman web. |
+| 359–361 | `if (!responsHttp.ok) { throw new Error(...); }` | Jika status HTTP bukan sukses (mis. 403 atau 500), `responsHttp.ok` bernilai `false`, sehingga kita sengaja melempar error agar ditangani `catch`. |
+| 363–366 | `const dataRespons = await responsHttp.json(); if (idPermintaan !== this.urutanPermintaanTimeline) { return; }` | Mengubah teks JSON balasan dari server menjadi objek JavaScript, lalu memastikan request ini masih yang paling baru sebelum menimpa state. |
+| 369 | `this.tampilanKunciDasar = (dataRespons.song?.key && ...) ? dataRespons.song.key : '-';` | Operator `?.` (*optional chaining*) membaca `key` dengan aman tanpa error meski `dataRespons.song` belum ada. Tanda `? ... : ...` (*ternary*) memilih nilai kiri jika benar, atau `'-'` jika kosong. |
 
 ### Kamus Syntax JavaScript Dasar
 
 - **`const` vs `let`:** `const` membuat variabel yang tidak akan di-assign ulang (paling sering dipakai); `let` dipakai untuk nilai yang memang akan berubah (mis. penghitung loop `for (let i = 0; ...)`).
 - **Promise, `async`, dan `await`:** Mengambil data dari jaringan butuh waktu. `fetch()` mengembalikan **Promise** (janji bahwa data akan datang nanti). `await` menunda baris berikutnya sampai janji itu selesai terpenuhi.
-- **DOM & Event:** **DOM** (*Document Object Model*) adalah struktur tag HTML di browser (`<button>`, `<div>`, `<span>`). Saat user mengklik tombol Putar, browser memicu **event** `click` yang menjalankan fungsi JS `play()`.
+- **DOM & Event:** **DOM** (*Document Object Model*) adalah struktur tag HTML di browser (`<button>`, `<div>`, `<span>`). Saat user mengklik tombol Putar, browser memicu **event** `click` yang menjalankan fungsi JS `putar()`.
 
 ---
 
 ## 5. Simulasi Alur Nyata: Mengubah Transpose +1 di Player
 
 1. **Aksi pengguna:** Di `/songs/1`, kamu mengklik tombol `+1` (*Naikkan 1 semitone*).
-2. **Event frontend:** Blade memanggil `@click="stepTranspose(1)"` → memanggil `setTranspose(1)` di `player.js` baris 540–548 → mengubah `this.currentTranspose = 1` → memanggil `fetchTimeline()`.
+2. **Event frontend:** Blade memanggil `@click="geserTranspose(1)"` → memanggil `aturTranspose(1)` di `player.js` baris 623–631 → mengubah `this.transposeSaatIni = 1` → memanggil `ambilTimeline()`.
 3. **Request HTTP:** `fetch('/songs/1/timeline?transpose=1')` dikirim ke server.
 4. **Pemrosesan server:** Laravel memanggil `SongTimelineController::show()` → menggeser seluruh chord (+1 semitone), mengembalikan JSON (`{ "transpose": 1, "audio_ready": true, "sections": [...] }`).
-5. **Tampilan di browser:** Baris 363–371 di `player.js` menyimpan `data` ke `this.timelineData`, sehingga Alpine otomatis memperbarui teks chord di layar dari `C` menjadi `C#`.
+5. **Tampilan di browser:** Baris 363–371 di `player.js` menyimpan `dataRespons` ke `this.dataTimeline`, sehingga Alpine otomatis memperbarui teks chord di layar dari `C` menjadi `C#`.
 
 ---
 
@@ -189,18 +191,18 @@ Sekarang lihat potongan kode asli dari sisi browser (frontend):
 ## 7. Latihan Praktik & Kuis
 
 ### Latihan Praktik
-1. **Dasar:** Buka `app/Http/Controllers/ChordController.php` baris 98–115. Catat tipe kembalian, parameter method `update()`, dan nama variabel yang diawali `$`.
-2. **Menengah:** Buka `resources/js/alpine/editor-shared.js` baris 141–171 (`requestJson`). Temukan di baris berapa `fetch(...)` dipanggil dan header apa saja yang dikirim ke server.
+1. **Dasar:** Buka `app/Http/Controllers/ChordController.php` baris 110–130. Catat parameter method `update()` (beserta ada/tidaknya return type hint eksplisit) dan nama variabel yang diawali `$`.
+2. **Menengah:** Buka `resources/js/alpine/editor-shared.js` baris 141–171 (`kirimPermintaanJson`). Temukan di baris berapa `fetch(...)` dipanggil dan header apa saja yang dikirim ke server.
 
 ### Kuis Pemahaman
-1. Apa perbedaan utama antara `$song->sections` (panah tunggal `->`) dan `Song::where(...)` (titik dua ganda `::`)?
-2. Mengapa `fetchTimeline()` di `player.js` menggunakan `async` dan `await`?
-3. Apa fungsi `?.` pada ekspresi `data.song?.key` di JavaScript?
+1. Apa perbedaan utama antara `$lagu->sections` (panah tunggal `->`) dan `Song::where(...)` (titik dua ganda `::`)?
+2. Mengapa `ambilTimeline()` di `player.js` menggunakan `async` dan `await`?
+3. Apa fungsi `?.` pada ekspresi `dataRespons.song?.key` di JavaScript?
 
 #### Kunci Jawaban & Pembahasan
-1. `->` mengakses properti/method dari **objek instance** `$song`, sedangkan `::` memanggil method statis langsung pada **class** `Song` (query builder statis Eloquent).
+1. `->` mengakses properti/method dari **objek instance** `$lagu`, sedangkan `::` memanggil method statis langsung pada **class** `Song` (query builder statis Eloquent).
 2. Karena `fetch()` bekerja secara asinkron (menunggu respons jaringan dari server). Dengan `async/await`, kode menunggu respons JSON tanpa membuat browser macet (*freeze*).
-3. *Optional chaining* (`?.`) mencegah *runtime error* jika `data.song` bernilai `null` atau `undefined` — hasilnya langsung `undefined` alih-alih melempar `TypeError`.
+3. *Optional chaining* (`?.`) mencegah *runtime error* jika `dataRespons.song` bernilai `null` atau `undefined` — hasilnya langsung `undefined` alih-alih melempar `TypeError`.
 
 ---
 

@@ -28,9 +28,9 @@ Setelah mempelajari modul ini, kamu mampu:
 | `config/pronunciation.php` | L11–185 | Kamus lengkap nada, aksidental, simbol kualitas, angka, split numbers, dan `tts_respelling` |
 | `app/Services/PronunciationGenerator.php` | L48–506 | Mesin pembuat teks pelafalan (*greedy longest-match*) + lapisan opsional `applyTtsRespelling()` |
 | `config/tts.php` | L11–97 | Pengaturan `TTS_ENABLED`, `TTS_DRIVER` (`php`/`python`), `TTS_VOICE`, `TTS_RATE`, `TTS_TRIES`, `TTS_TIMEOUT`, `TTS_DISK`, serta override protokol opsional |
-| `app/Jobs/GenerateChordAudio.php` | L22–245 | Job `ShouldQueue`: penamaan file aman (`fileName`), sintesis PHP native `afaya/edge-tts` (`synthesizeViaPhpPackage`), fallback Python CLI (`synthesizeViaPythonCli`), simpan ke disk Laravel & DB |
+| `app/Jobs/GenerateChordAudio.php` | L24–265 | Job `ShouldQueue, ShouldBeUnique` (`$uniqueFor = 120`): penamaan file aman (`fileName`), sintesis PHP native `afaya/edge-tts` (`synthesizeViaPhpPackage`), fallback Python CLI (`synthesizeViaPythonCli`), simpan ke disk Laravel & DB |
 | `app/Console/Commands/ServeAllCommand.php` | L17–127 | Menjalankan `serve` + `queue:listen` dengan `.env` segar |
-| `app/Console/Commands/GenerateChordAudioCommand.php` | L11–42 | `php artisan chords:generate-audio [--force] [--sync]` |
+| `app/Console/Commands/GenerateChordAudioCommand.php` | L9–52 | `php artisan chords:generate-audio [--force] [--sync]` |
 | `app/Console/Commands/RegenerateChordPronunciationCommand.php` | L15–115 | `php artisan chords:regenerate-pronunciation [--dry-run|--apply]` |
 
 ---
@@ -39,10 +39,10 @@ Setelah mempelajari modul ini, kamu mampu:
 
 ```mermaid
 flowchart TD
-    Trigger["Pemicu: Admin Tambah/Edit Chord,<br/>Transpose Player, ChordSeeder, atau chords:generate-audio"] --> Dispatch["GenerateChordAudio::dispatch($chordId, $force)"]
+    Trigger["Pemicu: Admin Tambah/Edit Chord,<br/>Transpose Player, ChordSeeder, atau chords:generate-audio"] --> Dispatch["GenerateChordAudio::dispatch($idChord, $paksaBuatUlang)"]
     Dispatch --> JobsTable[("Tabel jobs (MySQL)")]
     JobsTable --> Worker["Queue Worker (php artisan serve:all / queue:work)"]
-    Worker --> CheckFile{"file_path ada & file fisik ada<br/>(kecuali force=true)?"}
+    Worker --> CheckFile{"file_path ada & file fisik ada<br/>(kecuali $paksaBuatUlang=true)?"}
     CheckFile -->|"Ya"| Skip["Selesai tanpa memanggil edge-tts"]
     CheckFile -->|"Tidak"| Fmt["Ambil chords.pronunciation -> formatTextForTts() (aug -> augg)"]
     Fmt --> Synth["Sintesis MP3 via afaya/edge-tts PHP native (atau fallback CLI Python) -> Storage::disk()->put()"]
@@ -55,43 +55,43 @@ flowchart TD
 
 ## 4. Bedah Kode Line-by-Line
 
-### A. Pembentukan Teks Pelafalan (`PronunciationGenerator::generate()`, L48–110)
+### A. Pembentukan Teks Pelafalan (`app/Services/PronunciationGenerator.php` L48–88)
 
 ```php
-    public function generate(string $chordName): string
+    public function generate(string $namaChord): string
     {
-        $trimmed = trim($chordName);
-        if ($trimmed === '') {
+        $teksBersih = trim($namaChord);
+        if ($teksBersih === '') {
             return '';
         }
 
-        $resolvedConfig = $this->loadConfig();
+        $configAktif = $this->loadConfig();
 
         // 1. Cek pemisahan slash bass chord (contoh: 'C#/D', 'G/Bb', 'F#m7/C#')
         // Catatan: '6/9' bukan slash bass chord karena setelah '/' berupa angka, bukan nada [A-G]
-        $mainChord = $trimmed;
-        $bassPart = null;
+        $chordUtama = $teksBersih;
+        $bagianBas = null;
 
-        if (preg_match('/^(.*?)\/([A-G][#b♯♭]?)$/u', $trimmed, $slashMatches)) {
-            $mainChord = $slashMatches[1];
-            $bassPart = $slashMatches[2];
+        if (preg_match('/^(.*?)\/([A-G][#b♯♭]?)$/u', $teksBersih, $cocokGarisMiring)) {
+            $chordUtama = $cocokGarisMiring[1];
+            $bagianBas = $cocokGarisMiring[2];
         }
 
-        $tokens = [];
+        $daftarToken = [];
 
         // 2. Parse nada akar (root note) dan aksidental pada main chord
-        if (preg_match('/^([A-G])([#b♯♭]?)(.*)$/u', $mainChord, $rootMatches)) {
-            $rootLetter = $rootMatches[1];
-            $rootAccidental = $rootMatches[2];
-            $suffix = $rootMatches[3];
+        if (preg_match('/^([A-G])([#b♯♭]?)(.*)$/u', $chordUtama, $cocokNadaDasar)) {
+            $hurufNadaDasar = $cocokNadaDasar[1];
+            $aksidentalNadaDasar = $cocokNadaDasar[2];
+            $akhiranChord = $cocokNadaDasar[3];
 
-            $tokens[] = $this->buildNoteToken($rootLetter, $rootAccidental, $resolvedConfig);
+            $daftarToken[] = $this->buildNoteToken($hurufNadaDasar, $aksidentalNadaDasar, $configAktif);
 
             // 3. Parse bagian suffix (kualitas, ekstensi, alterasi, angka)
-            if (trim($suffix) !== '') {
-                $suffixTokens = $this->tokenizeSuffix($suffix, $resolvedConfig);
-                foreach ($suffixTokens as $token) {
-                    $tokens[] = $token;
+            if (trim($akhiranChord) !== '') {
+                $daftarTokenAkhiran = $this->tokenizeSuffix($akhiranChord, $configAktif);
+                foreach ($daftarTokenAkhiran as $token) {
+                    $daftarToken[] = $token;
                 }
             }
         }
@@ -102,13 +102,13 @@ flowchart TD
   2. **Suffix *Greedy Longest-Match*:** `major`/`maj` dicocokkan lebih dulu daripada `m`; angka `6/9` dan `69` dipecah menjadi `'enam sembilan'`; `-` setelah angka (mis. `C7-5`) dibaca `'mol'`, sedangkan `-` setelah nada akar (mis. `C-7`) dibaca `'minor'`; aksidental di tengah suffix memakai `'kres'` dan `'mol'` (mis. `F#m7b5` → `'Fis minor tujuh mol lima'`).
   3. **Lapisan Fonetik TTS (`applyTtsRespelling`, L123–157):** `config/pronunciation.php` mengaktifkan `'aug' => 'augg'` **hanya saat audio disintesis**, sehingga tampilan teks `"aug"` di tabel database dan Pustaka Chord tetap bersih.
 
-### B. Penamaan File Aman & Eksekusi Sintesis (`GenerateChordAudio.php` L47–215)
+### B. Penamaan File Aman & Eksekusi Sintesis (`app/Jobs/GenerateChordAudio.php` L61–230)
 
 ```php
-    public static function fileName(string $chordName): string
+    public static function fileName(string $namaChord): string
     {
         // "F#m" -> "fkresm", "Bb" -> "bb", "D/F#" -> "donfkres", "G/B" -> "gonb" (cegah bentrok "Gb")
-        return Str::of($chordName)
+        return Str::of($namaChord)
             ->replace(['#', '♯'], 'kres')
             ->replace('/', 'on')
             ->lower()
@@ -117,9 +117,9 @@ flowchart TD
     }
 ```
 
-- **Mengapa tidak langsung memakai `Str::slug($chordName)`?**
+- **Mengapa tidak langsung memakai `Str::slug($namaChord)`?**
   Jika `#` dihapus begitu saja oleh slug, `C` dan `C#` akan sama-sama menghasilkan `c.mp3`! Dan jika `/` dihapus begitu saja, slash chord `G/B` akan menghasilkan `gb.mp3` yang bentrok dengan chord **Gb** (`Gb`)! Mengganti `#` → `kres` dan `/` → `on` menjamin setiap chord punya nama berkas `.mp3` yang unik dan aman di Windows/Linux (`g/b` → `gonb.mp3`, `gb` → `gb.mp3`).
-- **Catatan perilaku `sync` vs `database` (L97–99):** Di `database` queue, Laravel Worker yang mengulang hingga 3 kali (`backoff() = [5, 20]` detik) lalu mencatat kegagalan ke `failed_jobs`. Jika env diset ke `sync`, baris 97–99 menjalankan loop retry internal di dalam satu proses agar tetap mencoba `tts.tries` kali.
+- **Catatan perilaku `sync` vs `database` (L109–112):** Di `database` queue, Laravel Worker yang mengulang hingga 3 kali (`backoff() = [5, 20]` detik) lalu mencatat kegagalan ke `failed_jobs`. Jika env diset ke `sync`, baris 109–112 (`$apakahBerjalanDiWorker` & `$maksPercobaan`) menjalankan loop retry internal di dalam satu proses agar tetap mencoba `tts.tries` kali.
 
 ---
 

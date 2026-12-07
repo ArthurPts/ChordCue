@@ -37,17 +37,17 @@ sequenceDiagram
     participant DB as Database MySQL
 
     User->>Route: GET /songs/1
-    Route->>SongCtrl: show(Song $song)
-    SongCtrl->>Policy: Gate::authorize('view', $song)
+    Route->>SongCtrl: show(Song $lagu)
+    SongCtrl->>Policy: Gate::authorize('view', $lagu)
     Policy-->>SongCtrl: true (public atau owner/admin)
     SongCtrl->>DB: loadMissing(artist, categories, sections.lines.placements.chord)
     DB-->>SongCtrl: Model Song lengkap
     SongCtrl-->>User: HTML Blade (songs.player) + Alpine x-data
 
-    Note over Blade: Alpine init() otomatis memanggil fetchTimeline()
+    Note over Blade: Alpine init() otomatis memanggil ambilTimeline()
     Blade->>Route: GET /songs/1/timeline?transpose=0
-    Route->>TimelineCtrl: show(Request, Song)
-    TimelineCtrl->>Policy: Gate::authorize('view', $song)
+    Route->>TimelineCtrl: show(Request, Song $lagu)
+    TimelineCtrl->>Policy: Gate::authorize('view', $lagu)
     TimelineCtrl->>DB: Query section, baris, placement berposisi
     TimelineCtrl-->>Blade: JSON { song, transpose, audio_ready, pending_chords, sections }
 
@@ -55,14 +55,14 @@ sequenceDiagram
     Blade->>TimelineCtrl: GET /songs/1/timeline?transpose=1
     TimelineCtrl->>Service: transpose(chord, +1) & generate(pronunciation)
     TimelineCtrl->>DB: Cek / buat Chord baru (file_path = null)
-    TimelineCtrl->>Queue: GenerateChordAudio::dispatch($chordModel->id)
+    TimelineCtrl->>Queue: GenerateChordAudio::dispatch($modelChord->id)
     TimelineCtrl-->>Blade: JSON (jika audio belum siap: audio_ready=false, pending_chords=N)
     loop Polling tiap 3 dtk (maks 60 dtk)
         Blade->>TimelineCtrl: GET /songs/1/timeline?transpose=1
     end
     Queue-->>DB: Worker selesai generate MP3 -> isi chords.file_path
     TimelineCtrl-->>Blade: JSON (audio_ready=true, audio_url="/storage/...")
-    Blade->>Blade: AudioEngine preload MP3 -> Status "Siap diputar"
+    Blade->>Blade: MesinAudio preload MP3 -> Status "Siap diputar"
 ```
 
 ---
@@ -74,80 +74,80 @@ sequenceDiagram
 | Entrypoint web Laravel | `public/index.php` & `bootstrap/app.php` | Mendaftarkan routing `web.php` dan middleware `'admin'` |
 | Penerima rute | `routes/web.php` | Baris 74 (`songs.timeline`), baris 77 (`songs.show`), baris 143–146 (`placements.*`) |
 | Otorisasi lagu | `app/Policies/SongPolicy.php` | `view()` (L30–43), `update()` (L53–56), `delete()` (L66–69) |
-| Penyedia timeline JSON | `app/Http/Controllers/SongTimelineController.php` | `show()` (L39–196) |
-| Penyimpan placement atomik | `app/Http/Controllers/ChordPlacementController.php` | `store()` (L27–148), `update()` (L159–283) |
-| Pengelola UI Player | `resources/js/alpine/player.js` | `init()` (L75–143), `fetchTimeline()` (L303–344), `startPollingAudio()` (L349–388) |
+| Penyedia timeline JSON | `app/Http/Controllers/SongTimelineController.php` | `show()` (L40–199) |
+| Penyimpan placement atomik | `app/Http/Controllers/ChordPlacementController.php` | `store()` (L27–166), `update()` (L177–319) |
+| Pengelola UI Player | `resources/js/alpine/player.js` | `init()` (L80–163), `ambilTimeline()` (L338–403), `mulaiPollingAudio()` (L408–468) |
 
 ---
 
 ## 4. Bedah Kode Line-by-Line: Alur Menyimpan Placement Atomik
 
-Saat user menyeret (*drag and drop*) chord ke atas lirik di Simple Editor atau ke kotak beat di Beat Editor, browser mengirim AJAX `POST /lines/{line}/placements`. Lihat bagaimana backend memprosesnya baris demi baris:
+Saat user menyeret (*drag and drop*) chord ke atas lirik di Simple Editor atau ke kotak beat di Beat Editor, browser mengirim AJAX `POST /lines/{baris}/placements`. Lihat bagaimana backend memprosesnya baris demi baris:
 
 **File:** `app/Http/Controllers/ChordPlacementController.php`  
-**Lokasi:** Baris 72–128
+**Lokasi:** Baris 72–121
 
 ```php
-        $result = DB::transaction(function () use ($song, $line, $validatedInput, $position, $startBeat, $force) {
-            Song::where('id', $song->id)->lockForUpdate()->first();
+        $hasilTransaksi = DB::transaction(function () use ($laguInduk, $baris, $inputTervalidasi, $posisiKarakter, $beatAwal, $paksaTimpa) {
+            Song::where('id', $laguInduk->id)->lockForUpdate()->first();
 
-            $conflicts = [];
+            $petaKonflik = [];
 
-            if ($position !== null) {
-                $positionConflict = ChordPlacement::where('lyric_line_id', $line->id)
-                    ->where('position', $position)
+            if ($posisiKarakter !== null) {
+                $konflikPosisi = ChordPlacement::where('lyric_line_id', $baris->id)
+                    ->where('position', $posisiKarakter)
                     ->with('chord')
                     ->first();
 
-                if ($positionConflict !== null) {
-                    $conflicts[$positionConflict->id] = $positionConflict;
+                if ($konflikPosisi !== null) {
+                    $petaKonflik[$konflikPosisi->id] = $konflikPosisi;
                 }
             }
 
-            if ($startBeat !== null) {
-                $beatConflict = ChordPlacement::where('start_beat', $startBeat)
-                    ->whereHas('lyricLine.section', function ($sectionQuery) use ($song) {
-                        $sectionQuery->where('song_id', $song->id);
+            if ($beatAwal !== null) {
+                $konflikBeat = ChordPlacement::where('start_beat', $beatAwal)
+                    ->whereHas('lyricLine.section', function ($querySection) use ($laguInduk) {
+                        $querySection->where('song_id', $laguInduk->id);
                     })
                     ->with('chord')
                     ->first();
 
-                if ($beatConflict !== null) {
-                    $conflicts[$beatConflict->id] = $beatConflict;
+                if ($konflikBeat !== null) {
+                    $petaKonflik[$konflikBeat->id] = $konflikBeat;
                 }
             }
 
-            $conflictList = array_values($conflicts);
+            $daftarKonflik = array_values($petaKonflik);
 
-            if ($conflictList !== [] && !$force) {
+            if ($daftarKonflik !== [] && !$paksaTimpa) {
                 return [
                     'status'    => 409,
-                    'conflicts' => $conflictList,
+                    'conflicts' => $daftarKonflik,
                 ];
             }
 
-            if ($conflictList !== [] && $force) {
-                foreach ($conflictList as $conflictingPlacement) {
-                    $conflictingPlacement->delete();
+            if ($daftarKonflik !== [] && $paksaTimpa) {
+                foreach ($daftarKonflik as $penempatanKonflik) {
+                    $penempatanKonflik->delete();
                 }
             }
 
-            $placement = ChordPlacement::create([
-                'lyric_line_id' => $line->id,
-                'chord_id'      => (int) $validatedInput['chord_id'],
-                'position'      => $position,
-                'start_beat'    => $startBeat,
+            $penempatanBaru = ChordPlacement::create([
+                'lyric_line_id' => $baris->id,
+                'chord_id'      => (int) $inputTervalidasi['chord_id'],
+                'position'      => $posisiKarakter,
+                'start_beat'    => $beatAwal,
             ]);
 ```
 
 | Baris | Kode Asli | Penjelasan Pemula |
 |---|---|---|
 | 72 | `DB::transaction(function () use (...) {` | Membungkus semua query di dalamnya dalam **satu transaksi atomik**: jika satu langkah gagal, semua perubahan dibatalkan (*rollback*) agar data tidak setengah jadi. |
-| 73 | `Song::where('id', $song->id)->lockForUpdate()->first();` | Mengunci baris lagu di database selama transaksi berjalan. Jika dua tab browser mencoba menaruh chord di beat yang sama bersamaan, tab kedua harus mengantre sampai tab pertama selesai! |
-| 77–86 | `if ($position !== null) { ... $conflicts[$positionConflict->id] = ... }` | Mengecek apakah sudah ada chord lain di **indeks huruf** (`position`) yang sama pada baris ini, lalu menyimpannya ke daftar `$conflicts` berdasarkan ID. |
-| 88–99 | `if ($startBeat !== null) { ... $conflicts[$beatConflict->id] = ... }` | Tetap mengecek secara **independen** apakah sudah ada chord lain di **ketukan (`start_beat`) yang sama di seluruh lagu**, agar tabrakan dua koordinat sekaligus tidak terlewat. |
-| 103–108 | `if ($conflictList !== [] && !$force)` | Jika ada satu atau lebih tabrakan dan user belum menyetujui timpa (`force=false`), transaksi mengembalikan sinyal HTTP **`409 Conflict`** agar UI memunculkan modal konfirmasi *"Timpa chord?"*. |
-| 110–121 | `foreach ($conflictList as $conflictingPlacement) { $conflictingPlacement->delete(); } ... create(...)` | Jika user menekan **Timpa**, seluruh placement yang bertabrakan dihapus secara atomik dan placement baru dibuat dalam satu transaksi yang aman. |
+| 73 | `Song::where('id', $laguInduk->id)->lockForUpdate()->first();` | Mengunci baris lagu di database selama transaksi berjalan. Jika dua tab browser mencoba menaruh chord di beat yang sama bersamaan, tab kedua harus mengantre sampai tab pertama selesai! |
+| 77–86 | `if ($posisiKarakter !== null) { ... $petaKonflik[$konflikPosisi->id] = ... }` | Mengecek apakah sudah ada chord lain di **indeks huruf** (`position`) yang sama pada baris ini, lalu menyimpannya ke peta `$petaKonflik` berdasarkan ID. |
+| 88–99 | `if ($beatAwal !== null) { ... $petaKonflik[$konflikBeat->id] = ... }` | Tetap mengecek secara **independen** apakah sudah ada chord lain di **ketukan (`start_beat`) yang sama di seluruh lagu**, agar tabrakan dua koordinat sekaligus tidak terlewat. |
+| 103–108 | `if ($daftarKonflik !== [] && !$paksaTimpa)` | Jika ada satu atau lebih tabrakan dan user belum menyetujui timpa (`force=false`), transaksi mengembalikan sinyal HTTP **`409 Conflict`** agar UI memunculkan modal konfirmasi *"Timpa chord?"*. |
+| 110–121 | `foreach ($daftarKonflik as $penempatanKonflik) { $penempatanKonflik->delete(); } ... create(...)` | Jika user menekan **Timpa**, seluruh placement yang bertabrakan dihapus secara atomik dan placement baru dibuat dalam satu transaksi yang aman. |
 
 ---
 
@@ -155,19 +155,19 @@ Saat user menyeret (*drag and drop*) chord ke atas lirik di Simple Editor atau k
 
 **Skenario:** User membuka Simple Editor lagu `id=1` dan menyeret chord `Am` (`chord_id=2`) ke huruf indeks `0` baris lirik `id=10` (`"Kau begitu sempurna"`), di mana pada posisi `0` sudah ada chord `C`.
 
-1. **Input & Event:** User melepaskan mouse di slot huruf 0 → memicu `@drop="onSlotDrop($event, line, 0)"` di `editor-simple.blade.php`.
-2. **Fungsi Frontend:** `onSlotDrop()` (`simple-editor.js` L277) memanggil `submitCreatePlacement(line, 2, 'Am', 0, false)`.
-3. **Request HTTP:** `editor-shared.js` (`requestJson()`, L141) mengirim `POST /lines/10/placements` dengan header `X-CSRF-TOKEN` dan JSON `{"chord_id": 2, "position": 0, "force": false}`.
-4. **Otorisasi & Validasi:** `ChordPlacementController::store()` memanggil `Gate::authorize('update', $song)` → lolos → memeriksa `0 < mb_strlen("Kau begitu sempurna")`.
-5. **Database & Conflict:** `DB::transaction` menemukan chord `C` di `(lyric_line_id=10, position=0)` → mengembalikan HTTP `409` dengan JSON `{ "conflict": { "chord_name": "C" } }`.
-6. **UI Modal Konfirmasi:** `submitCreatePlacement()` (`simple-editor.js` L315–323) membuka `conflictModal` di layar: *"Posisi sudah terisi oleh chord C. Timpa dengan Am?"*.
-7. **Konfirmasi Timpa:** User klik tombol **Timpa** → `confirmOverwriteConflict()` mengirim ulang `POST /lines/10/placements` dengan `force: true` → server menghapus `C`, membuat placement `Am`, membalas `201 Created` → UI langsung menampilkan badge `Am` di atas huruf `'K'`.
+1. **Input & Event:** User melepaskan mouse di slot huruf 0 → memicu `@drop="saatJatuhDiSlot($event, itemBaris, 0)"` di `editor-simple.blade.php`.
+2. **Fungsi Frontend:** `saatJatuhDiSlot()` (`simple-editor.js` L277) memanggil `kirimBuatPenempatan(itemBaris, 2, 'Am', 0, false)`.
+3. **Request HTTP:** `editor-shared.js` (`kirimPermintaanJson()`, L141) mengirim `POST /lines/10/placements` dengan header `X-CSRF-TOKEN` dan JSON `{"chord_id": 2, "position": 0, "force": false}`.
+4. **Otorisasi & Validasi:** `ChordPlacementController::store()` memanggil `Gate::authorize('update', $laguInduk)` → lolos → memeriksa `0 < mb_strlen("Kau begitu sempurna")`.
+5. **Database & Conflict:** `DB::transaction` menemukan chord `C` di `(lyric_line_id=10, position=0)` → mengembalikan HTTP `409` dengan JSON `{ "conflict": { "chord_name": "C" }, "conflicts": [...] }`.
+6. **UI Modal Konfirmasi:** `kirimBuatPenempatan()` (`simple-editor.js` L305–317) membuka `modalKonflik` di layar: *"Posisi huruf ini sudah ditempati chord C. Apakah Anda ingin menimpanya dengan chord Am?"*.
+7. **Konfirmasi Timpa:** User klik tombol **Timpa Chord** → `konfirmasiTimpaKonflik()` mengirim ulang `POST /lines/10/placements` dengan `force: true` → server menghapus `C`, membuat placement `Am`, membalas `201 Created` → UI langsung menampilkan badge `Am` di atas huruf `'K'`.
 
 ---
 
 ## 6. Error & Debugging Alur Kerja
 
-- **Status `419 Page Expired` saat AJAX `fetch()`:** Token CSRF dari tag `<meta name="csrf-token">` di `layouts/app.blade.php` tidak terkirim atau sesi sudah kedaluwarsa. Periksa fungsi `csrfToken()` di `editor-shared.js` L76–79.
+- **Status `419 Page Expired` saat AJAX `fetch()`:** Token CSRF dari tag `<meta name="csrf-token">` di `layouts/app.blade.php` tidak terkirim atau sesi sudah kedaluwarsa. Periksa getter `tokenCsrf` di `editor-shared.js` L76–79.
 - **Status `403 Forbidden`:** User bukan pemilik lagu dan bukan `admin` (ditolak oleh `SongPolicy` atau middleware `EnsureUserIsAdmin`).
 - **Status `409 Conflict` saat edit placement:** Bukan bug — ini respons normal sistem saat posisi/beat sudah terisi dan menunggu konfirmasi `force=true`.
 
@@ -176,12 +176,12 @@ Saat user menyeret (*drag and drop*) chord ke atas lirik di Simple Editor atau k
 ## 7. Latihan & Kuis
 
 ### Latihan
-1. Buka `app/Http/Controllers/ChordPlacementController.php` baris 159–283 (`update`) dan bandingkan bagian mana yang berbeda dengan `store()`.
+1. Buka `app/Http/Controllers/ChordPlacementController.php` baris 177–319 (`update`) dan bandingkan bagian mana yang berbeda dengan `store()`.
 2. Buka Chrome DevTools tab **Network**, buka halaman Player `/songs/1`, lalu temukan dua request utama (`GET /songs/1` bertipe `document` dan `GET /songs/1/timeline?transpose=0` bertipe `fetch`).
 
 ### Kuis
 1. Mengapa `SongController::show()` mengembalikan HTML Blade, sedangkan `SongTimelineController::show()` mengembalikan `JsonResponse`?
-2. Apa kegunaan `Song::where('id', $song->id)->lockForUpdate()->first()` di dalam `DB::transaction`?
+2. Apa kegunaan `Song::where('id', $laguInduk->id)->lockForUpdate()->first()` di dalam `DB::transaction`?
 
 #### Kunci Jawaban
 1. `SongController::show()` menyiapkan kerangka halaman web awal beserta markup Blade dan state Alpine; sedangkan `SongTimelineController::show()` adalah endpoint data agar Alpine bisa memuat ulang timeline + transpose tanpa me-reload seluruh halaman HTML.

@@ -53,6 +53,6 @@ Buka [`index.html`](index.html) langsung di browser (tanpa memerlukan server PHP
 
 - [Laporan Audit Source Code](laporan/audit-source-code.md)
 - [Daftar Perbaikan](laporan/daftar-perbaikan.md)
-- [Hasil Pengujian](laporan/hasil-pengujian.md) — Status terakhir: **187 passed, 1 skipped** (Pest PHP, 1.171 assertions), **29 passed, 0 failed** (Node JS test), Vite build sukses, dan sintesis live `afaya/edge-tts` PHP native terverifikasi.
+- [Hasil Pengujian](laporan/hasil-pengujian.md) — Status terakhir: **187 passed, 1 skipped** (Pest PHP, 1.174 assertions), **31 passed, 0 failed** (Node JS test), Vite build sukses, dan sintesis live `afaya/edge-tts` PHP native terverifikasi.
 
 > **Catatan Kredibilitas:** Source code aktual di repositori merupakan sumber kebenaran utama perilaku sistem. Tidak ada *credential* atau nilai rahasia `.env` yang disalin ke dokumentasi ini.

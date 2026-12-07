@@ -6,7 +6,7 @@ Setelah mempelajari bab ini, kamu mampu:
 
 - Menjelaskan bagaimana template **Blade** mengirimkan data PHP ke **Alpine.js** (misalnya lewat `@js(...)`).
 - Memahami sistem tema gelap **"Stage & Tape Deck"** di `resources/css/tokens.css`, `tailwind.config.js`, dan `resources/css/app.css`.
-- Membedah kode `editor-shared.js` baris demi baris (`requestJson`, `saveMetadata`, `togglePreviewAudio`, `saveOffset`) dan memahami mengapa file ini dipakai bersama oleh Simple Editor & Beat Editor.
+- Membedah kode `editor-shared.js` baris demi baris (`kirimPermintaanJson`, `simpanMetadata`, `ubahPratinjauAudio`, `simpanOffset`) dan memahami mengapa file ini dipakai bersama oleh Simple Editor & Beat Editor.
 
 ## Prasyarat
 
@@ -28,12 +28,12 @@ Setelah mempelajari bab ini, kamu mampu:
 | `resources/views/layouts/app.blade.php` & `guest.blade.php` | Kerangka HTML (`lang="id"`, tag `<meta name="csrf-token">`, pemuat `@vite(...)`, navbar) |
 | `resources/css/tokens.css` & `app.css` | Variabel warna/font/radius tema gelap + custom `.ui-progress` dan `.ui-slider` |
 | `tailwind.config.js` | Whitelist token Tailwind (warna, spacing, radius `8/10/12/999px`) |
-| `resources/js/app.js` | Pendaftaran global `Alpine.data('chordsheetPlayer' / 'simpleEditor' / 'beatEditor')` |
+| `resources/js/app.js` | Pendaftaran global `Alpine.data('playerChordSheet' / 'editorSimple' / 'editorBeat')` |
 | `resources/js/alpine/editor-shared.js` | *Mixin* bersama Simple & Beat Editor (metadata, upload audio, preview audio, offset) |
 | `resources/js/alpine/simple-editor.js` & `beat-editor.js` | State & *drag-and-drop* masing-masing editor |
 | `resources/js/alpine/player.js` | State UI halaman Player, polling audio, kontrol BPM/transpose/mute |
 | `resources/js/audio/audio-engine.js` | Mesin Web Audio API (independen dari Alpine) |
-| `resources/js/player/auto-scroll.js` | Pengguliran layar otomatis tersinkronisasi ke `AudioEngine.getClockSnapshot()` |
+| `resources/js/player/auto-scroll.js` | Pengguliran layar otomatis tersinkronisasi ke `MesinAudio.ambilCuplikanJam()` |
 
 ---
 
@@ -41,7 +41,7 @@ Setelah mempelajari bab ini, kamu mampu:
 
 Perhatikan sesuatu yang unik di `tailwind.config.js`: konfigurasi proyek **mengganti** `theme` secara langsung (bukan hanya `extend`), sehingga warna bawaan Tailwind seperti `bg-gray-800` atau sudut `rounded-xl` **tidak tersedia** agar tampilan terkunci konsisten pada tema gelap **"Stage & Tape Deck"**:
 
-- **Palet warna utama (`resources/css/tokens.css` L13–30):**
+- **Palet warna utama (`resources/css/tokens.css` L13–33):**
   - Kanvas utama `bg-base` (`#0A0F1A`) → 60% area halaman.
   - Permukaan kartu/modal `bg-surface-1` (`#111826`), input/filter `bg-surface-2` (`#182133`), elemen terangkat `bg-surface-3` (`#212C42`), garis batas `border-subtle` (`#2A3752`).
   - Aksen primer `bg-accent` / `text-accent` (`#5B8DEF`) dengan teks kontras `text-accent-on` (`#0A0F1A`).
@@ -52,108 +52,108 @@ Perhatikan sesuatu yang unik di `tailwind.config.js`: konfigurasi proyek **mengg
 
 ## 4. Bedah Kode Line-by-Line: Jembatan Blade → Alpine (`editor-shared.js`)
 
-### A. Menggabungkan State Bersama (`mergeEditorMixins`) — `resources/js/alpine/editor-shared.js` L14–19
+### A. Menggabungkan State Bersama (`gabungMixinEditor`) — `resources/js/alpine/editor-shared.js` L14–19
 
 ```js
-export function mergeEditorMixins(base, extension) {
-    const merged = {};
-    Object.defineProperties(merged, Object.getOwnPropertyDescriptors(base));
-    Object.defineProperties(merged, Object.getOwnPropertyDescriptors(extension));
-    return merged;
+export function gabungMixinEditor(objekDasar, objekEkstensi) {
+    const hasilGabung = {};
+    Object.defineProperties(hasilGabung, Object.getOwnPropertyDescriptors(objekDasar));
+    Object.defineProperties(hasilGabung, Object.getOwnPropertyDescriptors(objekEkstensi));
+    return hasilGabung;
 }
 ```
 
-- **Mengapa tidak cukup `Object.assign(base, extension)`?**
-  Di JavaScript, `Object.assign` mengevaluasi properti **`get ...()`** (seperti `get beatsPerBar()` di `beat-editor.js`) sekali saja dan mengubahnya jadi nilai statis! Dengan `Object.getOwnPropertyDescriptors`, *getter* dinamis milik Simple Editor dan Beat Editor tetap reaktif setiap kali state berubah.
+- **Mengapa tidak cukup `Object.assign(objekDasar, objekEkstensi)`?**
+  Di JavaScript, `Object.assign` mengevaluasi properti **`get ...()`** (seperti `get beatPerBar()` di `beat-editor.js`) sekali saja dan mengubahnya jadi nilai statis! Dengan `Object.getOwnPropertyDescriptors`, *getter* dinamis milik Simple Editor dan Beat Editor tetap reaktif setiap kali state berubah.
 
-### B. Helper AJAX CSRF-Safe (`requestJson`) — `resources/js/alpine/editor-shared.js` L141–171
+### B. Helper AJAX CSRF-Safe (`kirimPermintaanJson`) — `resources/js/alpine/editor-shared.js` L141–171
 
 ```js
-        async requestJson(url, method, body = null, isFormData = false) {
-            const headers = {
+        async kirimPermintaanJson(urlTujuan, metodeHttp, isiPermintaan = null, apakahFormData = false) {
+            const daftarHeader = {
                 'Accept': 'application/json',
-                'X-CSRF-TOKEN': this.csrfToken,
+                'X-CSRF-TOKEN': this.tokenCsrf,
             };
 
-            const options = {
-                method,
-                headers,
+            const opsiPermintaan = {
+                method: metodeHttp,
+                headers: daftarHeader,
                 credentials: 'same-origin',
             };
 
-            if (body !== null) {
-                if (isFormData) {
-                    options.body = body;
+            if (isiPermintaan !== null) {
+                if (apakahFormData) {
+                    opsiPermintaan.body = isiPermintaan;
                 } else {
-                    headers['Content-Type'] = 'application/json';
-                    options.body = JSON.stringify(body);
+                    daftarHeader['Content-Type'] = 'application/json';
+                    opsiPermintaan.body = JSON.stringify(isiPermintaan);
                 }
             }
 
-            const response = await fetch(url, options);
-            let data = {};
+            const responsHttp = await fetch(urlTujuan, opsiPermintaan);
+            let dataRespons = {};
             try {
-                data = await response.json();
-            } catch (e) {
-                data = {};
+                dataRespons = await responsHttp.json();
+            } catch (galat) {
+                dataRespons = {};
             }
 
-            return { status: response.status, ok: response.ok, data };
+            return { status: responsHttp.status, ok: responsHttp.ok, data: dataRespons };
         },
 ```
 
 | Baris | Kode | Penjelasan Pemula |
 |---|---|---|
-| 142–145 | `'X-CSRF-TOKEN': this.csrfToken` | Laravel memblokir setiap request `POST/PATCH/DELETE` tanpa token CSRF yang cocok. Token ini dibaca dari `<meta name="csrf-token">` di `layouts/app.blade.php`. |
-| 153–159 | `if (isFormData) { options.body = body; } else { ... JSON.stringify(body); }` | Saat mengunggah file MP3 (`saveMetadata`), kita kirim `FormData` **tanpa** menuliskan header `Content-Type` manual agar browser otomatis mengisi boundary `multipart/form-data`. Saat kirim data teks/angka (seperti placement), kita ubah jadi JSON string. |
-| 162–167 | `try { data = await response.json(); } catch ...` | Pengaman bila server mengembalikan HTML error (mis. `500`) alih-alih JSON sehingga tidak melempar error parsing yang tidak tertangkap. |
+| 142–145 | `'X-CSRF-TOKEN': this.tokenCsrf` | Laravel memblokir setiap request `POST/PATCH/DELETE` tanpa token CSRF yang cocok. Token ini dibaca dari `<meta name="csrf-token">` di `layouts/app.blade.php`. |
+| 153–159 | `if (apakahFormData) { opsiPermintaan.body = isiPermintaan; } else { ... JSON.stringify(isiPermintaan); }` | Saat mengunggah file MP3 (`simpanMetadata`), kita kirim `FormData` **tanpa** menuliskan header `Content-Type` manual agar browser otomatis mengisi boundary `multipart/form-data`. Saat kirim data teks/angka (seperti placement), kita ubah jadi JSON string. |
+| 162–168 | `try { dataRespons = await responsHttp.json(); } catch ...` | Pengaman bila server mengembalikan HTML error (mis. `500`) alih-alih JSON sehingga tidak melempar error parsing yang tidak tertangkap. |
 
-### C. Penanganan Promise Preview Audio & Baseline Offset (`editor-shared.js` L263–267 & L294–309)
+### C. Penanganan Promise Preview Audio & Baseline Offset (`editor-shared.js` L264–267 & L294–309)
 
 ```js
-// L264-267 (setelah saveMetadata sukses):
-if (data.song.backing_track_offset !== undefined && data.song.backing_track_offset !== null) {
-    this.offsetInput = Math.max(0, Number(data.song.backing_track_offset)).toFixed(3);
-    this.savedInitialOffset = Math.max(0, Number(data.song.backing_track_offset));
+// L264-267 (setelah simpanMetadata sukses):
+if (dataRespons.song.backing_track_offset !== undefined && dataRespons.song.backing_track_offset !== null) {
+    this.inputOffset = Math.max(0, Number(dataRespons.song.backing_track_offset)).toFixed(3);
+    this.offsetAwalTersimpan = Math.max(0, Number(dataRespons.song.backing_track_offset));
 }
 
-// L294-309 (togglePreviewAudio):
-async togglePreviewAudio() {
-    const el = this.$refs.backingAudioEl;
-    if (!el || !this.backingTrackUrl) return;
-    if (el.paused) {
+// L294-309 (ubahPratinjauAudio):
+async ubahPratinjauAudio() {
+    const elemenAudio = this.$refs.elemenAudioBacking;
+    if (!elemenAudio || !this.urlBackingTrack) return;
+    if (elemenAudio.paused) {
         try {
-            await el.play();
-            this.audioIsPlaying = true;
-        } catch (error) {
-            this.audioIsPlaying = false;
-            this.audioError = 'Pratinjau audio tidak dapat diputar. Periksa format atau izin browser.';
+            await elemenAudio.play();
+            this.audioSedangPutar = true;
+        } catch (galat) {
+            this.audioSedangPutar = false;
+            this.galatAudio = 'Pratinjau audio tidak dapat diputar. Periksa format atau izin browser.';
         }
     } else {
-        el.pause();
-        this.audioIsPlaying = false;
+        elemenAudio.pause();
+        this.audioSedangPutar = false;
     }
 },
 ```
 
 - **Perbaikan bug (29 Nov 2026):**
-  1. Sebelumnya `savedInitialOffset` hanya diisi saat halaman pertama dimuat, sehingga tombol **Reset** offset mengembalikan ke nilai lama meski user baru saja menyimpan offset baru. Sekarang diperbarui di `saveMetadata()` (L266) dan `saveOffset()` (L447).
-  2. Browser modern mengembalikan **Promise** dari `el.play()`; dengan `async/await` + `try/catch`, penolakan autoplay atau error file audio tidak membuat tombol preview macet di status "sedang diputar".
+  1. Sebelumnya `offsetAwalTersimpan` hanya diisi saat halaman pertama dimuat, sehingga tombol **Reset** offset mengembalikan ke nilai lama meski user baru saja menyimpan offset baru. Sekarang diperbarui di `simpanMetadata()` (L266) dan `simpanOffset()` (L447).
+  2. Browser modern mengembalikan **Promise** dari `elemenAudio.play()`; dengan `async/await` + `try/catch`, penolakan autoplay atau error file audio tidak membuat tombol preview macet di status "sedang diputar".
 
 ---
 
 ## 5. Simulasi Interaksi Frontend: Dari Klik User ke Perubahan UI
 
-1. Pada `resources/views/chords/index.blade.php` (L59–150), halaman menyimpan state inline Alpine `selectedChord`.
-2. Ketika pengguna mengklik salah satu `<x-chords.chord-card>`, directive `@click="selectChord({ id, name, pronunciation, diagram_url })"` mengubah `selectedChord` di memori browser tanpa request ulang ke server!
-3. Panel pratinjau sticky di sebelah kanan yang terikat ke `x-text="selectedChord.name"`, `x-text="selectedChord.pronunciation"`, dan `:src="selectedChord.diagram_url"` otomatis berganti seketika.
+1. Pada `resources/views/chords/index.blade.php` (L13–20), halaman menyimpan state inline Alpine `chordTerpilih` dan method `pilihChord(itemChord)`.
+2. Ketika pengguna mengklik salah satu `<x-chords.chord-card>` (`resources/views/components/chords/chord-card.blade.php` L6–11), directive `@click="pilihChord({ id, name, pronunciation, diagram_url })"` mengubah `chordTerpilih` di memori browser tanpa request ulang ke server!
+3. Panel pratinjau sticky di sebelah kanan (`chords/index.blade.php` L150–182) yang terikat ke `x-text="chordTerpilih ? chordTerpilih.name : '—'"`, `x-text="chordTerpilih ? chordTerpilih.pronunciation : ''"`, dan `:src="chordTerpilih.diagram_url || ..."` otomatis berganti seketika.
 
 ---
 
 ## 6. Error & Debugging Frontend
 
 - **Alpine `ReferenceError` / komponen tidak aktif:** Pastikan nama pada `x-data="namaKomponen(...)"` persis sama dengan pendaftaran di `resources/js/app.js` dan Vite sudah di-build (`npm.cmd run build`).
-- **Event antar-komponen / antar-halaman:** Halaman Editor top panel memancarkan `$dispatch('backing-track-offset-updated', { offset })` — periksa tab **Console** atau listener `@backing-track-offset-updated.window` di `player.blade.php` bila ada komponen yang tidak bereaksi.
+- **Sinkronisasi offset antar-halaman Editor → Player:** Karena Editor dan Player adalah halaman navigasi penuh yang terpisah, nilai offset terbaru disimpan ke database lewat `PATCH /songs/{lagu}/backing-track/offset` lalu dimuat ulang saat membuka Player (`GET /songs/{lagu}/timeline`). *(Catatan: `player.blade.php` L40 juga menyediakan listener `@backing-track-offset-updated.window="aturOffset($event.detail.offset)"` bila suatu saat dipicu event kustom dalam halaman yang sama.)*
 
 ---
 
@@ -165,11 +165,11 @@ async togglePreviewAudio() {
 
 ### Kuis
 1. Mengapa `tailwind.config.js` di ChordCue menghapus kelas warna bawaan Tailwind dan menggantinya dengan token seperti `bg-surface-1` dan `text-ink`?
-2. Mengapa method `saveMetadata()` di `editor-shared.js` mengirim `POST` dengan field `_method = PATCH` alih-alih langsung method HTTP `PATCH`?
+2. Mengapa method `simpanMetadata()` di `editor-shared.js` mengirim `POST` dengan field `_method = PATCH` alih-alih langsung method HTTP `PATCH`?
 
 #### Kunci Jawaban
 1. Untuk menjaga konsistensi mutlak desain tema gelap "Stage & Tape Deck" (`tokens.css` & `01-docs/design-system/DESIGN_GUIDE.md`) dan mencegah munculnya warna arbitrer atau kontras teks yang gagal uji AA.
-2. Karena di PHP/Laravel, request HTTP `PATCH` dengan body `multipart/form-data` (untuk unggahan file MP3) tidak diparse otomatis oleh PHP seperti `POST`; mengirim `POST` dengan `_method=PATCH` (*method spoofing* standar Laravel) memungkinkan unggahan file tetap berjalan ke rute `PATCH /songs/{song}`.
+2. Karena di PHP/Laravel, request HTTP `PATCH` dengan body `multipart/form-data` (untuk unggahan file MP3) tidak diparse otomatis oleh PHP seperti `POST`; mengirim `POST` dengan `_method=PATCH` (*method spoofing* standar Laravel) memungkinkan unggahan file tetap berjalan ke rute `PATCH /songs/{lagu}`.
 
 ---
 
@@ -179,5 +179,5 @@ async togglePreviewAudio() {
 - **Lanjut ke:** [09 — Audit Fitur Aplikasi](09-audit-fitur-aplikasi.md) dan modul fitur di [fitur/index.md](fitur/index.md).
 
 - [ ] Saya mengerti cara `@vite`, `tokens.css`, dan `tailwind.config.js` bekerja bersama.
-- [ ] Saya dapat membaca fungsi `requestJson()` dan memahami kapan memakai `FormData` vs JSON.
-- [ ] Saya memahami peran `mergeEditorMixins` dalam mempertahankan *getter* reaktif Alpine.
+- [ ] Saya dapat membaca fungsi `kirimPermintaanJson()` dan memahami kapan memakai `FormData` vs JSON.
+- [ ] Saya memahami peran `gabungMixinEditor` dalam mempertahankan *getter* reaktif Alpine.

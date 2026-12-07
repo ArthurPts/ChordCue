@@ -32,11 +32,11 @@ Secara teknis, ChordCue adalah **aplikasi web full-stack berbasis Laravel 12** y
 
 ## 2. Siapa Pengguna Aplikasi Ini?
 
-Berdasarkan `database/migrations/0001_01_01_000000_create_users_table.php` (baris 18), `app/Policies/SongPolicy.php` (baris 30–69), dan `app/Http/Middleware/EnsureUserIsAdmin.php` (baris 18–25), terdapat **tiga tingkat akses**:
+Berdasarkan `database/migrations/0001_01_01_000000_create_users_table.php` (baris 19), `app/Policies/SongPolicy.php` (baris 30–69), dan `app/Http/Middleware/EnsureUserIsAdmin.php` (baris 18–25), terdapat **tiga tingkat akses**:
 
 | Peran | Penjelasan Teknis di Kode | Kemampuan Utama |
 |---|---|---|
-| **Guest (Tamu)** | `$user === null` (belum login) | Melihat katalog lagu `public` (`/`), Pustaka Chord (`/chords`), membuka Player lagu publik (`/songs/{song}`), memakai fitur transpose sesi sementara, metronom, dan playback. |
+| **Guest (Tamu)** | `$pengguna === null` (belum login) | Melihat katalog lagu `public` (`/`), Pustaka Chord (`/chords`), membuka Player lagu publik (`/songs/{lagu}`), memakai fitur transpose sesi sementara, metronom, dan playback. |
 | **User (Anggota)** | `users.role = 'user'` (login) | Semua kemampuan Guest, ditambah membuat lagu hingga batas `song_limit` (default `5`), mengedit lagu miliknya di Simple Editor & Beat Editor, mengunggah *backing track* MP3 dan mengatur *offset*, serta mengatur profil. |
 | **Admin** | `users.role = 'admin'` | Semua kemampuan User **tanpa batas kuota lagu**, ditambah melihat/mengedit/menghapus lagu milik siapa pun (termasuk `private`), mengelola User (`/admin/users`), Artis (`/admin/artists`), Kategori (`/admin/categories`), dan CRUD Chord + diagram + audio TTS (`/chords`). |
 
@@ -48,7 +48,7 @@ Berikut peta folder aktual yang ada di repositori ChordCue:
 
 | Path di Repositori | Jenis Isi | Peran Utama |
 |---|---|---|
-| `routes/web.php` & `routes/auth.php` | Definisi Route | Memetakan alamat URL (mis. `/songs/{song}`) ke Controller atau fungsi penangan |
+| `routes/web.php` & `routes/auth.php` | Definisi Route | Memetakan alamat URL (mis. `/songs/{lagu}`) ke Controller atau fungsi penangan |
 | `app/Http/Controllers/` | Controller | Menerima request HTTP, memeriksa izin, memvalidasi input, dan mengembalikan View/JSON |
 | `app/Http/Middleware/EnsureUserIsAdmin.php` | Middleware | Penjaga pintu khusus rute admin (menolak selain admin dengan status `403`) |
 | `app/Policies/SongPolicy.php` | Policy | Aturan siapa yang boleh melihat, mengedit, atau menghapus suatu `Song` |
@@ -57,7 +57,7 @@ Berikut peta folder aktual yang ada di repositori ChordCue:
 | `app/Jobs/GenerateChordAudio.php` | Queue Job | Tugas latar belakang memanggil `edge-tts` untuk membuat file MP3 chord |
 | `app/Console/Commands/` | Artisan CLI | Perintah terminal (`serve:all`, `chords:generate-audio`, `chords:regenerate-pronunciation`) |
 | `config/` | Konfigurasi | Pengaturan aplikasi (`chordcue.php`, `tts.php`, `pronunciation.php`, `queue.php`, `filesystems.php`) |
-| `database/migrations/` & `database/seeders/` | Skema & Data Awal | Cetak biru 13 tabel database (10 inti + 3 sistem) dan pengisi data contoh |
+| `database/migrations/` & `database/seeders/` | Skema & Data Awal | Cetak biru 17 tabel database (10 inti + 7 infrastruktur Laravel dalam 12 file migrasi) dan pengisi data contoh |
 | `resources/views/` | Blade Template | Cetak biru HTML di server (halaman publik, auth, editor, player, admin, komponen UI) |
 | `resources/js/` | JavaScript & Web Audio | State interaktif (`alpine/*.js`), mesin audio (`audio/audio-engine.js`), auto-scroll (`player/auto-scroll.js`) |
 | `resources/css/` & `tailwind.config.js` | Styling & Token Visual | Tema gelap "Stage & Tape Deck" (`tokens.css` dan aturan class Tailwind) |
@@ -84,7 +84,7 @@ flowchart LR
 
 ## 5. Contoh Nyata Fitur yang Tersedia Saat Ini
 
-Di database lokal proyek, jika kamu menjalankan seeder (`DatabaseSeeder`), aplikasi langsung terisi lagu contoh seperti **"Sempurna"** (`songs.id = 1`, `bpm = 80`, birama `4/4`) beserta 20 chord master dan 8 pengguna contoh. Ketika kamu membuka `/songs/1`:
+Di database lokal proyek, jika kamu menjalankan seeder (`DatabaseSeeder`), aplikasi langsung terisi lagu contoh seperti **"Sempurna"** (`songs.id = 1`, `bpm = 80`, birama `4/4`) beserta 20 chord master dan 11 pengguna contoh (`UserSeeder`). Ketika kamu membuka `/songs/1`:
 
 1. Server mengirimkan HTML halaman Player beserta daftar section dan baris lirik.
 2. JavaScript meminta JSON `/songs/1/timeline?transpose=0`.
@@ -107,9 +107,9 @@ Di database lokal proyek, jika kamu menjalankan seeder (`DatabaseSeeder`), aplik
 ## 7. Latihan Praktik & Kuis
 
 ### Latihan Dasar (Tanpa Mengubah Kode)
-1. Buka `routes/web.php` di editor dan cari 3 route yang dapat diakses oleh **Guest** (di luar blok `Route::middleware('auth')`).
+1. Buka `routes/web.php` di editor dan cari 4 route yang dapat diakses oleh **Guest** (di luar blok `Route::middleware('auth')`).
 2. Buka `app/Models/` dan tuliskan nama semua 9 file model yang ada di sana.
-3. Buka `composer.json` baris 11–26, lalu catat versi `php`, `laravel/framework`, dan `pestphp/pest` yang diminta proyek ini.
+3. Buka `composer.json` baris 11–27, lalu catat versi `php`, `laravel/framework`, dan `pestphp/pest` yang diminta proyek ini.
 
 ### Kuis Pemahaman
 1. **Pilihan Ganda:** File mana yang memanggil `afaya/edge-tts` untuk menghasilkan berkas audio MP3?
@@ -119,7 +119,7 @@ Di database lokal proyek, jika kamu menjalankan seeder (`DatabaseSeeder`), aplik
 2. **Benar atau Salah:** Guest (pengunjung yang belum login) tetap bisa mengubah nilai *transpose* di halaman Player dan perubahan tersebut tersimpan permanen ke database.
 
 #### Kunci Jawaban & Pembahasan
-- **Latihan 1:** `GET /` (`home`), `GET /chords` (`chords.index`), `GET /songs/{song}/timeline` (`songs.timeline`), dan `GET /songs/{song}` (`songs.show`) berada di luar `middleware('auth')`.
+- **Latihan 1:** `GET /` (`home`), `GET /chords` (`chords.index`), `GET /songs/{lagu}/timeline` (`songs.timeline`), dan `GET /songs/{lagu}` (`songs.show`) berada di luar `middleware('auth')`.
 - **Latihan 2:** `Artist.php`, `Category.php`, `Chord.php`, `ChordDiagram.php`, `ChordPlacement.php`, `LyricLine.php`, `Song.php`, `SongSection.php`, `User.php`.
 - **Latihan 3:** `php: ^8.2`, `laravel/framework: ^12.0`, `pestphp/pest: ^3.8`.
 - **Kuis 1:** **B** (`app/Jobs/GenerateChordAudio.php`). `audio-engine.js` hanya mengunduh dan memutar MP3 di browser.

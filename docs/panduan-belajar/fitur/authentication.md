@@ -67,24 +67,24 @@ flowchart TD
     public function store(Request $request): RedirectResponse
     {
         // 1. Otorisasi & Validasi Input
-        $validatedInput = $request->validate([
+        $inputTervalidasi = $request->validate([
             'username' => ['required', 'string', 'max:120', 'alpha_dash', 'unique:'.User::class],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
         // 2. Query Database
-        $user = User::create([
-            'username' => $validatedInput['username'],
-            'email' => $validatedInput['email'],
-            'password' => Hash::make($validatedInput['password']),
+        $penggunaBaru = User::create([
+            'username' => $inputTervalidasi['username'],
+            'email' => $inputTervalidasi['email'],
+            'password' => Hash::make($inputTervalidasi['password']),
             'role' => 'user',
             'song_limit' => 5,
         ]);
 
-        event(new Registered($user));
+        event(new Registered($penggunaBaru));
 
-        Auth::login($user);
+        Auth::login($penggunaBaru);
 
         // 3. Response / Render View
         return redirect()->intended(route('home', absolute: false));
@@ -99,7 +99,7 @@ flowchart TD
 | 44–50 | Membuat akun baru di MySQL dengan sandi di-hash (`Hash::make`, Bcrypt 12 rounds sesuai `.env` `BCRYPT_ROUNDS=12`), `role = 'user'`, dan kuota awal `5`. *(Catatan: kolom `email_verified_at` tidak ada di migrasi `users`.)* |
 | 54 | Langsung meloginkan user baru ke session tanpa perlu mengetik ulang di halaman login. |
 
-### B. Login & Rate Limiter (`LoginRequest.php` L41–65)
+### B. Login & Rate Limiter (`LoginRequest.php` L41–54)
 
 ```php
     public function authenticate(): void
@@ -118,7 +118,7 @@ flowchart TD
     }
 ```
 
-- **Penjelasan:** Baris 45 mencoba mencocokkan `email` + hash `password` di tabel `users`, serta mengaktifkan cookie `remember_token` bila `$this->boolean('remember')` dicentang. Jika gagal 5 kali berturut-turut untuk pasangan `email + IP` (`throttleKey()`, L84), `ensureIsNotRateLimited()` memblokir sementara dan memicu event `Lockout`.
+- **Penjelasan:** Baris 45 mencoba mencocokkan `email` + hash `password` di tabel `users`, serta mengaktifkan cookie `remember_token` bila `$this->boolean('remember')` dicentang. Jika gagal 5 kali berturut-turut untuk pasangan `email + IP` (`throttleKey()`, L82–85), `ensureIsNotRateLimited()` (L61–77) memblokir sementara dan memicu event `Lockout`.
 
 ### C. Hapus Akun Beserta File Lagu (`ProfileController.php` L57–76 & `User.php` L60–67)
 
@@ -128,11 +128,11 @@ flowchart TD
             'password' => ['required', 'current_password'],
         ]);
 
-        $user = $request->user();
+        $penggunaAktif = $request->user();
 
         Auth::logout();
 
-        $user->deleteWithSongs();
+        $penggunaAktif->deleteWithSongs();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -140,8 +140,8 @@ flowchart TD
 // User.php L60-67:
     public function deleteWithSongs(): void
     {
-        foreach ($this->songs as $song) {
-            $song->deleteWithFiles();
+        foreach ($this->songs as $itemLagu) {
+            $itemLagu->deleteWithFiles();
         }
 
         $this->delete();
@@ -149,7 +149,7 @@ flowchart TD
 ```
 
 - **Mengapa urutannya `Auth::logout()` dulu lalu `deleteWithSongs()` lalu `invalidate()`?**
-  User wajib memasukkan kata sandi saat ini (`current_password` rule) di modal `delete-user-form.blade.php` sebelum akun dihapus. Setelah lolos, user dikeluarkan dari sesi, lalu setiap lagu miliknya dihapus file *backing track*-nya lewat `$song->deleteWithFiles()` sebelum baris user dihapus dari DB. Terakhir sesi lama dihancurkan (`invalidate`) dan CSRF token di-regenerate agar cookie lama tidak bisa dipakai lagi.
+  User wajib memasukkan kata sandi saat ini (`current_password` rule) di modal `delete-user-form.blade.php` sebelum akun dihapus. Setelah lolos, user dikeluarkan dari sesi, lalu setiap lagu miliknya dihapus file *backing track*-nya lewat `$itemLagu->deleteWithFiles()` sebelum baris user dihapus dari DB. Terakhir sesi lama dihancurkan (`invalidate`) dan CSRF token di-regenerate agar cookie lama tidak bisa dipakai lagi.
 
 ---
 
@@ -176,11 +176,11 @@ flowchart TD
 
 ### Kuis
 1. Bisakah user login di ChordCue menggunakan `username` alih-alih `email`? Jelaskan dari kode `LoginRequest.php`.
-2. Mengapa `ProfileController::destroy()` memanggil `$user->deleteWithSongs()` dan bukan `$user->delete()`?
+2. Mengapa `ProfileController::destroy()` memanggil `$penggunaAktif->deleteWithSongs()` dan bukan `$penggunaAktif->delete()`?
 
 #### Kunci Jawaban
 1. **Tidak bisa.** `LoginRequest::rules()` (L31) mewajibkan format `email`, dan `Auth::attempt($this->only('email', 'password'))` (L45) hanya mencocokkan kolom `email` dan `password`.
-2. Karena `$user->delete()` hanya memicu `cascadeOnDelete()` di SQL tanpa menghapus berkas fisik *backing track* MP3 milik lagu-lagu user tersebut di `storage/app/public/`.
+2. Karena `$penggunaAktif->delete()` hanya memicu `cascadeOnDelete()` di SQL tanpa menghapus berkas fisik *backing track* MP3 milik lagu-lagu user tersebut di `storage/app/public/`.
 
 ---
 

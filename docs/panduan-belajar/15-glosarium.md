@@ -8,7 +8,7 @@ Kamus ringkas istilah pemrograman, framework Laravel, audio web, dan teori musik
 
 | Istilah | Arti & Konteks di ChordCue |
 |---|---|
-| **AJAX / Fetch** | Teknik browser mengirim request ke server di belakang layar tanpa memuat ulang halaman HTML. Dipakai oleh `player.js` (`fetch`) dan `editor-shared.js` (`requestJson`). |
+| **AJAX / Fetch** | Teknik browser mengirim request ke server di belakang layar tanpa memuat ulang halaman HTML. Dipakai oleh `player.js` (`fetch`) dan `editor-shared.js` (`kirimPermintaanJson`). |
 | **Accessor (Eloquent)** | Properti virtual pada Model yang dihitung lewat method `getNamaAttribute()`. Contoh: `$chord->audio_url` di `Chord.php` L47. |
 | **Artisan** | Antarmuka baris perintah (CLI) bawaan Laravel, termasuk perintah khusus ChordCue seperti `php artisan serve:all` dan `chords:generate-audio`. |
 | **Blade** | Mesin template HTML milik Laravel (`.blade.php`) yang mendukung layout (`<x-app-layout>`), komponen (`<x-pagination>`), dan konversi array PHP ke JS (`@js(...)`). |
@@ -20,7 +20,7 @@ Kamus ringkas istilah pemrograman, framework Laravel, audio web, dan teori musik
 | **Migration** | Berkas PHP di `database/migrations/` untuk membuat skema tabel secara terstruktur dan dapat diulang di mesin lain. |
 | **Policy** | Class aturan otorisasi hak akses terhadap satu model spesifik (`App\Policies\SongPolicy`). |
 | **Queue & Worker** | Antrean tugas di tabel `jobs` (`QUEUE_CONNECTION=database`) yang dikerjakan di latar belakang oleh proses worker (`serve:all` / `queue:work`). |
-| **Route-Model Binding** | Fitur Laravel yang otomatis mengambil model `Song` dari database berdasarkan angka `{song}` di URL `/songs/{song}`. |
+| **Route-Model Binding** | Fitur Laravel yang otomatis mengambil model `Song` dari database berdasarkan angka `{lagu}` di URL `/songs/{lagu}`. |
 | **Storage Symlink** | Tautan pintas `public/storage` → `storage/app/public/` (dibuat lewat `php artisan storage:link`) agar berkas MP3 & diagram dapat diakses browser. |
 | **Transaction (`DB::transaction`) & `lockForUpdate()`** | Mekanisme database yang menjalankan beberapa query secara atomik sekaligus mengunci baris induk (`songs`) agar tidak terjadi tabrakan paralel (*race condition*). |
 
@@ -30,15 +30,15 @@ Kamus ringkas istilah pemrograman, framework Laravel, audio web, dan teori musik
 
 | Istilah | Arti & Konteks di ChordCue |
 |---|---|
-| **Alpine.js** | Library JavaScript deklaratif (`x-data`, `@click`, `x-show`) untuk mengelola state UI di Blade (`chordsheetPlayer`, `simpleEditor`, `beatEditor`). |
+| **Alpine.js** | Library JavaScript deklaratif (`x-data`, `@click`, `x-show`) untuk mengelola state UI di Blade (`playerChordSheet`, `editorSimple`, `editorBeat`). |
 | **AudioBuffer & ArrayBuffer** | `ArrayBuffer` adalah data biner mentah hasil unduhan `fetch()`; setelah didekode oleh `decodeAudioData()`, ia menjadi `AudioBuffer` yang siap diputar di Web Audio API. |
-| **AudioContext.currentTime** | Jam internal perangkat keras audio berpresisi sub-milidetik yang menjadi patokan seluruh penjadwalan di `AudioEngine`. |
+| **AudioContext.currentTime** | Jam internal perangkat keras audio berpresisi sub-milidetik yang menjadi patokan seluruh penjadwalan di `MesinAudio`. |
 | **Autoplay Policy** | Aturan browser modern yang melarang suara berbunyi sebelum ada interaksi klik pengguna; itulah sebabnya `AudioContext` diaktifkan/di-*resume* saat tombol **Putar** diklik. |
 | **Clock Drift** | Pergeseran ketepatan waktu yang terjadi bila mengandalkan `setTimeout`/`setInterval` biasa; dihindari dengan menjadwalkan `source.start(time)`. |
 | **Design Token** | Variabel warna, ukuran font, spasi, dan sudut di `resources/css/tokens.css` & `01-docs/design-system/tokens.json` yang dipetakan ke `tailwind.config.js`. |
-| **GainNode** | Pengatur volume jalur audio pada Web Audio API; ChordCue memakai `masterGain`, `metronomeGain`, `chordVoiceGain`, dan `backingTrackGain` agar tiap track bisa di-mute terpisah. |
+| **GainNode** | Pengatur volume jalur audio pada Web Audio API; ChordCue memakai `gainUtama`, `gainMetronom`, `gainSuaraChord`, dan `gainBackingTrack` agar tiap track bisa di-mute terpisah. |
 | **requestAnimationFrame (rAF)** | API browser yang memanggil fungsi di setiap frame layar (~60fps) untuk memperbarui sorotan chord dan *auto-scroll*. |
-| **RMS Speech-End Detection** | Pemindaian amplitudo efektif (*Root Mean Square*) per 10 ms dari belakang file MP3 untuk memotong hening akhir TTS sebelum menjadwalkan aba-aba (`measureSpeechEnd()`). |
+| **RMS Speech-End Detection** | Pemindaian amplitudo efektif (*Root Mean Square*) per 10 ms dari belakang file MP3 untuk memotong hening akhir TTS sebelum menjadwalkan aba-aba (`ukurAkhirUcapan()`). |
 | **Vite** | *Asset bundler* yang mengompilasi CSS Tailwind dan modul JS ES menjadi berkas produksi di `public/build/`. |
 
 ---

@@ -18,7 +18,7 @@ Setelah mempelajari bab ini, kamu mampu:
 ## 1. Pengenalan Konsep: Tabel, Primary Key, Foreign Key, dan ORM
 
 > **Analogi Lemari Arsip Perpustakaan:**
-> Bayangkan sebuah rak arsip lagu. Kamu tidak mungkin menulis biodata artis lengkap secara berulang di setiap lembar lagu — jika nama band berubah, kamu harus mencoret ratusan kertas. Sebagai gantinya, kita menyimpan kartu artis di laci `artists` dengan nomor kartu unik (**Primary Key `id`**), lalu lembar lagu di laci `songs` cukup mencatat nomor kartu artis tersebut (**Foreign Key `artist_id`**). Dalam Laravel, **Eloquent ORM** adalah penerjemah yang mengubah baris tabel MySQL menjadi objek PHP (`$song->artist->name`) tanpa menulis query SQL mentah secara manual.
+> Bayangkan sebuah rak arsip lagu. Kamu tidak mungkin menulis biodata artis lengkap secara berulang di setiap lembar lagu — jika nama band berubah, kamu harus mencoret ratusan kertas. Sebagai gantinya, kita menyimpan kartu artis di laci `artists` dengan nomor kartu unik (**Primary Key `id`**), lalu lembar lagu di laci `songs` cukup mencatat nomor kartu artis tersebut (**Foreign Key `artist_id`**). Dalam Laravel, **Eloquent ORM** adalah penerjemah yang mengubah baris tabel MySQL menjadi objek PHP (`$lagu->artist->name`) tanpa menulis query SQL mentah secara manual.
 
 ---
 
@@ -35,7 +35,7 @@ erDiagram
     SONGS ||--o{ SONG_SECTIONS : "memuat (cascade)"
     SONG_SECTIONS ||--o{ LYRIC_LINES : "memuat (cascade)"
     LYRIC_LINES ||--o{ CHORD_PLACEMENTS : "memuat (cascade)"
-    CHORDS ||--o{ CHORD_PLACEMENTS : "dipakai oleh (cascade DB / tolak di Model)"
+    CHORDS ||--o{ CHORD_PLACEMENTS : "dipakai oleh (restrict DB & tolak di Model)"
     CHORDS ||--o{ CHORD_DIAGRAMS : "memiliki diagram (cascade)"
 
     USERS {
@@ -125,7 +125,7 @@ erDiagram
 | `chords`<br>`2026_10_14_000005_create_chords_table.php` (L14–19) | `id`<br>`name`<br>`pronunciation`<br>`file_path` | `BIGINT UNSIGNED` AI PK<br>`VARCHAR(120)` NOT NULL, `UNIQUE`<br>`VARCHAR(120)` NOT NULL<br>`VARCHAR(255)` NULL | Master chord unik (`Am`, `Cmaj7`), teks pelafalan TTS, dan path MP3 relatif (`NULL` bila belum tersedia). |
 | `song_sections`<br>`2026_10_14_000006_create_song_sections_table.php` (L14–19) | `id`<br>`song_id`<br>`name`<br>`sequence` | `BIGINT UNSIGNED` AI PK<br>FK → `songs.id` `ON DELETE CASCADE`<br>`VARCHAR(120)` NOT NULL<br>`INT` NOT NULL | Menyimpan urutan bagian lagu (*Verse, Chorus*) dengan angka urut `sequence`. |
 | `lyric_lines`<br>`2026_10_14_000007_create_lyric_lines_table.php` (L14–19) | `id`<br>`song_section_id`<br>`line_number`<br>`content` | `BIGINT UNSIGNED` AI PK<br>FK → `song_sections.id` `ON DELETE CASCADE`<br>`INT` NOT NULL<br>`TEXT` NOT NULL | Menyimpan tiap baris teks lirik dalam sebuah section. |
-| `chord_placements`<br>`2026_10_14_000008_create_chord_placements_table.php` (L14–20) | `id`<br>`lyric_line_id`<br>`chord_id`<br>`position`<br>`start_beat` | `BIGINT UNSIGNED` AI PK<br>FK → `lyric_lines.id` `ON DELETE CASCADE`<br>FK → `chords.id` `ON DELETE CASCADE`<br>`INT` NULL<br>`INT` NULL | Menyimpan dua koordinat independen: `position` (indeks karakter mulai `0` untuk tampilan) dan `start_beat` (ketukan global mulai `1` untuk audio). |
+| `chord_placements`<br>`2026_10_14_000008_create_chord_placements_table.php` (L14–20) | `id`<br>`lyric_line_id`<br>`chord_id`<br>`position`<br>`start_beat` | `BIGINT UNSIGNED` AI PK<br>FK → `lyric_lines.id` `ON DELETE CASCADE`<br>FK → `chords.id` `ON DELETE RESTRICT`<br>`INT` NULL<br>`INT` NULL | Menyimpan dua koordinat independen: `position` (indeks karakter mulai `0` untuk tampilan) dan `start_beat` (ketukan global mulai `1` untuk audio). |
 | `chord_diagrams`<br>`2026_10_14_000009_create_chord_diagrams_table.php` (L14–18) | `id`<br>`chord_id`<br>`file_path` | `BIGINT UNSIGNED` AI PK<br>FK → `chords.id` `ON DELETE CASCADE`<br>`VARCHAR(255)` NULL | Menyimpan path file gambar diagram jari chord. **(Catatan: tidak ada kolom `image_path` atau `finger_detail`; hanya `id`, `chord_id`, `file_path`.)** |
 
 ### B. Tabel Infrastruktur Bawaan Laravel (3 File Migrasi Awal)
@@ -138,7 +138,7 @@ erDiagram
 
 ## 4. Bedah Kode Model Eloquent Line-by-Line
 
-### A. `app/Models/Song.php` (Baris 14–86)
+### A. `app/Models/Song.php` (Baris 12–86)
 
 ```php
 class Song extends Model
@@ -201,10 +201,10 @@ class Song extends Model
 
 | Baris | Kode | Penjelasan |
 |---|---|---|
-| 16–27 | `protected $fillable = [...]` | *Whitelist* kolom yang boleh diisi massal lewat `Song::create([...])` atau `$song->update([...])`, melindungi kolom `id` dari *mass-assignment*. |
+| 16–27 | `protected $fillable = [...]` | *Whitelist* kolom yang boleh diisi massal lewat `Song::create([...])` atau `$lagu->update([...])`, melindungi kolom `id` dari *mass-assignment*. |
 | 29–37 | `protected function casts(): array` | Mengonversi tipe nilai saat dibaca dari database: `bpm` jadi integer PHP, `backing_track_offset` jadi string desimal 3 angka di belakang koma (`decimal:3`). |
 | 46–53 | `deleteWithFiles(): void` | Menghapus file MP3 *backing track* di `storage/app/public/` **lebih dulu** sebelum memanggil `$this->delete()`, karena `ON DELETE CASCADE` di SQL hanya menghapus baris database, bukan file fisik di disk! |
-| 58–85 | `user()`, `artist()`, `categories()`, `sections()` | Mendefinisikan relasi Eloquent sehingga controller bisa memanggil `$song->sections` atau `$song->categories()->sync(...)`. |
+| 58–85 | `user()`, `artist()`, `categories()`, `sections()` | Mendefinisikan relasi Eloquent sehingga controller bisa memanggil `$lagu->sections` atau `$lagu->categories()->sync(...)`. |
 
 ### B. `app/Models/Chord.php` (Baris 47–103 — Accessor URL & Perlindungan Hapus)
 
@@ -215,11 +215,11 @@ class Song extends Model
             return null;
         }
 
-        $diskName = config('tts.disk', 'public');
-        $disk = Storage::disk($diskName);
+        $namaDiskTts = config('tts.disk', 'public');
+        $diskTts = Storage::disk($namaDiskTts);
 
-        if ($disk->exists($this->file_path)) {
-            return $disk->url($this->file_path);
+        if ($diskTts->exists($this->file_path)) {
+            return $diskTts->url($this->file_path);
         }
 
         return null;

@@ -28,8 +28,8 @@ Seluruh daftar di bawah diverifikasi langsung dari `composer.json`, `package.jso
 | Lapisan | Teknologi & Versi / Syarat | Bukti File di Proyek | Peran di ChordCue |
 |---|---|---|---|
 | **Bahasa Backend** | PHP `^8.2` | `composer.json` (L12) | Bahasa utama yang menjalankan Laravel di server |
-| **Framework Backend** | Laravel Framework `^12.0` (teruji v12.69.1) | `composer.json` (L13) | Routing, MVC, ORM Eloquent, Auth, Queue, Storage, Validasi |
-| **Starter Autentikasi** | Laravel Breeze `^2.4` (stack Blade + Alpine) | `composer.json` (L18), `routes/auth.php` | Register, Login, Lupa/Reset Password, Update Profil |
+| **Framework Backend** | Laravel Framework `^12.0` (teruji v12.69.1) | `composer.json` (L14) | Routing, MVC, ORM Eloquent, Auth, Queue, Storage, Validasi |
+| **Starter Autentikasi** | Laravel Breeze `^2.4` (stack Blade + Alpine) | `composer.json` (L19), `routes/auth.php` | Register, Login, Lupa/Reset Password, Update Profil |
 | **Database Utama** | MySQL 8 (dev/prod), SQLite in-memory (test Pest) | `.env.example` (L23), `phpunit.xml` | Menyimpan 10 tabel domain + tabel `sessions`, `cache`, `jobs` |
 | **Template Engine** | Laravel Blade | `resources/views/**/*.blade.php` | Merender HTML di server menggunakan komponen `<x-...>` dan `@directive` |
 | **Interaktivitas UI** | Alpine.js `^3.4.2` | `package.json` (L12), `resources/js/app.js` | State reaktif ringan (`x-data`, `@click`, `x-show`, *drag-and-drop*) |
@@ -37,8 +37,8 @@ Seluruh daftar di bawah diverifikasi langsung dari `composer.json`, `package.jso
 | **Asset Bundler** | Vite `^7.0.7` + `laravel-vite-plugin` `^2.0.0` | `package.json` (L16, L19), `vite.config.js` | Menggabungkan `app.css` & `app.js` menjadi aset siap browser di `public/build/` |
 | **HTTP Client JS** | `fetch()` bawaan browser + Axios `^1.11.0` | `resources/js/alpine/player.js`, `editor-shared.js`, `bootstrap.js` | Seluruh AJAX Player/Editor memakai `fetch()`; Axios disiapkan di `bootstrap.js` dengan header `XMLHttpRequest` |
 | **Mesin Audio Browser** | Web Audio API (`AudioContext`, `GainNode`, `OscillatorNode`) | `resources/js/audio/audio-engine.js` | Menjadwalkan metronom sintetis, audio chord, dan *backing track* dengan presisi hardware audio |
-| **Text-to-Speech (TTS)** | `afaya/edge-tts` (PHP native, fallback opsional Python CLI) | `app/Jobs/GenerateChordAudio.php`, `config/tts.php` | Mengubah teks pelafalan Bahasa Indonesia (mis. `"Fis minor"`) menjadi file MP3 |
-| **Testing** | Pest PHP `^3.8` + Node.js `node:test` | `composer.json` (L24), `tests/Feature/`, `tests/Unit/`, `tests/js/*.test.mjs` | Menguji route/DB/service PHP (178 lulus) dan timing/scroll JS (29 lulus) |
+| **Text-to-Speech (TTS)** | `afaya/edge-tts` `^1.9` (PHP native, fallback opsional Python CLI) | `composer.json` (L13), `app/Jobs/GenerateChordAudio.php`, `config/tts.php` | Mengubah teks pelafalan Bahasa Indonesia (mis. `"Fis minor"`) menjadi file MP3 |
+| **Testing** | Pest PHP `^3.8` + Node.js `node:test` | `composer.json` (L25), `tests/Feature/`, `tests/Unit/`, `tests/js/*.test.mjs` | Menguji route/DB/service PHP (187 lulus, 1 skipped) dan timing/scroll JS (31 lulus) |
 
 > **Penting untuk Sidang:** ChordCue **TIDAK** memakai `window.speechSynthesis` / `SpeechSynthesisUtterance` bawaan browser. Mengapa? Karena suara bawaan browser tidak memberi file audio yang bisa diukur akhir ucapannya (*RMS speech-end detection*) dan waktunya tidak bisa dijadwalkan presisi ke `AudioContext.currentTime`. Sebagai gantinya, audio TTS dibuat di server oleh `edge-tts` menjadi file `.mp3`, lalu diunduh dan dijadwalkan di browser oleh Web Audio API.
 
@@ -47,11 +47,12 @@ Seluruh daftar di bawah diverifikasi langsung dari `composer.json`, `package.jso
 ## 3. Bedah File Konfigurasi Dependency (`composer.json` & `package.json`)
 
 **File:** `composer.json`  
-**Lokasi:** Baris 11–26 & 39–55
+**Lokasi:** Baris 11–27 & 40–56
 
 ```json
     "require": {
         "php": "^8.2",
+        "afaya/edge-tts": "^1.9",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^2.10.1"
     },
@@ -69,9 +70,9 @@ Seluruh daftar di bawah diverifikasi langsung dari `composer.json`, `package.jso
 ```
 
 **Penjelasan Baris demi Baris:**
-- `require` (L11–15): Paket yang **wajib** ada saat aplikasi berjalan di produksi (`php`, `laravel/framework`, `laravel/tinker` untuk REPL command-line).
-- `require-dev` (L16–26): Paket khusus **pengembangan & pengujian** (tidak wajib di produksi jika install `--no-dev`), termasuk `laravel/breeze` dan `pestphp/pest`.
-- `scripts` (L39–55): Shortcut perintah, misalnya `composer test` menjalankan `config:clear` lalu `php artisan test`, dan `composer dev` menjalankan server + queue + Vite serentak.
+- `require` (L11–16): Paket yang **wajib** ada saat aplikasi berjalan di produksi (`php`, `afaya/edge-tts` untuk sintesis audio chord, `laravel/framework`, `laravel/tinker` untuk REPL command-line).
+- `require-dev` (L17–27): Paket khusus **pengembangan & pengujian** (tidak wajib di produksi jika install `--no-dev`), termasuk `laravel/breeze` dan `pestphp/pest`.
+- `scripts` (L40–56): Shortcut perintah, misalnya `composer test` menjalankan `config:clear` lalu `php artisan test`, dan `composer dev` menjalankan server + queue + Vite serentak.
 
 **File:** `vite.config.js`  
 **Lokasi:** Baris 1–11
@@ -90,7 +91,7 @@ export default defineConfig({
 });
 ```
 
-**Penjelasan:** Vite hanya memproses **dua pintu masuk** (*entry point*): `resources/css/app.css` dan `resources/js/app.js` (yang meng-import semua file Alpine, AudioEngine, dan AutoScroll). Saat menjalankan `npm.cmd run build`, hasilnya ditaruh di `public/build/` dan dicatat di `public/build/manifest.json` agar tag `@vite(...)` di Blade otomatis memuat nama file ber-hash terbaru.
+**Penjelasan:** Vite hanya memproses **dua pintu masuk** (*entry point*): `resources/css/app.css` dan `resources/js/app.js` (yang meng-import semua file Alpine, `MesinAudio`, dan `PengendaliGulirOtomatis`). Saat menjalankan `npm.cmd run build`, hasilnya ditaruh di `public/build/` dan dicatat di `public/build/manifest.json` agar tag `@vite(...)` di Blade otomatis memuat nama file ber-hash terbaru.
 
 ---
 
@@ -98,8 +99,8 @@ export default defineConfig({
 
 1. Kamu mengedit logika penjadwalan di `resources/js/audio/audio-engine.js`.
 2. Browser **tidak** membaca langsung `resources/js/audio/audio-engine.js`, karena file itu memakai syntax `export` / `import` ES module yang di-bundle oleh Vite.
-3. Ketika kamu menjalankan `npm.cmd run build`, Vite menyatukan `app.js` + `player.js` + `audio-engine.js` + `auto-scroll.js` menjadi satu bundle (misal `public/build/assets/app-BZFSfz-z.js`).
-4. Blade `layouts/app.blade.php` memanggil `@vite(['resources/css/app.css', 'resources/js/app.js'])`, lalu Laravel membaca `public/build/manifest.json` dan menyisipkan tag `<script type="module" src=".../app-BZFSfz-z.js"></script>` ke browser.
+3. Ketika kamu menjalankan `npm.cmd run build`, Vite menyatukan `app.js` + `player.js` + `audio-engine.js` + `auto-scroll.js` menjadi satu bundle (misal `public/build/assets/app-BSLrK9rB.js`).
+4. Blade `layouts/app.blade.php` memanggil `@vite(['resources/css/app.css', 'resources/js/app.js'])`, lalu Laravel membaca `public/build/manifest.json` dan menyisipkan tag `<script type="module" src=".../app-BSLrK9rB.js"></script>` ke browser.
 
 ---
 
@@ -125,7 +126,7 @@ export default defineConfig({
 
 #### Kunci Jawaban
 - **Latihan 1:** `@tailwindcss/forms`, `@tailwindcss/vite`, `alpinejs`, `autoprefixer`, `axios`, `concurrently`, `laravel-vite-plugin`, `postcss`, `tailwindcss`, `vite`.
-- **Latihan 2:** `chordsheetPlayer`, `simpleEditor`, dan `beatEditor` (`resources/js/app.js` baris 10–12).
+- **Latihan 2:** `playerChordSheet`, `editorSimple`, dan `editorBeat` (`resources/js/app.js` baris 10–12).
 - **Kuis 1:** `vendor/` berisi library PHP hasil `composer.json` (berjalan di server); `node_modules/` berisi library/alat build JavaScript hasil `package.json` (untuk compile CSS/JS ke `public/build/`).
 - **Kuis 2:** Karena tanpa Vite dev server aktif (`public/hot`), `@vite(...)` memuat bundle statis terakhir dari `public/build/` hasil `npm run build`.
 

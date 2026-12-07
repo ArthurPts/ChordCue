@@ -32,8 +32,8 @@ Setelah mempelajari modul ini, kamu mampu:
 | Path | Baris Kunci | Fungsi |
 |---|---|---|
 | `app/Services/ChordTransposer.php` | L21–205 | Pemecah notasi chord, pergeser semitone mod 12, ekstraksi root |
-| `app/Http/Controllers/ChordController.php` | L18–169 | Halaman `/chords` (25/hal), tambah/ubah/hapus chord & diagram oleh Admin |
-| `app/Http/Controllers/SongTimelineController.php` | L70–135 | Transpose `default_key`, transpose tiap placement, buat chord *on-demand* & dispatch TTS |
+| `app/Http/Controllers/ChordController.php` | L19–231 | Halaman `/chords` (25/hal), tambah/ubah/hapus chord & diagram oleh Admin |
+| `app/Http/Controllers/SongTimelineController.php` | L70–137 | Transpose `default_key`, transpose tiap placement, buat chord *on-demand* & dispatch TTS |
 | `app/Models/Chord.php` & `ChordDiagram.php` | L47–103 & L40–51 | Accessor `audio_url`, `diagram_url`, serta `deleteWithFiles()` |
 | `resources/views/chords/index.blade.php` | L1–208 | Grid 5 kolom (25/hal), search bar `q`, panel preview sticky kanan |
 | `resources/views/components/chords/*.blade.php` | 4 komponen | `chord-card`, `chord-diagram`, `create-chord-modal`, `edit-chord-modal` |
@@ -46,133 +46,136 @@ Setelah mempelajari modul ini, kamu mampu:
 **Lokasi:** Baris 90–204
 
 ```php
-    public function transpose(string $chordName, int $semitones): string
+    public function transpose(string $namaChord, int $jumlahSemitone): string
     {
-        $trimmedName = trim($chordName);
-        if ($trimmedName === '' || $semitones === 0) {
-            return $trimmedName;
+        $namaBersih = trim($namaChord);
+        if ($namaBersih === '' || $jumlahSemitone === 0) {
+            return $namaBersih;
         }
 
-        $parsed = $this->parseChord($trimmedName);
-        if ($parsed === null) {
-            return $trimmedName;
+        $hasilUrai = $this->parseChord($namaBersih);
+        if ($hasilUrai === null) {
+            // Jika nama tidak dapat diurai, kembalikan apa adanya (§7.5 no. 5)
+            return $namaBersih;
         }
 
-        $transposedRoot = $this->shiftNote($parsed['root'], $semitones);
+        $nadaDasarTranspose = $this->shiftNote($hasilUrai['root'], $jumlahSemitone);
 
-        $result = $transposedRoot . $parsed['suffix'];
+        $hasilAkhir = $nadaDasarTranspose . $hasilUrai['suffix'];
 
-        if ($parsed['bass'] !== null) {
-            $transposedBass = $this->shiftNote($parsed['bass'], $semitones);
-            $result .= '/' . $transposedBass;
+        if ($hasilUrai['bass'] !== null) {
+            $nadaBasTranspose = $this->shiftNote($hasilUrai['bass'], $jumlahSemitone);
+            $hasilAkhir .= '/' . $nadaBasTranspose;
         }
 
-        return $result;
+        return $hasilAkhir;
     }
 ```
 
 ### Membedah `parseChord()` (L146–179) dan `shiftNote()` (L188–204)
 
 ```php
-    public function parseChord(string $chordName): ?array
+    public function parseChord(string $namaChord): ?array
     {
-        if ($chordName === '') {
+        if ($namaChord === '') {
             return null;
         }
 
         // Cek pemisah bass slash chord '/'
-        $parts = explode('/', $chordName, 2);
-        $mainChord = $parts[0];
-        $bassPart = isset($parts[1]) && trim($parts[1]) !== '' ? trim($parts[1]) : null;
+        $daftarBagianChord = explode('/', $namaChord, 2);
+        $chordUtama = $daftarBagianChord[0];
+        $bagianBas = isset($daftarBagianChord[1]) && trim($daftarBagianChord[1]) !== '' ? trim($daftarBagianChord[1]) : null;
 
         // Cocokkan nada akar: Huruf A-G diikuti opsional # atau b
-        if (!preg_match('/^([A-G][#b]?)(.*)$/', $mainChord, $matches)) {
+        if (!preg_match('/^([A-G][#b]?)(.*)$/', $chordUtama, $hasilCocok)) {
             return null;
         }
 
-        $root = $matches[1];
-        $suffix = $matches[2];
+        $nadaDasar = $hasilCocok[1];
+        $akhiranChord = $hasilCocok[2];
 
         // Validasi bass jika ada
-        $bass = null;
-        if ($bassPart !== null) {
-            if (!preg_match('/^([A-G][#b]?)$/', $bassPart, $bassMatches)) {
+        $nadaBas = null;
+        if ($bagianBas !== null) {
+            if (!preg_match('/^([A-G][#b]?)$/', $bagianBas, $cocokBas)) {
                 return null;
             }
-            $bass = $bassMatches[1];
+            $nadaBas = $cocokBas[1];
         }
 
         return [
-            'root'   => $root,
-            'suffix' => $suffix,
-            'bass'   => $bass,
+            'root'   => $nadaDasar,
+            'suffix' => $akhiranChord,
+            'bass'   => $nadaBas,
         ];
     }
 
-    private function shiftNote(string $note, int $semitones): string
+    private function shiftNote(string $nada, int $jumlahSemitone): string
     {
-        if (!isset($this->noteIndices[$note])) {
-            return $note;
+        if (!isset($this->petaIndeksNada[$nada])) {
+            return $nada;
         }
 
-        $currentIndex = $this->noteIndices[$note];
-        $newIndex = ($currentIndex + ($semitones % 12) + 12) % 12;
+        $indeksSaatIni = $this->petaIndeksNada[$nada];
 
-        $useFlat = str_contains($note, 'b');
-        $scale = $useFlat ? $this->flatScale : $this->sharpScale;
+        // Normalisasi pergeseran semitone dalam modular 12
+        $indeksBaru = ($indeksSaatIni + ($jumlahSemitone % 12) + 12) % 12;
 
-        return $scale[$newIndex];
+        // Memakai flat scale jika nada asal memakai 'b', selain itu sharp scale (§7.5 no. 3)
+        $pakaiMol = str_contains($nada, 'b');
+        $tanggaNada = $pakaiMol ? $this->tanggaNadaMol : $this->tanggaNadaKres;
+
+        return $tanggaNada[$indeksBaru];
     }
 ```
 
 | Baris | Penjelasan Pemula |
 |---|---|
-| 153 | `explode('/', $chordName, 2)` membagi teks maksimal menjadi 2 bagian di garis miring pertama: bagian kiri chord utama, bagian kanan nada bass. |
+| 153 | `explode('/', $namaChord, 2)` membagi teks maksimal menjadi 2 bagian di garis miring pertama: bagian kiri chord utama, bagian kanan nada bass. |
 | 158 | Regex `/^([A-G][#b]?)(.*)$/` menangkap grup 1 (`root`: huruf kapital A–G + opsional `#` atau `b`) dan grup 2 (`suffix`: semua karakter sisanya seperti `m7`, `maj9`, `7#5`). Jika chord diawali huruf kecil atau angka tidak dikenal, ia mengembalikan `null` sehingga `transpose()` membiarkannya apa adanya. |
 | 168 | Memastikan bagian kanan `/` benar-benar nada tunggal `[A-G][#b]?` (bukan angka seperti `6/9`). Bila tidak valid, `parseChord` mengembalikan `null`. |
-| 197 | **Rumus aman modulo negatif:** `($currentIndex + ($semitones % 12) + 12) % 12`. Mengapa ditambah `+ 12` sebelum `% 12`? Karena di PHP hasil `-2 % 12` adalah `-2` (bukan `10`!). Penambahan `+ 12` menjamin hasil selalu `0..11`. |
-| 200–201 | Jika nada asal mengandung `'b'` (seperti `Bb`, `Eb`), hasilnya memilih `$flatScale` (`Bb + 2 = C`, `F` menjadi `G`, `C - 1` dari `Db` menjadi `C`, `Eb + 1` menjadi `E`, `Bb + 1` menjadi `B`, `C` dari `Bb` tetap memakai tangga yang sesuai). |
+| 197 | **Rumus aman modulo negatif:** `($indeksSaatIni + ($jumlahSemitone % 12) + 12) % 12`. Mengapa ditambah `+ 12` sebelum `% 12`? Karena di PHP hasil `-2 % 12` adalah `-2` (bukan `10`!). Penambahan `+ 12` menjamin hasil selalu `0..11`. |
+| 200–201 | Jika nada asal mengandung `'b'` (seperti `Bb`, `Eb`), hasilnya memilih `$this->tanggaNadaMol` (`Bb + 2 = C`, `Db - 1 = C`, `Ab - 2 = Gb`), sedangkan lainnya memakai `$this->tanggaNadaKres`. |
 
 ---
 
 ## 4. Bedah Kode: Pustaka Chord & Penggantian Diagram (`ChordController.php`)
 
-- **Validasi Create & Update (`ChordController.php` L51–119):**
+- **Validasi Create & Update (`ChordController.php` L55–62 & L113–120):**
   - `name`: wajib unik di tabel `chords` (pada `update()`, memakai `Rule::unique('chords', 'name')->ignore($chord->id)`).
   - `pronunciation`: wajib diisi dan dibatasi regex `/^[A-Za-z0-9 ]+$/` (hanya huruf, angka, spasi tanpa tanda baca agar dibaca alami oleh TTS).
-  - `diagram`: opsional (`nullable`), tipe `image`, ekstensi `jpeg,png,jpg,svg`, maksimal ukuran diambil dari `config('chordcue.chord_diagram_max_mb', 2)` (`2048` KB).
-- **Saat Admin mengganti gambar diagram (`ChordController.php` L138–147):**
+  - `diagram`: opsional (`nullable`), tipe `image`, ekstensi `jpeg,png,jpg` *(SVG ditolak demi keamanan)*, maksimal ukuran diambil dari `config('chordcue.chord_diagram_max_mb', 2)` (`2048` KB).
+- **Saat Admin mengganti gambar diagram (`ChordController.php` L137–175):**
   ```php
+  $pathDiagramUnggahan = null;
   if ($request->hasFile('diagram')) {
-      $path = $request->file('diagram')->store('chords/diagrams', 'public');
-      foreach ($chord->diagrams as $oldDiagram) {
-          $oldDiagram->deleteWithFiles();
-      }
-      ChordDiagram::create([
-          'chord_id' => $chord->id,
-          'file_path' => $path,
-      ]);
+      $pathDiagramUnggahan = $request->file('diagram')->store('chords/diagrams', 'public');
   }
+  // Di dalam DB::transaction():
+  // 1) Kumpulkan file_path diagram lama (selain DEFAULT_PLACEHOLDER_PATH) ke $daftarPathDiagramLama
+  //    lalu hapus record-nya ($diagramLama->delete())
+  // 2) Buat record ChordDiagram baru dengan $pathDiagramUnggahan
+  // Setelah transaksi commit: hapus file fisik lama dari disk 'public'
+  // Jika transaksi gagal (catch): bersihkan $pathDiagramUnggahan agar tidak jadi orphan file
   ```
-  File diagram baru disimpan dulu, lalu semua diagram lama dihapus lewat `deleteWithFiles()` (yang menjaga agar file placeholder default `No_Image_Available.jpg` tidak ikut terhapus dari disk!).
-- **Saat Admin mengubah `name` atau `pronunciation` (L114–136):**
-  File audio MP3 lama dihapus, `chords.file_path` di-reset ke `null`, dan `GenerateChordAudio::dispatch($chord->id, true)` dijalankan ulang.
+  Pola transaksional ini menjamin gambar diagram lama tidak hilang jika transaksi DB gagal, sekaligus menjaga agar file placeholder default `No_Image_Available.jpg` tidak ikut terhapus dari disk!
+- **Saat Admin mengubah `name` atau `pronunciation` (L125–135 & L177–186):**
+  `chords.file_path` di-reset ke `null` saat transaksi, lalu setelah commit file audio MP3 lama dihapus dan `GenerateChordAudio::dispatch($chord->id, true)` dijalankan ulang.
 
 ---
 
-## 5. Simulasi Nyata: Transpose ke Chord Baru di Player (`SongTimelineController::show` L105–134)
+## 5. Simulasi Nyata: Transpose ke Chord Baru di Player (`SongTimelineController::show` L106–137)
 
-1. Lagu memakai chord `A` (`C` di transpose `+1` → tidak, mis. `A` di transpose `+2` → `B`, atau `Cadd9` di transpose `+2` → **`Dadd9`**).
-2. Di `SongTimelineController::show()` (L110): `Chord::where('name', 'Dadd9')->first()` menghasilkan `null` (belum ada di tabel `chords`).
-3. Baris 113–118: `PronunciationGenerator::generate('Dadd9')` menghasilkan `"D add sembilan"`, lalu sistem langsung membuat baris baru di tabel `chords` (`name='Dadd9'`, `pronunciation='D add sembilan'`, `file_path=null`).
-4. Baris 126: `GenerateChordAudio::dispatch($chordModel->id)` mengirim tugas ke tabel `jobs`.
-5. Jika worker belum selesai saat response dikembalikan, JSON berisi `'audio_ready' => false` dan `'pending_chords' => N` sehingga Player masuk ke mode *polling*.
+1. Lagu memakai chord `Cadd9` yang ditranspose `+2` → **`Dadd9`**.
+2. Di `SongTimelineController::show()` (L111–122): `PronunciationGenerator::generate('Dadd9')` menghasilkan `"D add sembilan"`, lalu `Chord::firstOrCreate(['name' => $namaChordTarget], ['pronunciation' => $pelafalan, 'file_path' => null])` mencari atau langsung membuat baris baru di tabel `chords` (dibungkus `try/catch (UniqueConstraintViolationException)` dengan fallback `firstOrFail()` agar aman terhadap *race condition*).
+3. Baris 129: Karena `$modelChord->audio_url === null`, sistem memanggil `GenerateChordAudio::dispatch($modelChord->id)` untuk mengirim tugas ke tabel `jobs`.
+4. Jika worker belum selesai saat response dikembalikan, JSON berisi `'audio_ready' => false` dan `'pending_chords' => N` sehingga Player masuk ke mode *polling*.
 
 ---
 
 ## 6. Error & Debugging
 
-- **Menghapus chord yang masih dipakai lagu:** `Chord::deleteWithFiles()` melempar `DomainException` yang ditangkap `ChordController::destroy()` (L164–166) dan menampilkan flash error tanpa menghapus record.
+- **Menghapus chord yang masih dipakai lagu:** `Chord::deleteWithFiles()` melempar `DomainException` yang ditangkap `ChordController::destroy()` (L203–205) dan menampilkan flash error tanpa menghapus record.
 - **Pencarian huruf kecil/simbol aneh pada `pronunciation`:** Modal Tambah/Edit (`create-chord-modal.blade.php` & `edit-chord-modal.blade.php`) memfilter input di UI sambil server memvalidasi `regex:/^[A-Za-z0-9 ]+$/`.
 - **Perbedaan dengan Spesifikasi:** Fitur filter chord dasar di Pustaka Chord (`?root=...` memakai `ChordTransposer::extractRoot()`) baru tersedia sebagai method service & unit test (`MusicServicesTest`), belum dipasang di query filter `ChordController::index()`.
 
@@ -181,18 +184,18 @@ Setelah mempelajari modul ini, kamu mampu:
 ## 7. Latihan & Kuis
 
 ### Latihan
-1. **Dasar:** Hitung hasil `ChordTransposer::transpose('G/B', -2)` dengan menelusuri indeks `$noteIndices`.
-2. **Menengah:** Buka `app/Http/Controllers/ChordController.php` L18–43 dan cek bagaimana chord yang terpilih (`?selected=...`) ditentukan jika parameter tidak dikirim.
+1. **Dasar:** Hitung hasil `ChordTransposer::transpose('G/B', -2)` dengan menelusuri indeks `$petaIndeksNada`.
+2. **Menengah:** Buka `app/Http/Controllers/ChordController.php` L19–44 dan cek bagaimana chord yang terpilih (`?selected=...`) ditentukan jika parameter tidak dikirim.
 
 ### Kuis
-1. Mengapa rumus `shiftNote()` di `ChordTransposer.php` L197 menulis `($currentIndex + ($semitones % 12) + 12) % 12` dan bukan `$currentIndex + $semitones` saja?
+1. Mengapa rumus `shiftNote()` di `ChordTransposer.php` L197 menulis `($indeksSaatIni + ($jumlahSemitone % 12) + 12) % 12` dan bukan `$indeksSaatIni + $jumlahSemitone` saja?
 2. Bagaimana `SongTimelineController::show()` mencegah pembuatan chord duplikat atau query berulang ketika chord `Am` muncul 15 kali di satu lagu?
 
 #### Kunci Jawaban
 1. **Latihan 1:** `G` (`7`) `- 2 = 5` (`F`), `B` (`11`) `- 2 = 9` (`A`) → **`F/A`**.
-2. **Latihan 2:** Controller mengecek apakah `?selected` ada di koleksi hasil paginasi atau DB; jika tidak, ia memilih item pertama pada halaman saat ini (`$chords->first()`).
+2. **Latihan 2:** Controller mengecek apakah `?selected` ada di koleksi hasil paginasi atau DB; jika tidak, ia memilih item pertama pada halaman saat ini (`$daftarChord->first()`).
 3. **Kuis 1:** Untuk membungkus angka secara melingkar `0..11` baik untuk pergeseran positif (`+1..+11`) maupun negatif (`-1..-11`), karena operator `%` PHP dapat menghasilkan angka negatif tanpa penambahan `+ 12`.
-4. **Kuis 2:** Controller memakai array `$chordCache[$targetChordName]` (L87, L105, L133) selama iterasi semua section/line/placement.
+4. **Kuis 2:** Controller memakai array `$cacheChord[$namaChordTarget]` (L88, L106, L136) selama iterasi semua section/line/placement.
 
 ---
 
