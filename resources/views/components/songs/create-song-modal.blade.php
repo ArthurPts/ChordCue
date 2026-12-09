@@ -58,6 +58,7 @@
                         id="modal_song_title"
                         type="text"
                         name="title"
+                        maxlength="120"
                         required
                         autofocus
                         placeholder="Masukkan Judul Lagu Anda"
@@ -80,6 +81,7 @@
                                 id="modal_song_artist"
                                 type="text"
                                 name="artist"
+                                maxlength="120"
                                 list="modal-artists-list"
                                 value="{{ old('artist') }}"
                                 placeholder="Pilih atau ketik Artist"
@@ -91,7 +93,7 @@
                                 @endforeach
                             </datalist>
                             <div class="absolute inset-y-0 right-0 pr-12 flex items-center pointer-events-none text-ink-secondary">
-                                <x-icon name="chevron-down" class="w-4 h-4" />
+                                <x-icon name="chevron-down" class="w-icon-control h-icon-control" />
                             </div>
                         </div>
                     </div>
@@ -157,7 +159,7 @@
                                 <option value="6/8">6/8</option>
                             </select>
                             <div class="absolute inset-y-0 right-0 pr-12 flex items-center pointer-events-none text-ink-secondary">
-                                <x-icon name="chevron-down" class="w-4 h-4" />
+                                <x-icon name="chevron-down" class="w-icon-control h-icon-control" />
                             </div>
                         </div>
                     </div>
@@ -185,7 +187,7 @@
                                 >
                                     <div
                                         class="w-[8px] h-[8px] rounded-full transition-all"
-                                        :class="visibilitasLagu === 'public' ? 'bg-[#0A0F1A]' : 'bg-transparent'"
+                                        :class="visibilitasLagu === 'public' ? 'bg-base' : 'bg-transparent'"
                                     ></div>
                                 </div>
                                 <div class="flex-1 min-w-0">
@@ -220,7 +222,7 @@
                                 >
                                     <div
                                         class="w-[8px] h-[8px] rounded-full transition-all"
-                                        :class="visibilitasLagu === 'private' ? 'bg-[#0A0F1A]' : 'bg-transparent'"
+                                        :class="visibilitasLagu === 'private' ? 'bg-base' : 'bg-transparent'"
                                     ></div>
                                 </div>
                                 <div class="flex-1 min-w-0">
@@ -252,7 +254,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-[#080C14] text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-sm"
+                        class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-sm"
                     >
                         Buat Lagu
                     </button>

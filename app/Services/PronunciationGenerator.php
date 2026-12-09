@@ -8,8 +8,9 @@ namespace App\Services;
  * berdasarkan seluruh aturan di config/pronunciation.php (tanpa kata hard-coded).
  *
  * Fungsi ini digunakan pada:
- * - SongTimelineController::show (GET /songs/{song}/timeline?transpose=N)
+ * - SongTimelineController::show (GET /songs/{lagu}/timeline?transpose=N)
  * - GenerateChordAudio::formatTextForTts (lapisan opsional tts_respelling)
+ * - RegenerateChordPronunciationCommand::handle
  * - Pembuatan chord otomatis saat transpose
  */
 class PronunciationGenerator
@@ -39,7 +40,7 @@ class PronunciationGenerator
      * - generate('G/Bb')     => 'G on Bes'
      *
      * Fungsi ini digunakan pada:
-     * - SongTimelineController::show (GET /songs/{song}/timeline?transpose=N)
+     * - SongTimelineController::show (GET /songs/{lagu}/timeline?transpose=N)
      * - Pengujian unit PronunciationGeneratorTest & MusicServicesTest
      *
      * @param string $namaChord Nama chord (mis. 'A', 'F#m7', 'G/Bb')
@@ -77,8 +78,8 @@ class PronunciationGenerator
             // 3. Parse bagian suffix (kualitas, ekstensi, alterasi, angka)
             if (trim($akhiranChord) !== '') {
                 $daftarTokenAkhiran = $this->tokenizeSuffix($akhiranChord, $configAktif);
-                foreach ($daftarTokenAkhiran as $token) {
-                    $daftarToken[] = $token;
+                foreach ($daftarTokenAkhiran as $itemToken) {
+                    $daftarToken[] = $itemToken;
                 }
             }
         } else {

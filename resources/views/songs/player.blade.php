@@ -37,7 +37,6 @@
             initialTimeSigDen: {{ $lagu->time_signature_denominator ?? 4 }},
             hasInitialLyrics: {{ $lagu->sections->filter(fn($sectionCek) => $sectionCek->lines->isNotEmpty())->isNotEmpty() ? 'true' : 'false' }}
         })"
-        @backing-track-offset-updated.window="aturOffset($event.detail.offset)"
         class="max-w-content mx-auto w-full px-16 sm:px-24 py-24 sm:py-32 pb-[88px]"
     >
         <!-- Navigasi Kembali & Header Metadata Lagu (Rack-Mount Panel) -->

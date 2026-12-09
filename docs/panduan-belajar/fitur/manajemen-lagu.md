@@ -26,7 +26,7 @@ Setelah mempelajari modul ini, kamu mampu:
 4. **Event JS:** Alpine mengontrol buka/tutup modal dan toggle radio `visibility` (`x-data="{ visibilitasLagu: 'public' }"`), lalu form melakukan submit standar HTTP `POST`.
 5. **Request & Route:** `POST /songs` → `routes/web.php` baris 127 (`songs.store`).
 6. **Middleware:** `auth` (memblokir Guest ke `/login`).
-7. **Controller:** `SongController::store()` (`app/Http/Controllers/SongController.php` L64–138).
+7. **Controller:** `SongController::store()` (`app/Http/Controllers/SongController.php` L64–140).
 8. **Model & DB:** Mengunci baris user dalam `DB::transaction` (`User::lockForUpdate()`), menghitung `Song::where('user_id', ...)`, memanggil `Artist::firstOrCreate()`, dan `Song::create()`.
 9. **Response:** Redirect ke `route('my.songs')` dengan *flash message* `status` (atau `back()->with('error', ...)` bila kuota penuh).
 10. **Pengujian:** `tests/Feature/SongManagementTest.php` dan `tests/Feature/FiltersTest.php`.
@@ -86,7 +86,7 @@ Setelah mempelajari modul ini, kamu mampu:
 | 31–37 | **Grouping `where(function ($queryPencarian) ...)` sangat krusial!** Tanda kurung SQL menjaga agar kondisi `title LIKE ... OR artist.name LIKE ...` tetap terikat dengan `visibility = 'public'`. Tanpa pembungkus closure ini, klausa `OR` bisa membocorkan lagu `private`! |
 | 61 | `latest('id')->paginate(6)` mengambil 6 lagu per halaman (terbaru di atas); `withQueryString()` menjaga agar parameter `?q=...&genre=...` tidak hilang saat user menekan halaman 2 di `<x-pagination>`. |
 
-### B. Pembaruan Metadata, Kategori & Backing Track (`SongController.php` L316–431)
+### B. Pembaruan Metadata, Kategori & Backing Track (`SongController.php` L318–434)
 
 ```php
         $maksUkuranMb = (int) config('chordcue.backing_track_max_mb', 15);
@@ -94,7 +94,7 @@ Setelah mempelajari modul ini, kamu mampu:
 
         $inputTervalidasi = $request->validate([
             'title' => ['required', 'string', 'max:120'],
-            'artist' => ['nullable', 'string', 'max:255'],
+            'artist' => ['nullable', 'string', 'max:120'],
             'default_key' => ['nullable', 'string', 'max:45'],
             'bpm' => ['required', 'integer', 'min:40', 'max:240'],
             'time_signature' => ['required', 'string', 'in:4/4,3/4,2/4,6/8'],
@@ -107,10 +107,10 @@ Setelah mempelajari modul ini, kamu mampu:
 ```
 
 - Setelah lolos validasi, `SongController::update()` mengurus:
-  1. **Artis bebas ketik:** Jika user mengisi teks artis (`$namaArtisBersih`), `Artist::firstOrCreate` mencari atau membuat artis baru; jika dikosongkan, `artist_id = null` (L355–361).
-  2. **Backing track MP3 opsional:** Jika ada file baru, file lama di disk `public` dihapus dulu lalu file baru disimpan ke `backing-tracks/` (L376–387).
-  3. **Kategori (`sync`):** Jika `sync_categories` atau `category_ids` dikirim, `$lagu->categories()->sync($daftarIdSinkron)` memperbarui tabel pivot `category_song` (L391–397).
-  4. **Dual response:** Jika dikirim lewat AJAX Alpine (`$request->expectsJson()`), membalas JSON lengkap agar UI editor langsung diperbarui tanpa reload; jika form biasa, redirect ke `songs.editor.simple` (L410–430).
+  1. **Artis bebas ketik:** Jika user mengisi teks artis (`$namaArtisBersih`), `Artist::firstOrCreate` mencari atau membuat artis baru; jika dikosongkan, `artist_id = null` (L356–362).
+  2. **Backing track MP3 opsional:** Jika ada file baru, file lama di disk `public` dihapus dulu lalu file baru disimpan ke `backing-tracks/` (L377–388).
+  3. **Kategori (`sync`):** Jika `sync_categories` atau `category_ids` dikirim, `$lagu->categories()->sync($daftarIdSinkron)` memperbarui tabel pivot `category_song` (L392–398).
+  4. **Dual response:** Jika dikirim lewat AJAX Alpine (`$request->expectsJson()`), membalas JSON lengkap agar UI editor langsung diperbarui tanpa reload; jika form biasa, redirect ke `songs.editor.simple` (L411–431).
 
 ---
 
@@ -118,13 +118,13 @@ Setelah mempelajari modul ini, kamu mampu:
 
 ### Contoh Perhitungan Kuota Lagu
 Misalnya user `tamu@chordcue.test` memiliki `song_limit = 1` dan sudah punya 1 lagu di tabel `songs`:
-1. Saat `tamu` mengisi form `create-song-modal` dan mengirim `POST /songs`, baris 90–102 di `SongController.php` mengunci baris user dalam `DB::transaction` (`lockForUpdate()`) lalu menghitung `$jumlahLaguSaatIni >= $penggunaTerkunci->song_limit` (`1 >= 1`).
-2. Controller langsung melakukan `return back()->with('error', 'Batas kuota lagu (' . $hasilPembuatan['song_limit'] . ' lagu) telah tercapai. Hapus lagu lama untuk membuat lagu baru.');` (L131).
+1. Saat `tamu` mengisi form `create-song-modal` dan mengirim `POST /songs`, baris 93–104 di `SongController.php` mengunci baris user dalam `DB::transaction` (`lockForUpdate()`) lalu menghitung `$jumlahLaguSaatIni >= $penggunaTerkunci->song_limit` (`1 >= 1`).
+2. Controller langsung melakukan `return back()->with('error', 'Batas kuota lagu (' . $hasilPembuatan['song_limit'] . ' lagu) telah tercapai. Hapus lagu lama untuk membuat lagu baru.');` (L133).
 3. Jika user menghapus 1 lagu miliknya (`DELETE /songs/{lagu}`), `$jumlahLaguSaatIni` menjadi `0`, dan slot kuota otomatis tersedia kembali (diverifikasi di `SongManagementTest.php`).
 
 ### Catatan Audit Penting
-1. **Perbaikan sudah diterapkan:** Validasi `title` pada `SongController::store()` disamakan ke `max:120` (sebelumnya `255`), dan pengecekan kuota `song_limit` kini dibungkus `DB::transaction` + `User::lockForUpdate()` (L90–128) untuk mencegah *quota race condition* pada request paralel.
-2. **Deviasi dari Spesifikasi:** Katalog memakai paginasi `6` per halaman (spesifikasi menyebut `12`), dan pilihan `time_signature` dibatasi ke `4/4, 3/4, 2/4, 6/8`.
+1. **Perbaikan sudah diterapkan:** Validasi `title` dan `artist` pada `SongController::store()` dan `update()` selaras `max:120`, dan pengecekan kuota `song_limit` dibungkus `DB::transaction` + `User::lockForUpdate()` (L93–130) untuk mencegah *quota race condition* pada request paralel.
+2. **Keselarasan Spesifikasi:** Katalog memakai paginasi `6` per halaman dan pilihan `time_signature` `4/4, 3/4, 2/4, 6/8`, keduanya telah diselaraskan dengan `SPESIFIKASI_SISTEM_ChordCue.md`.
 
 ---
 
@@ -139,7 +139,7 @@ Misalnya user `tamu@chordcue.test` memiliki `song_limit = 1` dan sudah punya 1 l
 
 ### Latihan
 1. **Dasar:** Buka `routes/web.php` baris 91–117. Mengapa halaman `/my/songs` tidak menampilkan lagu milik user lain meskipun yang login adalah `admin`?
-2. **Menengah:** Buka `app/Http/Controllers/SongController.php` L441–451 (`destroy`). Jelaskan urutan apa yang terjadi saat user menekan tombol Hapus pada kartu lagu.
+2. **Menengah:** Buka `app/Http/Controllers/SongController.php` L444–454 (`destroy`). Jelaskan urutan apa yang terjadi saat user menekan tombol Hapus pada kartu lagu.
 
 ### Kuis
 1. Mengapa di form Buat Lagu, field `artist` bertipe teks bebas (`<input list="...">`) alih-alih wajib memilih dari dropdown ID saja?
@@ -149,7 +149,7 @@ Misalnya user `tamu@chordcue.test` memiliki `song_limit = 1` dan sudah punya 1 l
 1. **Latihan 1:** Karena query pada baris 96 memfilter ketat `->where('user_id', auth()->id())` tanpa pengecualian admin. Admin melihat lagu seluruh user di halaman `/admin/songs` (L156–189).
 2. **Latihan 2:** `Gate::authorize('delete', $lagu)` memeriksa `SongPolicy::delete()`, lalu `$lagu->deleteWithFiles()` menghapus file MP3 *backing track* di storage (bila ada) sebelum menghapus record lagu dari database, lalu redirect kembali dengan pesan sukses.
 3. **Kuis 1:** Agar pengguna bisa langsung mengetik nama artis yang belum terdaftar, lalu server otomatis menanganinya via `Artist::firstOrCreate(['name' => $namaArtisBersih])`.
-4. **Kuis 2:** Selama form mengirim hidden field `sync_categories` (diperiksa di `SongController.php` L391), `$lagu->categories()->sync($daftarIdSinkron)` mengosongkan seluruh relasi kategori lagu tersebut di tabel `category_song`.
+4. **Kuis 2:** Selama form mengirim hidden field `sync_categories` (diperiksa di `SongController.php` L394), `$lagu->categories()->sync($daftarIdSinkron)` mengosongkan seluruh relasi kategori lagu tersebut di tabel `category_song`.
 
 ---
 

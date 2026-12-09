@@ -34,9 +34,9 @@ Setelah mempelajari modul ini, kamu mampu:
 | **Alpine JS** | `resources/js/alpine/simple-editor.js` (L1–410) | Drag/drop huruf (`position`), CRUD section & line |
 | **Alpine JS** | `resources/js/alpine/beat-editor.js` (L1–388) | Grid birama (`bangunGridBeat`), drag/drop beat (`start_beat`), `lepasBeat()` |
 | **Alpine JS** | `resources/js/alpine/editor-shared.js` (L1–455) | State bersama metadata, `simpanMetadata()`, `ubahPratinjauAudio()`, `simpanOffset()` |
-| **Controller** | `app/Http/Controllers/ChordPlacementController.php` (L1–385) | `store`, `update`, `release`, `destroy` dengan transaksi terkunci |
+| **Controller** | `app/Http/Controllers/ChordPlacementController.php` (L1–396) | `store`, `update`, `release`, `destroy` dengan transaksi terkunci |
 | **Controller** | `app/Http/Controllers/SongSectionController.php` & `LyricLineController.php` | CRUD Section & Line + perapian nomor urut + penanganan placement terpotong |
-| **Controller** | `app/Http/Controllers/SongAudioController.php` (L1–155) | Upload MP3, hapus MP3, update `backing_track_offset` |
+| **Controller** | `app/Http/Controllers/SongAudioController.php` (L1–159) | Upload MP3, hapus MP3, update `backing_track_offset` |
 
 ---
 
@@ -91,7 +91,7 @@ Bayangkan sebuah baris `"Kau begitu sempurna"` memiliki chord `G` pada `position
 | 131–134 | Memeriksa seluruh placement di baris tersebut untuk mencari chord yang indeks hurufnya (`position`) berada di luar panjang teks baru (`>= $panjangBaru`). |
 | 135–140 | **Aturan cerdas:** Jika chord itu **belum punya `start_beat`**, ia tidak berguna lagi sehingga dihapus total. Sebaliknya jika chord itu **sudah punya `start_beat`**, server hanya mengosongkan `position = null` agar waktu ketukannya di Beat Editor tidak hilang! Placement tersebut lalu muncul di daftar *Unused Placements* sidebar agar bisa ditaruh kembali ke huruf. |
 
-### B. Melepas Koordinat secara Independen (`ChordPlacementController.php` L328–360)
+### B. Melepas Koordinat secara Independen (`ChordPlacementController.php` L328–371)
 
 ```php
     public function release(Request $request, ChordPlacement $penempatan): JsonResponse
@@ -104,13 +104,20 @@ Bayangkan sebuah baris `"Kau begitu sempurna"` memiliki chord `G` pada `position
         ]);
 
         $koordinatDilepas = $inputTervalidasi['coordinate'];
+        $penempatan->load('chord');
         $penempatan->{$koordinatDilepas} = null;
-        $penempatan->save();
+
+        $apakahDihapus = ($penempatan->position === null && $penempatan->start_beat === null);
+        if ($apakahDihapus) {
+            $penempatan->delete();
+        } else {
+            $penempatan->save();
+        }
 ```
 
-- Pada Beat Editor (`beat-editor.js` L355–370), saat user melepas chord dari grid beat, browser memanggil `POST /placements/{penempatan}/release` dengan `{ coordinate: 'start_beat' }`. Baris 343 memakai properti dinamis `$penempatan->{$koordinatDilepas} = null;` sehingga `start_beat` menjadi `NULL` sedangkan `position`-nya tetap utuh di Simple Editor!
+- Pada Beat Editor (`beat-editor.js` L355–376), saat user melepas chord dari grid beat, browser memanggil `POST /placements/{penempatan}/release` dengan `{ coordinate: 'start_beat' }`. Baris 344 memakai properti dinamis `$penempatan->{$koordinatDilepas} = null;` sehingga `start_beat` menjadi `NULL` sedangkan `position`-nya tetap utuh di Simple Editor; bila kedua koordinat menjadi `null`, record *orphan* langsung dihapus (`'deleted' => true`).
 
-### C. Validasi Upload MP3 & Offset Audio (`SongAudioController.php` L33–46 & L125–145)
+### C. Validasi Upload MP3 & Offset Audio (`SongAudioController.php` L33–47 & L128–146)
 
 ```php
         $inputTervalidasi = $request->validate([
@@ -124,15 +131,15 @@ Bayangkan sebuah baris `"Kau begitu sempurna"` memiliki chord `G` pada `position
                 'nullable',
                 'numeric',
                 'min:0',
-                // 'between:-10.000,10.000', // Batas lama ±10s dinonaktifkan
+                'max:999.999',
                 'regex:/^\d+(\.\d{1,3})?$/',
             ],
         ]);
 ```
 
 - **Fakta penting audit:**
-  1. Validasi saat ini menerima `mimes:mp3` dengan batas dari `config('chordcue.backing_track_max_mb', 15)` (15 MB = `15360` KB), sedangkan dokumen spesifikasi lama juga menyebut WAV/OGG.
-  2. Validasi offset menerima `numeric`, `min:0`, dan `regex:/^\d+(\.\d{1,3})?$/` (maksimal 3 desimal milidetik), lalu disimpan dengan `round((float) $inputTervalidasi['offset'], 3)`. Namun validasi batas minimum **1 birama** ($\text{numerator} \times 60 / \text{BPM}$) dari spesifikasi belum diterapkan di server (offset `0` masih diterima).
+  1. Validasi menerima `mimes:mp3` dengan batas dari `config('chordcue.backing_track_max_mb', 15)` (15 MB = `15360` KB), selaras dengan `SPESIFIKASI_SISTEM_ChordCue.md` §5.5.
+  2. Validasi offset menerima `numeric`, `min:0`, `max:999.999` (sesuai presisi `DECIMAL(6,3)`), dan `regex:/^\d+(\.\d{1,3})?$/` (maksimal 3 desimal milidetik), lalu disimpan dengan `round((float) $inputTervalidasi['offset'], 3)`.
 
 ---
 

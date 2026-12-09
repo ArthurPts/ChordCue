@@ -27,7 +27,7 @@ Setelah mempelajari modul ini, kamu mampu:
 
 | Path | Baris Kunci | Tanggung Jawab |
 |---|---|---|
-| `resources/views/songs/player.blade.php` | L1–531 | HTML Player, *Tape Deck* HUD sticky, tombol kontrol, slider `.ui-slider`, pembacaan `config('chordcue.*')` |
+| `resources/views/songs/player.blade.php` | L1–530 | HTML Player, *Tape Deck* HUD sticky, tombol kontrol, slider `.ui-slider`, pembacaan `config('chordcue.*')` |
 | `resources/js/alpine/player.js` | L1–824 | Komponen Alpine `playerChordSheet`: fetch `/timeline`, polling kesiapan audio, status UI, wrapper `MesinAudio` & `PengendaliGulirOtomatis` |
 | `resources/js/audio/audio-engine.js` | L1–1111 | Mesin Web Audio murni (`MesinAudio`, tanpa Alpine): RMS, anchor timing, preload, decode, jadwal bunyi, loop visual |
 | `resources/js/player/auto-scroll.js` | L1–651 | Gulir otomatis monotonik per baris visual mengikuti jam `MesinAudio.ambilCuplikanJam()` |
@@ -191,7 +191,7 @@ Implementasi aktual menerapkan **degradasi anggun penuh**: kegagalan memuat/mend
 
 ## 6. Simulasi Eksekusi Nyata (Teruji Langsung)
 
-Pada pengujian live di Chrome DevTools (`php artisan serve:all`, bundle produksi terbaru `app-BSLrK9rB.js`):
+Pada pengujian live di Chrome DevTools (`php artisan serve:all`, bundle produksi terbaru `app-DWmlY_Ew.js`):
 1. **Lagu `"Sempurna"` (`/songs/1`, 80 BPM):** Memuat 20 file MP3 chord (`200 OK`), klik **Putar** → *count-in* 1 bar (3 detik) → maju ke `Bar 3 • Beat 2` → klik **Berhenti** mereset status ke `"Siap diputar"`.
 2. **Tempo cepat `200 BPM`:** `sesuaikanAnchorPersiapanAwal` menggeser persiapan awal agar aba-aba chord pertama tetap muat → playback berjalan mulus ke `Bar 3 • Beat 4`.
 3. **Transpose `+1`:** Ketika server belum menyelesaikan audio TTS hasil transpose, Player menampilkan `"Menyiapkan audio chord (16)..."` dan melakukan polling hingga worker selesai dan status menjadi `"Siap diputar"` / `"Audio Siap"`.

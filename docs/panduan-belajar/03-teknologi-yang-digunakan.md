@@ -32,9 +32,9 @@ Seluruh daftar di bawah diverifikasi langsung dari `composer.json`, `package.jso
 | **Starter Autentikasi** | Laravel Breeze `^2.4` (stack Blade + Alpine) | `composer.json` (L19), `routes/auth.php` | Register, Login, Lupa/Reset Password, Update Profil |
 | **Database Utama** | MySQL 8 (dev/prod), SQLite in-memory (test Pest) | `.env.example` (L23), `phpunit.xml` | Menyimpan 10 tabel domain + tabel `sessions`, `cache`, `jobs` |
 | **Template Engine** | Laravel Blade | `resources/views/**/*.blade.php` | Merender HTML di server menggunakan komponen `<x-...>` dan `@directive` |
-| **Interaktivitas UI** | Alpine.js `^3.4.2` | `package.json` (L12), `resources/js/app.js` | State reaktif ringan (`x-data`, `@click`, `x-show`, *drag-and-drop*) |
-| **CSS & Design System** | Tailwind CSS `^3.1.0` + `@tailwindcss/forms` | `package.json` (L10, L18), `tailwind.config.js`, `resources/css/tokens.css` | Styling utility yang dikunci ke palet gelap "Stage & Tape Deck" |
-| **Asset Bundler** | Vite `^7.0.7` + `laravel-vite-plugin` `^2.0.0` | `package.json` (L16, L19), `vite.config.js` | Menggabungkan `app.css` & `app.js` menjadi aset siap browser di `public/build/` |
+| **Interaktivitas UI** | Alpine.js `^3.4.2` | `package.json` (L11), `resources/js/app.js` | State reaktif ringan (`x-data`, `@click`, `x-show`, *drag-and-drop*) |
+| **CSS & Design System** | Tailwind CSS `^3.1.0` + `@tailwindcss/forms` | `package.json` (L10, L17), `tailwind.config.js`, `resources/css/tokens.css` | Styling utility yang dikunci ke palet gelap "Stage & Tape Deck" |
+| **Asset Bundler** | Vite `^7.0.7` + `laravel-vite-plugin` `^2.0.0` | `package.json` (L15, L18), `vite.config.js` | Menggabungkan `app.css` & `app.js` menjadi aset siap browser di `public/build/` |
 | **HTTP Client JS** | `fetch()` bawaan browser + Axios `^1.11.0` | `resources/js/alpine/player.js`, `editor-shared.js`, `bootstrap.js` | Seluruh AJAX Player/Editor memakai `fetch()`; Axios disiapkan di `bootstrap.js` dengan header `XMLHttpRequest` |
 | **Mesin Audio Browser** | Web Audio API (`AudioContext`, `GainNode`, `OscillatorNode`) | `resources/js/audio/audio-engine.js` | Menjadwalkan metronom sintetis, audio chord, dan *backing track* dengan presisi hardware audio |
 | **Text-to-Speech (TTS)** | `afaya/edge-tts` `^1.9` (PHP native, fallback opsional Python CLI) | `composer.json` (L13), `app/Jobs/GenerateChordAudio.php`, `config/tts.php` | Mengubah teks pelafalan Bahasa Indonesia (mis. `"Fis minor"`) menjadi file MP3 |
@@ -99,8 +99,8 @@ export default defineConfig({
 
 1. Kamu mengedit logika penjadwalan di `resources/js/audio/audio-engine.js`.
 2. Browser **tidak** membaca langsung `resources/js/audio/audio-engine.js`, karena file itu memakai syntax `export` / `import` ES module yang di-bundle oleh Vite.
-3. Ketika kamu menjalankan `npm.cmd run build`, Vite menyatukan `app.js` + `player.js` + `audio-engine.js` + `auto-scroll.js` menjadi satu bundle (misal `public/build/assets/app-BSLrK9rB.js`).
-4. Blade `layouts/app.blade.php` memanggil `@vite(['resources/css/app.css', 'resources/js/app.js'])`, lalu Laravel membaca `public/build/manifest.json` dan menyisipkan tag `<script type="module" src=".../app-BSLrK9rB.js"></script>` ke browser.
+3. Ketika kamu menjalankan `npm.cmd run build`, Vite menyatukan `app.js` + `player.js` + `audio-engine.js` + `auto-scroll.js` menjadi satu bundle (misal `public/build/assets/app-DWmlY_Ew.js`).
+4. Blade `layouts/app.blade.php` memanggil `@vite(['resources/css/app.css', 'resources/js/app.js'])`, lalu Laravel membaca `public/build/manifest.json` dan menyisipkan tag `<script type="module" src=".../app-DWmlY_Ew.js"></script>` ke browser.
 
 ---
 
@@ -125,7 +125,7 @@ export default defineConfig({
 2. Mengapa perubahan di `resources/js/audio/audio-engine.js` tidak langsung terlihat di `php artisan serve:all` jika tidak menjalankan `npm.cmd run dev` atau `npm.cmd run build`?
 
 #### Kunci Jawaban
-- **Latihan 1:** `@tailwindcss/forms`, `@tailwindcss/vite`, `alpinejs`, `autoprefixer`, `axios`, `concurrently`, `laravel-vite-plugin`, `postcss`, `tailwindcss`, `vite`.
+- **Latihan 1:** `@tailwindcss/forms`, `alpinejs`, `autoprefixer`, `axios`, `concurrently`, `laravel-vite-plugin`, `postcss`, `tailwindcss`, `vite`.
 - **Latihan 2:** `playerChordSheet`, `editorSimple`, dan `editorBeat` (`resources/js/app.js` baris 10–12).
 - **Kuis 1:** `vendor/` berisi library PHP hasil `composer.json` (berjalan di server); `node_modules/` berisi library/alat build JavaScript hasil `package.json` (untuk compile CSS/JS ke `public/build/`).
 - **Kuis 2:** Karena tanpa Vite dev server aktif (`public/hot`), `@vite(...)` memuat bundle statis terakhir dari `public/build/` hasil `npm run build`.

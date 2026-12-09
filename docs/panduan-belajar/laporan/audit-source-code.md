@@ -31,7 +31,7 @@
 3. **Persiapan Awal Chord Pertama ($T_{\text{persiapan}}$) & Degradasi Anggun di `audio-engine.js` & `player.js`:**
    - Menambahkan `sesuaikanAnchorPersiapanAwal()` agar aba-aba chord pertama tetap muat pada tempo cepat tanpa mengubah relasi offset backing track terhadap Beat 1.
    - Preload dan dekode audio TTS maupun *backing track* (`pramuatAsetTimeline()`, `pastikanBufferTerdekode()`, `bisaDiputar()`) menerapkan degradasi anggun: kegagalan fetch/decode MP3 chord atau *backing track* maupun *timeout* polling TTS hanya menonaktifkan jalur terkait tanpa memblokir tombol Putar, metronom, sorotan chord, dan *auto-scroll*.
-4. **Penguncian Kuota Lagu (`SongController::store()`):** Pengecekan kuota `song_limit` non-admin kini dibungkus `DB::transaction` + `User::lockForUpdate()` (L90–128) untuk mencegah *quota race condition*.
+4. **Penguncian Kuota Lagu (`SongController::store()`):** Pengecekan kuota `song_limit` non-admin kini dibungkus `DB::transaction` + `User::lockForUpdate()` (L91–129) untuk mencegah *quota race condition*.
 5. **Konflik Ganda 2 Koordinat (`ChordPlacementController::store()/update()`):** Kedua koordinat (`position` dan `start_beat`) kini selalu dicek ke `$petaKonflik`/`$daftarKonflik`, dikembalikan bersama lewat field `conflicts` saat `409`, dan dihapus atomik saat `force=true`.
 6. **Manajemen Role & Kuota User oleh Admin (`UserController::update()`):** Route `PATCH /admin/users/{pengguna}` beserta modal edit di `admin/users/index.blade.php` sudah diimplementasikan (termasuk proteksi ubah role akun sendiri).
 7. **Rapid Transpose Race (`player.js::ambilTimeline()`):** Kini memakai `AbortController` (`pengendaliFetchTimeline`) dan token urutan (`urutanPermintaanTimeline`) agar respons lama tidak menimpa state terbaru.

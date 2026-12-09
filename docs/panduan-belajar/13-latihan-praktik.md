@@ -22,7 +22,7 @@ Melalui latihan praktik ini, kamu mengasah kemampuan membaca kode asli, melacak 
 ### Tingkat 2 — Menengah (Mengubah Nilai & Memahami Dampak)
 
 4. **Mengamati Batas Validasi Judul (`app/Http/Controllers/SongController.php` & `tests/Feature/SongManagementTest.php`):**  
-   Periksa baris 68 dan 325 di `SongController.php`. Uji secara mental (atau lewat feature test) apa yang terjadi bila pengguna mengirim judul sepanjang `121` karakter pada form buat lagu vs edit lagu.
+   Periksa baris 68 dan 327 di `SongController.php`. Uji secara mental (atau lewat feature test) apa yang terjadi bila pengguna mengirim judul sepanjang `121` karakter pada form buat lagu vs edit lagu.
 5. **Menambahkan Pelafalan Kustom Sementara (`config/pronunciation.php`):**  
    Lihat bagian `'symbols'` di `config/pronunciation.php` (L70–99). Bagaimana jika dosen meminta agar simbol `'add'` tidak dibaca `"add"`, melainkan `"tambah"` (mis. `Cadd9` → `"C tambah sembilan"`)? Di file dan baris mana kamu harus mengubahnya, tanpa menyentuh file PHP mana pun?
 6. **Mengamati Preload & Status Player via Chrome DevTools:**  
@@ -56,7 +56,7 @@ Melalui latihan praktik ini, kamu mengasah kemampuan membaca kode asli, melacak 
 3. **Verifikasi:** Jalankan `php artisan test tests/Feature/ChordTest.php` di terminal (memakai database SQLite in-memory sehingga aman terhadap data lokal).
 
 ### Pembahasan Tingkat 2 — Menengah
-4. Keduanya (`store` L68 dan `update` L325) kini sama-sama menegakkan `'max:120'`, sehingga judul `121` karakter ditolak dengan status validasi `422`/redirect error (diverifikasi oleh `SongManagementTest.php`).
+4. Keduanya (`store` L68 dan `update` L326) kini sama-sama menegakkan `'max:120'`, sehingga judul `121` karakter ditolak dengan status validasi `422`/redirect error (diverifikasi oleh `SongManagementTest.php`).
 5. Ubah `'add' => 'add'` di `config/pronunciation.php` baris 95 menjadi `'add' => 'tambah'`, lalu jalankan `php artisan chords:regenerate-pronunciation` untuk pratinjau (`--apply` untuk menyimpan) dan `php artisan chords:generate-audio --force` untuk membuat ulang MP3. Tidak perlu mengubah satu baris pun di `PronunciationGenerator.php`!
 6. Pada `GET /songs/1/timeline?transpose=0`, respons JSON menampilkan `"audio_ready": true`, `"pending_chords": 0`, dan `"song": { ..., "bpm": 80 }`.
 

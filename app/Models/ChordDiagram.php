@@ -35,7 +35,6 @@ class ChordDiagram extends Model
      *
      * Fungsi ini digunakan pada:
      * - Chord::deleteWithFiles()
-     * - ChordController::update()
      */
     public function deleteWithFiles(): void
     {

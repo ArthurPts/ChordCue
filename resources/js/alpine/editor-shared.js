@@ -40,7 +40,7 @@ export function buatStateEditorBersama(configAwal) {
             default_key: configAwal.song.default_key || '',
             bpm: Number(configAwal.song.bpm ?? 80),
             time_signature: configAwal.song.time_signature || '4/4',
-            visibility: configAwal.song.visibility || 'public',
+            visibility: configAwal.song.visibility || 'private',
             category_ids: (configAwal.song.category_ids || []).map((idItem) => Number(idItem)),
         },
         tampilkanKategori: false,
@@ -419,7 +419,7 @@ export function buatStateEditorBersama(configAwal) {
             }
 
             const hasilParse = parseFloat(this.inputOffset);
-            const nilaiTerbatas = Number.isFinite(hasilParse) ? Math.max(0, Math.round(hasilParse * 1000) / 1000) : 0;
+            const nilaiTerbatas = Number.isFinite(hasilParse) ? Math.min(999.999, Math.max(0, Math.round(hasilParse * 1000) / 1000)) : 0;
             this.inputOffset = nilaiTerbatas.toFixed(3);
             this.simpanOffset(nilaiTerbatas);
         },
@@ -429,7 +429,7 @@ export function buatStateEditorBersama(configAwal) {
             this.galatOffset = '';
 
             try {
-                const nilaiPayloadOffset = Math.max(0, Math.round(Number(detikNumerik) * 1000) / 1000);
+                const nilaiPayloadOffset = Math.min(999.999, Math.max(0, Math.round(Number(detikNumerik) * 1000) / 1000));
                 const { ok, data: dataRespons } = await this.kirimPermintaanJson(
                     `/songs/${this.idLagu}/backing-track/offset`,
                     'PATCH',

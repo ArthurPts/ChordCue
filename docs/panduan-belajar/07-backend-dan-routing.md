@@ -103,7 +103,7 @@ Setelah mempelajari bab ini, kamu mampu:
 - **Mengapa `view` memakai `?User $pengguna` (boleh null) sedangkan `update` memakai `User $pengguna`?**
   Karena lagu publik boleh dilihat oleh **Guest** (`$pengguna === null`), sehingga `?User` mengizinkan Laravel mengecek policy untuk tamu. Sebaliknya, aksi `update` atau `delete` selalu membutuhkan pengguna yang sudah login.
 
-### C. Controller `SongController::store()` (`app/Http/Controllers/SongController.php` L64–138)
+### C. Controller `SongController::store()` (`app/Http/Controllers/SongController.php` L64–140)
 
 ```php
     public function store(Request $request)
@@ -111,13 +111,14 @@ Setelah mempelajari bab ini, kamu mampu:
         // 1. Otorisasi & Validasi Input
         $inputTervalidasi = $request->validate([
             'title' => 'required|string|max:120',
-            'artist' => ['nullable', 'string', 'max:255'],
+            'artist' => ['nullable', 'string', 'max:120'],
             'default_key' => ['nullable', 'string', 'max:45'],
             'bpm' => 'required|integer|min:40|max:240',
             'time_signature' => 'required|string|in:4/4,3/4,2/4,6/8',
             'visibility' => 'required|in:public,private',
         ], [
             'title.required' => 'Judul lagu wajib diisi.',
+            'title.max' => 'Judul lagu maksimal 120 karakter.',
             'default_key.max' => 'Nada dasar maksimal 45 karakter.',
             'bpm.required' => 'BPM wajib diisi.',
             'bpm.integer' => 'BPM harus berupa angka.',

@@ -41,8 +41,7 @@ class Chord extends Model
      * Mengembalikan null jika file belum digenerate atau belum siap di disk.
      *
      * Fungsi ini digunakan pada:
-     * - SongTimelineController::show (GET /songs/{song}/timeline)
-     * - resources/views/songs/player.blade.php
+     * - SongTimelineController::show (GET /songs/{lagu}/timeline)
      */
     public function getAudioUrlAttribute(): ?string
     {

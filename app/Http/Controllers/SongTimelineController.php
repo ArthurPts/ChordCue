@@ -35,7 +35,7 @@ class SongTimelineController extends Controller
      * Fungsi ini digunakan pada:
      * - Route: GET /songs/{lagu}/timeline?transpose=N
      * - resources/views/songs/player.blade.php
-     * - resources/js/audio/audio-engine.js
+     * - resources/js/alpine/player.js (ambilTimeline & mulaiPollingAudio)
      */
     public function show(Request $request, Song $lagu): JsonResponse
     {

@@ -3,7 +3,7 @@
 ])
 
 @php
-    $urlDiagram = $itemChord->diagram_url ?? asset('storage/diagrams/No_Image_Available.jpg');
+    $urlDiagram = $itemChord->diagram_url ?? \Illuminate\Support\Facades\Storage::disk('public')->url(\App\Models\ChordDiagram::DEFAULT_PLACEHOLDER_PATH);
 @endphp
 
 <img

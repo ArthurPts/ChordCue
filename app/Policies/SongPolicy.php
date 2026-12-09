@@ -10,11 +10,10 @@ use App\Models\User;
  * Mengacu pada spesifikasi sistem §7.7.
  *
  * Fungsi ini digunakan pada:
- * - SongTimelineController::show (GET /songs/{song}/timeline)
- * - SongAudioController::updateOffset (PATCH /songs/{song}/backing-track/offset)
- * - SongController::show (GET /songs/{song})
- * - SongController::edit & update
- * - SongController::destroy
+ * - SongTimelineController::show (GET /songs/{lagu}/timeline)
+ * - SongAudioController::store, destroy, updateOffset
+ * - SongController::show, editorSimple, editorBeat, update, destroy
+ * - SongSectionController, LyricLineController, ChordPlacementController
  */
 class SongPolicy
 {

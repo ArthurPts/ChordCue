@@ -46,7 +46,7 @@ Perhatikan sesuatu yang unik di `tailwind.config.js`: konfigurasi proyek **mengg
   - Permukaan kartu/modal `bg-surface-1` (`#111826`), input/filter `bg-surface-2` (`#182133`), elemen terangkat `bg-surface-3` (`#212C42`), garis batas `border-subtle` (`#2A3752`).
   - Aksen primer `bg-accent` / `text-accent` (`#5B8DEF`) dengan teks kontras `text-accent-on` (`#0A0F1A`).
 - **Tipografi & Radius:** `font-sans` untuk teks UI dan `font-mono` untuk metrik musik (BPM, birama, chord, fret); sudut hanya `rounded-sm` (`8px`), `rounded-md` (`10px`), `rounded-lg` (`12px`), dan `rounded-full` (`999px`).
-- **Custom Slider & Progress (`resources/css/app.css` L45–104):** Slider BPM pada Player menumpuk `<input type="range" class="ui-slider">` transparan tepat di atas elemen `<progress class="ui-progress">`, sehingga panjang batang berwarna di bawah thumb selalu presisi tanpa *inline CSS* `style="width: ...%"`.
+- **Custom Slider & Progress (`resources/css/app.css` L49–108):** Slider BPM pada Player menumpuk `<input type="range" class="ui-slider">` transparan tepat di atas elemen `<progress class="ui-progress">`, sehingga panjang batang berwarna di bawah thumb selalu presisi tanpa *inline CSS* `style="width: ...%"`. Di `@layer base` (L8–10) juga didefinisikan `[x-cloak] { display: none !important; }` agar komponen Alpine tidak berkedip sebelum inisialisasi.
 
 ---
 
@@ -146,14 +146,14 @@ async ubahPratinjauAudio() {
 
 1. Pada `resources/views/chords/index.blade.php` (L13–20), halaman menyimpan state inline Alpine `chordTerpilih` dan method `pilihChord(itemChord)`.
 2. Ketika pengguna mengklik salah satu `<x-chords.chord-card>` (`resources/views/components/chords/chord-card.blade.php` L6–11), directive `@click="pilihChord({ id, name, pronunciation, diagram_url })"` mengubah `chordTerpilih` di memori browser tanpa request ulang ke server!
-3. Panel pratinjau sticky di sebelah kanan (`chords/index.blade.php` L150–182) yang terikat ke `x-text="chordTerpilih ? chordTerpilih.name : '—'"`, `x-text="chordTerpilih ? chordTerpilih.pronunciation : ''"`, dan `:src="chordTerpilih.diagram_url || ..."` otomatis berganti seketika.
+3. Panel pratinjau sticky di sebelah kanan (`chords/index.blade.php` L147–179) yang terikat ke `x-text="chordTerpilih ? chordTerpilih.name : '—'"`, `x-text="chordTerpilih ? chordTerpilih.pronunciation : ''"`, dan `:src="chordTerpilih.diagram_url || ..."` otomatis berganti seketika.
 
 ---
 
 ## 6. Error & Debugging Frontend
 
 - **Alpine `ReferenceError` / komponen tidak aktif:** Pastikan nama pada `x-data="namaKomponen(...)"` persis sama dengan pendaftaran di `resources/js/app.js` dan Vite sudah di-build (`npm.cmd run build`).
-- **Sinkronisasi offset antar-halaman Editor → Player:** Karena Editor dan Player adalah halaman navigasi penuh yang terpisah, nilai offset terbaru disimpan ke database lewat `PATCH /songs/{lagu}/backing-track/offset` lalu dimuat ulang saat membuka Player (`GET /songs/{lagu}/timeline`). *(Catatan: `player.blade.php` L40 juga menyediakan listener `@backing-track-offset-updated.window="aturOffset($event.detail.offset)"` bila suatu saat dipicu event kustom dalam halaman yang sama.)*
+- **Sinkronisasi offset antar-halaman Editor → Player:** Karena Editor dan Player adalah halaman navigasi penuh yang terpisah, nilai offset terbaru disimpan ke database lewat `PATCH /songs/{lagu}/backing-track/offset` lalu dimuat ulang saat membuka Player (`GET /songs/{lagu}/timeline`).
 
 ---
 

@@ -17,7 +17,7 @@
             <!-- Search Bar -->
             <div class="relative w-full">
                 <button type="submit" class="absolute inset-y-0 left-0 pl-14 flex items-center text-ink-secondary hover:text-accent transition-colors cursor-pointer" aria-label="Cari">
-                    <x-icon name="search" class="w-4 h-4" />
+                    <x-icon name="search" class="w-icon-control h-icon-control" />
                 </button>
                 <input
                     type="text"

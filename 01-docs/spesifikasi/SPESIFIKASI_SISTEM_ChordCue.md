@@ -46,7 +46,7 @@ ChordCue membantu **gitaris yang sudah bisa membaca chord** mengiringi lagu deng
 - Upload backing track beserta offset-nya.
 - Player latihan: metronom, count-in, suara chord, backing track, mute per track, tempo sesi, transpose sesi.
 - Pembuatan audio chord otomatis (TTS) dan pembentukan pengucapan chord otomatis.
-- Gambar diagram untuk tiap chord (satu atau lebih per chord), ditampilkan di halaman Pustaka Chord beserta filter chord dasar.
+- Gambar diagram untuk tiap chord (opsional, 1 gambar per chord melalui modal Kelola Chord), ditampilkan di halaman Pustaka Chord beserta pencarian nama chord.
 - Panel admin: kelola lagu, user, chord (termasuk diagram), artis, dan kategori.
 
 ### 2.2 Di Luar Cakupan
@@ -72,7 +72,7 @@ ChordCue membantu **gitaris yang sudah bisa membaca chord** mengiringi lagu deng
 | Database | MySQL |
 | Starter kit | Laravel Breeze, stack **Blade with Alpine** |
 | Autentikasi | Session (bawaan Breeze); login dengan email dan password |
-| Frontend | Blade + Alpine.js untuk antarmuka; modul Vanilla JS untuk mesin audio, dibundel dengan Vite |
+| Frontend | Blade + Alpine.js + Tailwind CSS v3 untuk antarmuka; modul Vanilla JS untuk mesin audio (`MesinAudio`) dan gulir otomatis (`PengendaliGulirOtomatis`), dibundel dengan Vite |
 | Mesin audio | Web Audio API (`AudioContext`) |
 | Text-to-Speech | Pustaka PHP native `afaya/edge-tts` (`andresayac/edge-tts-php`, driver bawaan `php`) di dalam Laravel Queue job `GenerateChordAudio`, dengan fallback opsional CLI Python (`TTS_DRIVER=python`) |
 | Antrian | Laravel Queue, driver `database` (bawaan Laravel 12) |
@@ -95,9 +95,13 @@ Pengaturan aplikasi berada di `config/chordcue.php` dan pengaturan TTS berada di
 | Kunci config | Nilai bawaan | Fungsi |
 |---|---|---|
 | `tts.voice` (`TTS_VOICE`) | `id-ID-ArdiNeural` | Voice default berbahasa Indonesia untuk audio chord (`edge-tts`) |
-| `chordcue.backing_track_max_mb` | `15` | Batas ukuran file backing track |
-| `chordcue.chord_diagram_max_mb` | `2` | Batas ukuran satu gambar diagram chord |
+| `tts.driver` (`TTS_DRIVER`) | `php` | Driver sintesis TTS (`php` = `afaya/edge-tts` bawaan, `python` = fallback CLI) |
+| `tts.tries` / `tts.timeout` / `tts.job_timeout` | `3` / `60` / `90` | Batas percobaan ulang dan batas waktu proses/job TTS (detik) |
+| `chordcue.backing_track_max_mb` | `15` | Batas ukuran file backing track (MB) |
+| `chordcue.chord_diagram_max_mb` | `2` | Batas ukuran satu gambar diagram chord (MB) |
 | `chordcue.cue_margin_ms` | `1000` | Jeda aman (1,0 detik) antara akhir suara chord dan beat chord (lihat §7.4) |
+| `chordcue.speech_silence_threshold_db` / `chord_cue_trim_ms` | `-40.0` / `0` | Ambang deteksi akhir ucapan RMS (dBFS) dan koreksi trim akhir cue (ms) |
+| `chordcue.player_poll_interval_seconds` / `player_poll_timeout_seconds` | `3` / `60` | Interval dan batas tunggu polling kesiapan audio di halaman Player (detik) |
 
 Aturan pengucapan chord berada di `config/pronunciation.php` (lihat §7.6). Pengaturan khas lingkungan (koneksi database, driver antrian, disk penyimpanan) memakai konfigurasi bawaan Laravel dan diatur per lingkungan; dokumen ini tidak mengikatnya ke satu penyedia. Kuota lagu awal untuk user baru (5) ditentukan oleh nilai bawaan kolom `users.song_limit`.
 
@@ -131,7 +135,7 @@ Guest tidak dapat memiliki lagu pribadi. Admin dibuat lewat seeder (akun admin p
 
 ### 5.1 Autentikasi
 
-- **Registrasi terbuka**: `username` (unik), `email` (unik), password (dengan konfirmasi). Tanpa verifikasi email. Role awal `user`, kuota awal `song_limit` = 5.
+- **Registrasi terbuka**: `username` (unik, `alpha_dash`, maks 120 karakter), `email` (unik), password (dengan konfirmasi). Tanpa verifikasi email. Role awal `user`, kuota awal `song_limit` = 5.
 - **Login** dengan email dan password, berbasis session; **logout**.
 - Fitur bawaan Breeze lainnya (profil, ganti password) dipakai apa adanya.
 
@@ -140,8 +144,8 @@ Guest tidak dapat memiliki lagu pribadi. Admin dibuat lewat seeder (akun admin p
 - Menampilkan lagu dengan `visibility = public`.
 - Pencarian kata kunci pada **judul** dan **nama artis**.
 - Filter **artis** dan tiga filter kategori terpisah menurut tipe: **mood**, **lokasi**, dan **genre**. Semua filter dapat dikombinasikan.
-- Urutan terbaru lebih dulu, dengan pagination (6 lagu per halaman pada katalog & My Songs; 7 baris per halaman pada tabel admin).
-- Kartu lagu menampilkan judul, artis (atau `"-"` bila kosong), nada dasar, BPM, time signature, pemilik, dan penanda adanya backing track.
+- Urutan terbaru lebih dulu, dengan pagination (6 lagu per halaman pada katalog & My Songs; 7 baris per halaman pada Admin Kelola Lagu & Kelola User; 10 baris per halaman pada Admin Kelola Artis & Kelola Kategori).
+- Kartu lagu menampilkan judul, artis (atau `"Artis Tidak Diketahui"` bila kosong), nada dasar, BPM, time signature, dan chip kategori.
 - Klik kartu membuka Player.
 
 ### 5.3 Manajemen Lagu
@@ -151,7 +155,7 @@ Guest tidak dapat memiliki lagu pribadi. Admin dibuat lewat seeder (akun admin p
 | Field | Aturan |
 |---|---|
 | Judul | Wajib |
-| Artis | Opsional (`nullable`); teks nama artis yang otomatis dipetakan ke tabel master `artists` (`firstOrCreate`), ditampilkan sebagai `"-"` bila kosong |
+| Artis | Opsional (`nullable`, maks 120 karakter); teks nama artis yang otomatis dipetakan ke tabel master `artists` (`firstOrCreate`), ditampilkan sebagai `"Artis Tidak Diketahui"` di kartu lagu bila kosong |
 | Kategori | Opsional, boleh lebih dari satu dari tipe apa pun (mood, lokasi, genre), dipilih dari tabel master kategori |
 | Nada dasar (`default_key`) | Opsional, teks pendek (mis. `C`, `Am`, `F#m`) |
 | BPM | Wajib, bilangan bulat 40–240 (bawaan form: 80) |
@@ -226,14 +230,14 @@ Mengubah satu koordinat **tidak pernah** mengubah koordinat lainnya, dan tidak a
 
 Daftar dilengkapi **kolom pencarian**: teks yang diketik dicocokkan dengan penulisan nama chord (cocok pada bagian mana pun dari nama, tidak peka huruf besar/kecil), dan daftar langsung menyempit ke chord yang cocok. Contoh: mengetik `m7` menampilkan `Am7`, `Dm7`, `F#m7`, dan seterusnya; mengetik `f#` menampilkan `F#`, `F#m`, `F#m7`.
 
-**Perubahan lirik**: jika isi baris diubah sehingga sebuah `position` melebihi panjang baru, placement itu otomatis di-**lepas** dari posisi hurufnya (kembali ke "belum ditempatkan" di Editor Simple).
+**Perubahan lirik**: jika isi baris diubah sehingga sebuah `position` melebihi panjang baru, placement yang sudah memiliki `start_beat` otomatis di-**lepas** dari posisi hurufnya (`position = null`), sedangkan placement yang tidak memiliki `start_beat` dihapus agar tidak menjadi record yatim.
 
 ### 5.5 Backing Track & Offset
 
 - Satu lagu boleh punya **satu** file backing track (`songs.backing_track_path`). Format: **MP3**. Ukuran maksimum 15 MB (`chordcue.backing_track_max_mb`).
 - File disimpan lewat Laravel Filesystem dengan nama acak; menghapus backing track atau lagu juga menghapus filenya.
-- **Offset** (`songs.backing_track_offset`, detik, boleh desimal `>= 0`) adalah waktu dari awal file hingga **beat pertama lagu**. Offset menentukan kapan metronom (count-in) dan backing track mulai berbunyi agar keduanya bertemu tepat di Beat 1 lagu. Offset terisi jika dan hanya jika backing track ada.
-- **Penyelarasan offset**: `computeAnchors()` memakai `leadTime = max(offset, durasiCountIn)` sehingga baik offset `>= 1 birama` maupun offset `< 1 birama` (termasuk `0` detik) tetap tersinkronisasi tepat pada ketukan pertama lagu.
+- **Offset** (`songs.backing_track_offset`, detik, desimal `0` s/d `999.999`, presisi 3 desimal) adalah waktu dari awal file hingga **beat pertama lagu**. Offset menentukan kapan metronom (count-in) dan backing track mulai berbunyi agar keduanya bertemu tepat di Beat 1 lagu.
+- **Penyelarasan offset**: `hitungAnchorWaktu()` memakai `waktuLead = max(nilaiOffset, durasiCountInDetik)` sehingga baik offset `>= 1 birama` maupun offset `< 1 birama` (termasuk `0` detik) tetap tersinkronisasi tepat pada ketukan pertama lagu.
 
 ### 5.6 Player Latihan
 
@@ -247,6 +251,7 @@ Daftar dilengkapi **kolom pencarian**: teks yang diketik dicocokkan dengan penul
 | **Mute backing track** | Mematikan/menyalakan backing track. Nonaktif jika lagu tidak punya backing track atau tempo sesi ≠ BPM lagu |
 | **Tempo sesi** | Input BPM 40–240 untuk sesi ini saja. Bawaan = BPM lagu. Tidak disimpan ke lagu |
 | **Transpose** | Geser nada −11 sampai +11 semitone untuk sesi ini saja (lihat §5.7) |
+| **Gulir Otomatis (*Auto-Scroll*)** | Menggulir lembar lirik secara monotonik mengikuti jam `MesinAudio` (`PengendaliGulirOtomatis`), preferensi tersimpan di `localStorage`, terkunci saat Play, dan berhenti otomatis saat pengguna menggulir manual |
 
 - Mute bisa diubah kapan saja, termasuk saat lagu berjalan. Mute hanya menurunkan volume ke 0; penjadwalan audio tetap berjalan.
 - **Tempo sesi dan transpose hanya bisa diubah saat lagu berhenti.** Keduanya kembali ke bawaan saat halaman dimuat ulang.
@@ -254,7 +259,7 @@ Daftar dilengkapi **kolom pencarian**: teks yang diketik dicocokkan dengan penul
 
 **Chord sheet pada Player**
 
-Seluruh placement yang memiliki `position` dirender secara visual di atas lirik agar pengguna tetap dapat membaca referensi chord; namun **hanya placement berstatus lengkap** (`position` dan `start_beat` terisi) yang dijadwalkan oleh `AudioEngine`, diucapkan lewat TTS, dan mengalami perubahan keadaan visual berikut:
+Seluruh placement yang memiliki `position` dirender secara visual di atas lirik agar pengguna tetap dapat membaca referensi chord; namun **hanya placement berstatus lengkap** (`position` dan `start_beat` terisi) yang dijadwalkan oleh `MesinAudio`, diucapkan lewat TTS, dan mengalami perubahan keadaan visual berikut:
 
 | Keadaan | Kapan |
 |---|---|
@@ -266,9 +271,9 @@ Saat lagu selesai atau Stop ditekan, semua chord kembali ke keadaan Normal.
 
 **Kesiapan audio**
 
-- Audio sebuah chord dianggap **siap** jika `chords.file_path` terisi. Kesiapan dihitung server setiap kali data Player diminta.
+- Audio sebuah chord dianggap **siap** jika `chords.file_path` terisi dan file fisiknya ada pada disk `tts.disk` (`$chord->audio_url !== null`). Kesiapan dihitung server setiap kali data Player diminta.
 - Bila ada audio yang belum siap di server (`audio_ready = false`), Player menampilkan progres dan memeriksa ulang setiap 3 detik, maksimal 60 detik.
-- **Kebijakan degradasi anggun (*graceful degradation*):** Kegagalan pada audio chord TTS (baik karena *timeout* polling 60 detik maupun gagal unduh/dekode di peramban) **tidak menonaktifkan tombol Play**, melainkan hanya menonaktifkan fitur suara aba-aba chord. Demikian pula, kegagalan mengunduh atau mendekode berkas *backing track* hanya menonaktifkan fitur musik pengiring tanpa memblokir tombol Play. Dalam kondisi tersebut, **metronom, sorotan visual chord, dan gulir otomatis (*auto-scroll*) tetap dapat digunakan**. Admin tetap dapat men-generate ulang audio chord dari menu Kelola Chord.
+- **Kebijakan degradasi anggun (*graceful degradation*):** Kegagalan pada audio chord TTS (baik karena *timeout* polling 60 detik maupun gagal unduh/dekode di peramban) **tidak menonaktifkan tombol Play**, melainkan hanya menonaktifkan fitur suara aba-aba chord. Demikian pula, kegagalan mengunduh atau mendekode berkas *backing track* hanya menonaktifkan fitur musik pengiring tanpa memblokir tombol Play. Dalam kondisi tersebut, **metronom, sorotan visual chord, dan gulir otomatis (*auto-scroll*) tetap dapat digunakan**. Admin dapat membuat ulang audio chord melalui pembaruan data chord atau perintah Artisan `php artisan chords:generate-audio --force`.
 
 Mekanisme waktu (count-in, offset, penjadwalan) dijelaskan di §7.4.
 
@@ -281,10 +286,10 @@ Mekanisme waktu (count-in, offset, penjadwalan) dijelaskan di §7.4.
 
 ### 5.8 Audio Chord (TTS)
 
-- Satu voice tetap untuk seluruh sistem (`chordcue.tts_voice`). Teks yang diucapkan adalah `chords.pronunciation`.
-- Audio dibuat oleh job antrian saat: admin menambah chord; admin mengubah nama/pengucapan chord; chord baru dibuat otomatis oleh transpose; atau admin menekan "generate ulang".
+- Satu voice tetap untuk seluruh sistem (`tts.voice`). Teks yang diucapkan adalah `chords.pronunciation` (dengan lapisan opsional `tts_respelling`).
+- Audio dibuat oleh job antrian (`GenerateChordAudio`) saat: admin menambah chord; admin mengubah nama/pengucapan chord; chord baru dibuat otomatis oleh transpose (atau chord yang `audio_url`-nya masih `null` saat timeline diminta); atau melalui perintah Artisan `php artisan chords:generate-audio`.
 - Hasilnya berupa file MP3 yang disimpan lewat Laravel Filesystem. **`chords.file_path` diisi hanya setelah file berhasil dibuat**; `NULL` berarti audio belum tersedia. Tidak ada kolom status.
-- Job dicoba hingga 3 kali. Jika tetap gagal, `file_path` tetap kosong dan kegagalan tercatat di tabel `failed_jobs`. Daftar Kelola Chord menandai chord yang belum punya audio dan menyediakan tombol "generate ulang".
+- Job dicoba hingga 3 kali. Jika tetap gagal, `file_path` tetap kosong dan kegagalan tercatat di tabel `failed_jobs` (dapat diulang via `php artisan queue:retry all` atau `php artisan chords:generate-audio`).
 
 ### 5.9 Panel Admin
 
@@ -292,14 +297,14 @@ Mekanisme waktu (count-in, offset, penjadwalan) dijelaskan di §7.4.
 |---|---|
 | **Kelola Lagu** | Lihat semua lagu (termasuk privat); ubah visibilitas; edit isi lagu (lirik, chord) lewat editor yang sama; hapus lagu |
 | **Kelola User** | Lihat daftar user (username, email, role, kuota, jumlah lagu); ubah role; atur kuota per user; hapus user (seluruh lagunya ikut terhapus). Admin tidak dapat menghapus atau menurunkan role akunnya sendiri |
-| **Kelola Chord** | Tambah chord (nama unik + pengucapan wajib); ubah nama/pengucapan (audio dibuat ulang); generate ulang audio; kelola diagram (§5.10); hapus chord. Chord yang masih dipakai placement tidak dapat dihapus |
+| **Kelola Chord** | Melalui modal pada `/chords`: tambah chord (nama unik + pengucapan huruf/angka/spasi wajib); ubah nama/pengucapan (audio dibuat ulang); unggah/ganti diagram (§5.10); hapus chord. Chord yang masih dipakai placement tidak dapat dihapus |
 | **Kelola Artis** | Tambah, ubah, hapus artis. Nama artis unik. Artis yang masih dipakai lagu tidak dapat dihapus |
 | **Kelola Kategori** | Tambah, ubah, hapus kategori (nama unik + tipe: mood, lokasi, atau genre). Menghapus kategori melepasnya dari lagu-lagu terkait |
 
 ### 5.10 Diagram Chord
 
-- Tiap chord boleh memiliki **nol atau lebih gambar diagram** (tabel `chord_diagrams`), mis. beberapa variasi posisi jari.
-- Admin menambah dan menghapus gambar diagram dari menu Kelola Chord. Hanya format PNG dan JPG/JPEG (WEBP tidak diterima); MIME type dan ukuran (maks `chordcue.chord_diagram_max_mb`) divalidasi di server; nama file diacak; disimpan lewat Laravel Filesystem.
+- Skema tabel `chord_diagrams` mendukung relasi satu-ke-banyak; pada antarmuka modal `/chords` saat ini admin mengunggah/mengganti **satu gambar diagram** per chord (menggantikan diagram lama dalam transaksi aman).
+- Hanya format PNG dan JPG/JPEG (SVG/WEBP tidak diterima); MIME type dan ukuran (maks `chordcue.chord_diagram_max_mb`) divalidasi di server; nama file diacak; disimpan lewat Laravel Filesystem.
 - Menghapus chord menghapus seluruh diagramnya beserta file gambarnya.
 - Chord yang dibuat otomatis oleh transpose belum punya diagram sampai admin menambahkannya.
 - Diagram ditampilkan **hanya** di halaman Pustaka Chord (§5.11). Editor dan Player tidak menampilkan diagram.
@@ -392,7 +397,7 @@ erDiagram
     chord_diagrams {
         bigint id PK
         bigint chord_id FK
-        string file_path "gambar diagram"
+        string file_path "gambar diagram, nullable"
     }
     chord_placements {
         bigint id PK
@@ -456,7 +461,7 @@ Tabel standar Laravel/Breeze (`sessions`, `password_reset_tokens`, `jobs`, `fail
 |---|---|
 | `id` | Kunci utama, auto increment |
 | `chord_id` | Chord pemilik diagram |
-| `file_path` | Path gambar diagram, wajib terisi |
+| `file_path` | Path gambar diagram (`nullable`) |
 
 **`chord_placements`**
 
@@ -571,9 +576,9 @@ T_persiapan = max(countIn, D1 + Mcue)
 delta       = max(0, T_persiapan − leadTime_dasar)
 ```
 
-dengan `D1` adalah durasi ucapan efektif TTS chord pertama dan `Mcue` adalah `chordcue.cue_margin_ms`. Jika `delta > 0`, seluruh anchor awal (`leadTime`, `mulaiLagu`, `mulaiCountIn`, `offsetStartTime`, dan `backingStartAudioTime`) digeser seragam sebesar `delta`, sehingga relasi waktu `(mulaiLagu − backingStartAudioTime)` tetap sama persis dengan mekanisme offset dasar.
+dengan `D1` adalah durasi ucapan efektif TTS chord pertama dan `Mcue` adalah `chordcue.cue_margin_ms`. Jika `delta > 0`, seluruh anchor awal (`waktuLead`, `mulaiLagu`, `mulaiCountIn`, `waktuMulaiOffset`, dan `waktuAudioMulaiBacking`) digeser seragam sebesar `delta` oleh `sesuaikanAnchorPersiapanAwal()`, sehingga relasi waktu `(mulaiLagu − waktuAudioMulaiBacking)` tetap sama persis dengan mekanisme offset dasar.
 
-Validasi offset ≥ 1 birama (pada BPM lagu) menjamin `offset − countIn ≥ 0`.
+Penyelarasan otomatis `waktuLead = max(nilaiOffset, durasiCountInDetik)` menjamin baik offset `>= 1 birama` maupun offset `< 1 birama` (termasuk `0` detik) tetap bertemu tepat pada Beat 1.
 
 **Contoh** (4/4, 90 BPM → 1 birama = 2,667 detik, offset 5 detik):
 
@@ -589,13 +594,13 @@ Tanpa backing track: count-in mulai di 0 detik, beat 1 lagu di 2,667 detik (atau
 
 | Sumber | Jadwal |
 |---|---|
-| Metronom | Klik pada `mulaiLagu + n × spb` untuk `n` dari `−B` sampai beat terakhir lagu. Beat pertama tiap bar diberi aksen |
-| Suara chord | Untuk tiap placement lengkap berurutan dengan `start_beat = b`: `waktuBeat = mulaiLagu + (b − 1) × spb`, `idealStart = waktuBeat − D_speech − Mcue`, dan `startTime = max(idealStart, minStartTime)` dengan `minStartTime = t0` (chord pertama) atau `max(t0, waktuBeatSebelumnya)` (chord berikutnya). Jika audio TTS chord gagal dimuat/kosong, suara chord dilewati tanpa menggeser target beat chord lain. Durasi klip tidak mengikuti tempo sesi |
-| Backing track | Dimulai pada `backingStartAudioTime` |
+| Metronom | Klik pada `mulaiLagu + (nomorBeat − 1) × detikPerBeat` untuk `nomorBeat` dari `−B + 1` sampai `beatAkhir` lagu. Beat pertama tiap bar diberi aksen |
+| Suara chord | Untuk tiap placement lengkap berurutan dengan `start_beat = b`: `waktuBeat = mulaiLagu + (b − 1) × detikPerBeat`, `waktuMulaiIdeal = waktuBeat − D_speech − Mcue`, dan `waktuMulai = max(waktuMulaiIdeal, batasMulaiMinimal)` dengan `batasMulaiMinimal = waktuDasar` (chord pertama) atau `max(waktuDasar, waktuBeatSebelumnya)` (chord berikutnya). Jika audio TTS chord gagal dimuat/kosong, suara chord dilewati tanpa menggeser target beat chord lain. Durasi klip tidak mengikuti tempo sesi |
+| Backing track | Dimulai pada `waktuAudioMulaiBacking` |
 
-**Akhir lagu**: beat terakhir lagu adalah akhir bar yang memuat `start_beat` tertinggi dari placement lengkap, yaitu `ceil(startBeatTertinggi / B) × B`. Pada waktu itu semua sumber dihentikan dan tampilan direset.
+**Akhir lagu**: jika ada placement lengkap, beat terakhir adalah akhir bar yang memuat `start_beat` tertinggi (`ceil(startBeatTertinggi / B) × B`); jika tanpa placement lengkap tetapi ada backing track, mengikuti akhir bar durasi backing track; jika tanpa keduanya, berjalan dalam mode metronom kontinyu hingga pengguna menekan Stop.
 
-**Mute**: tiap sumber melewati `GainNode` sendiri (`metronomeGain`, `chordVoiceGain`, `backingTrackGain`); mute mengatur gain menjadi 0 tanpa menghentikan penjadwalan.
+**Mute**: tiap sumber melewati `GainNode` sendiri (`gainMetronom`, `gainSuaraChord`, `gainBackingTrack`) di bawah `gainUtama`; mute mengatur gain menjadi 0 tanpa menghentikan penjadwalan.
 
 **Highlight**: chord aktif dan status "sudah dimainkan" dihitung dari jadwal yang sama dengan jadwal bunyi (membandingkan `AudioContext.currentTime` dengan `waktuBeat`), bukan dari timer terpisah.
 
@@ -610,7 +615,7 @@ Masukan: nama chord dan jumlah semitone `n` (−11 sampai +11).
 5. Nama yang **tidak dapat diurai** dibiarkan apa adanya.
 6. Cari hasilnya di tabel `chords` berdasarkan `name`. Jika tidak ada, buat chord baru (`pronunciation` dari §7.6, `file_path` kosong) dan antrikan job TTS.
 
-Parser pada langkah 1 juga dipakai untuk filter chord dasar pada halaman Pustaka Chord (§5.11).
+Parser pada langkah 1 juga diekspos sebagai `ChordTransposer::extractRoot()` untuk kebutuhan ekstraksi nada akar.
 
 Proses ini hanya membaca data lagu; tidak ada `UPDATE` pada `chord_placements` maupun data lagu lainnya.
 
@@ -631,7 +636,7 @@ return [
     'symbols'                 => [
         'major' => 'mayor', 'maj' => 'mayor', 'M' => 'mayor', 'Δ' => 'mayor',
         'minor' => 'minor', 'min' => 'minor', 'm' => 'minor', '-' => 'minor',
-        'dim'   => 'dim',   'half-dim' => 'half dim', 'ø' => 'half dim',
+        'dim'   => 'dim',   'o' => 'dim', '°' => 'dim', 'half-dim' => 'half dim', 'ø' => 'half dim',
         'aug'   => 'aug',   '+' => 'aug', 'alt' => 'alt',
         'sus'   => 'sus',   'add' => 'add', 'dom' => 'dom', 'omit' => 'omit', 'no' => 'no',
     ],
@@ -713,10 +718,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["Pemilik memilih file dan mengisi offset dalam detik"] --> B{"Format MP3, WAV, atau OGG dan ukuran sesuai batas?"}
+    A["Pemilik memilih file dan mengisi offset dalam detik"] --> B{"Format MP3 dan ukuran sesuai batas?"}
     B -- "Tidak" --> X["Tolak dengan pesan kesalahan"]
-    B -- "Ya" --> C{"Offset minimal 1 birama?"}
-    C -- "Tidak" --> Y["Tolak dan tampilkan offset minimum"]
+    B -- "Ya" --> C{"Offset valid (0 s/d 999.999 dtk, maks 3 desimal)?"}
+    C -- "Tidak" --> Y["Tolak dengan pesan validasi offset"]
     C -- "Ya" --> D["Simpan file dan offset pada lagu"]
 ```
 
@@ -724,25 +729,25 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["Buka Player"] --> B["Muat timeline lagu dan hitung kesiapan audio dari file_path chord"]
+    A["Buka Player"] --> B["Muat timeline lagu dan hitung kesiapan audio dari disk & file_path chord"]
     B --> C{"Semua audio chord yang dipakai siap?"}
     C -- "Belum" --> D{"Batas tunggu 60 detik terlewati?"}
     D -- "Belum" --> B
-    D -- "Sudah" --> D2["Tampilkan pesan audio belum tersedia, Play tetap nonaktif"]
-    C -- "Ya" --> E["Preload audio chord dan backing track"]
+    D -- "Sudah" --> E["Preload aset tersedia (degradasi anggun: jalur audio gagal dinonaktifkan tanpa memblokir Play)"]
+    C -- "Ya" --> E
     E --> F["Play aktif"]
     F --> G["Opsional saat berhenti: atur tempo sesi atau transpose"]
     G --> H["User klik Play"]
     F --> H
-    H --> I{"Ada backing track dan tempo sesi sama dengan BPM lagu?"}
-    I -- "Ya" --> J["Backing track mulai di t0, count-in mulai saat sisa offset 1 birama, beat 1 lagu di t0 + offset"]
-    I -- "Tidak" --> K["Backing track di-mute, count-in langsung dari t0, beat 1 lagu setelah 1 birama"]
-    J --> L["Metronom, suara chord, dan highlight berjalan sesuai jadwal"]
+    H --> I{"Ada backing track valid dan tempo sesi sama dengan BPM lagu?"}
+    I -- "Ya" --> J["Hitung anchor (waktuLead = max(offset, countIn) + delta persiapan awal); backing & count-in bertemu tepat di Beat 1"]
+    I -- "Tidak" --> K["Backing track di-mute, count-in + delta persiapan awal sebelum Beat 1"]
+    J --> L["Metronom, suara chord, sorotan, dan auto-scroll berjalan sesuai jadwal"]
     K --> L
     L --> M["Chord aktif disorot, chord yang sudah lewat berubah warna"]
     M --> N{"Lagu selesai atau user klik Stop?"}
     N -- "Belum" --> M
-    N -- "Ya" --> O["Hentikan semua audio dan reset warna chord"]
+    N -- "Ya" --> O["Hentikan semua audio dan reset tampilan"]
 ```
 
 ### 8.5 Transpose
@@ -784,16 +789,16 @@ flowchart TD
 | URL | Halaman | Akses |
 |---|---|---|
 | `/` | Katalog dan pencarian lagu publik | Guest, User, Admin |
-| `/songs/{song}` | Player | Lagu publik: semua; lagu privat: pemilik/admin |
-| `/chords` | Pustaka Chord (referensi chord & diagram; mode Admin menyertakan modal Kelola Chord) | Guest, User, Admin |
-| `/register`, `/login` | Registrasi dan login (Breeze) | Guest |
-| `/my/songs` | Lagu saya, sisa kuota, dan modal Buat Lagu Baru | User, Admin |
-| `/songs/{song}/edit`, `/songs/{song}/editor/simple` | Editor Simple (metadata, section, lirik, posisi chord pada huruf, backing track) | Pemilik, Admin |
-| `/songs/{song}/editor/beat` | Editor Beat (grid ketukan global) | Pemilik, Admin |
+| `/songs/{lagu}` | Player | Lagu publik: semua; lagu privat: pemilik/admin |
+| `/chords` | Pustaka Chord (referensi chord & diagram; mode Admin menyertakan modal Kelola Chord via `POST/PUT/DELETE /chords`) | Guest, User, Admin |
+| `/register`, `/login`, `/profile` | Registrasi, login, dan profil (Breeze) | Guest / Auth |
+| `/my/songs` | Lagu saya, sisa kuota, dan modal Buat Lagu Baru (`POST /songs`, `DELETE /songs/{lagu}`) | User, Admin |
+| `/songs/{lagu}/edit`, `/songs/{lagu}/editor/simple` | Editor Simple (metadata, section, lirik, posisi chord pada huruf, backing track) | Pemilik, Admin |
+| `/songs/{lagu}/editor/beat` | Editor Beat (grid ketukan global) | Pemilik, Admin |
 | `/admin/songs` | Kelola lagu | Admin |
-| `/admin/users` | Kelola user (cari, filter role, edit role & kuota via `PATCH /admin/users/{user}`, hapus) | Admin |
-| `/admin/artists` | Kelola artis | Admin |
-| `/admin/categories` | Kelola kategori | Admin |
+| `/admin/users` | Kelola user (cari, filter role, edit role & kuota via `PATCH /admin/users/{pengguna}`, hapus via `DELETE`) | Admin |
+| `/admin/artists` | Kelola artis (CRUD `POST/PUT/DELETE /admin/artists/{artis}`) | Admin |
+| `/admin/categories` | Kelola kategori (CRUD `POST/PUT/DELETE /admin/categories/{kategori}`) | Admin |
 
 Halaman editor merender data awal dari server (Blade), termasuk daftar chord (nama saja, tanpa diagram), dan memperbarui data lewat AJAX. Halaman admin berupa CRUD form Blade biasa.
 
@@ -803,20 +808,21 @@ Seluruhnya memakai session dan token CSRF.
 
 | Method | Endpoint | Fungsi | Akses |
 |---|---|---|---|
-| GET | `/songs/{song}/timeline?transpose=N` | Data Player (lihat §9.3); `transpose` −11..11, bawaan 0 | Sesuai visibilitas |
-| POST | `/songs/{song}/sections` | Tambah section | Pemilik, Admin |
+| GET | `/songs/{lagu}/timeline?transpose=N` | Data Player (lihat §9.3); `transpose` −11..11, bawaan 0 | Sesuai visibilitas |
+| PATCH | `/songs/{lagu}` | Simpan metadata lagu, kategori, dan unggah backing track MP3 opsional | Pemilik, Admin |
+| POST | `/songs/{lagu}/sections` | Tambah section | Pemilik, Admin |
 | PATCH | `/sections/{section}` | Ubah nama/urutan section | Pemilik, Admin |
 | DELETE | `/sections/{section}` | Hapus section | Pemilik, Admin |
 | POST | `/sections/{section}/lines` | Tambah baris lirik | Pemilik, Admin |
-| PATCH | `/lines/{line}` | Ubah isi/urutan baris | Pemilik, Admin |
-| DELETE | `/lines/{line}` | Hapus baris | Pemilik, Admin |
-| POST | `/lines/{line}/placements` | Buat placement: `chord_id` + `position` atau `start_beat`; opsional `force` | Pemilik, Admin |
-| PATCH | `/placements/{placement}` | Isi/pindah **satu** koordinat: `position` atau `start_beat`; opsional `force` | Pemilik, Admin |
-| POST | `/placements/{placement}/release` | Lepas koordinat: `coordinate` = `position` atau `start_beat` | Pemilik, Admin |
-| DELETE | `/placements/{placement}` | Hapus placement | Pemilik, Admin |
-| POST | `/songs/{song}/backing-track` | Upload file (multipart) dan `offset` | Pemilik, Admin |
-| PATCH | `/songs/{song}/backing-track/offset` | Ubah `offset` | Pemilik, Admin |
-| DELETE | `/songs/{song}/backing-track` | Hapus backing track dan offset | Pemilik, Admin |
+| PATCH | `/lines/{baris}` | Ubah isi/urutan baris | Pemilik, Admin |
+| DELETE | `/lines/{baris}` | Hapus baris | Pemilik, Admin |
+| POST | `/lines/{baris}/placements` | Buat placement: `chord_id` + `position` atau `start_beat`; opsional `force` | Pemilik, Admin |
+| PATCH | `/placements/{penempatan}` | Isi/pindah koordinat: `position` atau `start_beat`; opsional `force` | Pemilik, Admin |
+| POST | `/placements/{penempatan}/release` | Lepas koordinat: `coordinate` = `position` atau `start_beat` (hapus jika keduanya kosong) | Pemilik, Admin |
+| DELETE | `/placements/{penempatan}` | Hapus placement | Pemilik, Admin |
+| POST | `/songs/{lagu}/backing-track` | Upload file (multipart) dan `offset` | Pemilik, Admin |
+| PATCH | `/songs/{lagu}/backing-track/offset` | Ubah `offset` (`0` s/d `999.999`) | Pemilik, Admin |
+| DELETE | `/songs/{lagu}/backing-track` | Hapus backing track dan offset | Pemilik, Admin |
 
 **Kode respons**: `200/201` berhasil; `403` tidak berhak; `409` tabrakan koordinat (berisi id placement yang bertabrakan); `422` validasi gagal.
 
@@ -831,7 +837,8 @@ Seluruhnya memakai session dan token CSRF.
     "key": "Am",
     "bpm": 90,
     "time_signature": { "numerator": 4, "denominator": 4 },
-    "backing_track": { "url": "https://contoh.com/files/backing-tracks/abc123.mp3", "offset": 5.0 }
+    "backing_track": { "url": "https://contoh.com/files/backing-tracks/abc123.mp3", "offset": 5.0 },
+    "backing_track_offset": 5.0
   },
   "transpose": 0,
   "audio_ready": true,
@@ -863,7 +870,7 @@ Seluruhnya memakai session dan token CSRF.
 - `key` berasal dari `songs.default_key`.
 - `placements` memuat placement yang memiliki `position` (untuk dirender di chord sheet Player); penjadwalan audio dan perhitungan `audio_ready` / `pending_chords` hanya menghitung placement **lengkap** (`position` dan `start_beat` keduanya terisi).
 - `key` dan `chord.name` sudah dalam bentuk tertranspose sesuai parameter.
-- `chord.audio_url` bernilai `null` jika `chords.file_path` kosong. `audio_ready` bernilai `true` jika semua `chord.audio_url` pada placement lengkap terisi; `pending_chords` adalah jumlah chord unik yang audionya belum siap.
+- `chord.audio_url` bernilai `null` jika `chords.file_path` kosong atau berkas fisik tidak ditemukan pada disk `tts.disk`. `audio_ready` bernilai `true` jika semua `chord.audio_url` pada placement lengkap terisi; `pending_chords` adalah jumlah chord unik yang audionya belum siap.
 
 ---
 
@@ -873,14 +880,14 @@ Seluruhnya memakai session dan token CSRF.
 
 - Semua bunyi dijadwalkan lewat `AudioContext.currentTime` / `source.start()`. Dilarang memicu bunyi langsung dari `setTimeout` atau `setInterval`; timer hanya dipakai untuk mekanisme lookahead yang menjadwalkan bunyi ke depan.
 - Toleransi penyimpangan metronom: kurang dari 1 ms per beat pada sesi 5 menit.
-- Aset audio yang dibutuhkan (backing track bila ada) wajib ter-preload sebelum Play diaktifkan; audio TTS per-chord di-preload secara asinkron dan bersifat opsional sehingga kegagalan mengunduh/mendekode satu atau beberapa TTS chord tidak memblokir Play, metronom, maupun backing track.
+- Aset audio di-preload secara asinkron dengan kebijakan degradasi anggun: kegagalan mengunduh/mendekode audio TTS chord maupun *backing track* hanya menonaktifkan jalur terkait tanpa memblokir Play, metronom, sorotan chord, maupun gulir otomatis.
 - `AudioContext` dilanjutkan (`resume`) dari aksi klik Play, sesuai kebijakan autoplay browser.
 - Durasi count-in dihitung ulang pada setiap Play dari `time_signature_numerator` dan tempo sesi saat itu.
 
 ### 10.2 File
 
 - Backing track: **MP3**; validasi MIME type dan ekstensi di server; maksimum `chordcue.backing_track_max_mb` (bawaan 15 MB); nama file diacak.
-- Audio chord: MP3 hasil `edge-tts` (atau implementasi `ChordAudioGenerator` lain).
+- Audio chord: MP3 hasil `afaya/edge-tts` (`TTS_DRIVER=php`, bawaan) atau fallback CLI Python (`TTS_DRIVER=python`) di `GenerateChordAudio`.
 - Diagram chord: gambar PNG atau JPG/JPEG (SVG tidak diterima); maksimum `chordcue.chord_diagram_max_mb` (bawaan 2 MB); nama file diacak.
 - Semua file disimpan lewat Laravel Filesystem pada penyimpanan yang persisten; kode tidak mengasumsikan path atau URL lokal tertentu. Penghapusan file ditangani aplikasi (lihat §6.2).
 - Jika file dilayani dari domain yang berbeda dari aplikasi (mis. object storage atau CDN), domain tersebut harus mengirim header CORS agar mesin audio dapat memuat file lewat `fetch`.
@@ -911,7 +918,7 @@ Seluruhnya memakai session dan token CSRF.
 | **Belum ditempatkan** | Placement yang salah satu koordinatnya masih kosong; muncul pada daftar di editor yang koordinatnya kosong |
 | **Lepas** | Mengosongkan satu koordinat placement tanpa menghapus placement |
 | **Bar kosong** | Bar tambahan di akhir tiap baris pada Editor Beat sebagai area menaruh chord berikutnya; hanya jeda tampilan, tidak mempengaruhi beat global |
-| **Offset** | Detik (`>= 0`) dari awal file backing track sampai beat pertama lagu; diselaraskan otomatis dengan count-in melalui `computeAnchors()` |
+| **Offset** | Detik (`0` s/d `999.999`) dari awal file backing track sampai beat pertama lagu; diselaraskan otomatis dengan count-in melalui `hitungAnchorWaktu()` |
 | **Count-in** | Hitungan metronom selama 1 birama tepat sebelum beat pertama lagu |
 | **Tempo sesi** | BPM sementara untuk satu sesi di Player; tidak disimpan |
 | **Transpose sesi** | Pergeseran nada sementara untuk satu sesi di Player; tidak mengubah data lagu |

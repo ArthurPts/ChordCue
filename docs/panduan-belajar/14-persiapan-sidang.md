@@ -75,7 +75,7 @@ Modul ini dirancang khusus untuk mempersiapkanmu menghadapi sesi tanya-jawab dan
 2. **File yang dibuka:** `app/Http/Controllers/SongTimelineController.php`, `resources/js/alpine/player.js`, `resources/views/songs/player.blade.php`, `tests/Feature/TimelineTest.php`.
 3. **Lokasi function:** `SongTimelineController::show()` (L45–50) dan `playerChordSheet::aturTranspose()` (`player.js` L623–631).
 4. **Konsep:** Sinkronisasi validasi client-side (UI/clamping) dan server-side (Laravel Validation).
-5. **Petunjuk:** Di server ubah `between:-11,11` menjadi `between:-6,6` dan perbarui pesan error-nya. Di JS ubah `Math.min(11, Math.max(-11, ...))` menjadi `6` dan `-6`. Di Blade (`player.blade.php` L248 & L262) ubah kondisi tombol disable `:disabled="sedangMemutar || transposeSaatIni <= -11"` / `>= 11` menjadi `-6` / `6`.
+5. **Petunjuk:** Di server ubah `between:-11,11` menjadi `between:-6,6` dan perbarui pesan error-nya. Di JS ubah `Math.min(11, Math.max(-11, ...))` menjadi `6` dan `-6`. Di Blade (`player.blade.php` L247 & L261) ubah kondisi tombol disable `:disabled="sedangMemutar || transposeSaatIni <= -11"` / `>= 11` menjadi `-6` / `6`.
 6. **Solusi:** Ubah batas `11` → `6` di ketiga tempat tersebut serta sesuaikan assertion `tests/Feature/TimelineTest.php`.
 7. **Langkah:** Edit validasi backend → edit clamping `player.js` & kondisi tombol di `player.blade.php` → jalankan `npm.cmd run build` → uji nilai `+7` mengembalikan status `422`.
 8. **Cara menguji:** `php artisan test tests/Feature/TimelineTest.php` dan coba tekan tombol `+1` di Chrome hingga berhenti di `+6 semitone`.

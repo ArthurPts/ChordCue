@@ -29,14 +29,14 @@
 ## 3. Vite Production Build
 
 - **Perintah:** `npm.cmd run build`
-- **Hasil:** Vite v7.3.7 berhasil mengompilasi aset produksi (`public/build/manifest.json`, `public/build/assets/app-DUIVNm-7.css`, `public/build/assets/app-BSLrK9rB.js`)
+- **Hasil:** Vite v7.3.7 berhasil mengompilasi aset produksi (`public/build/manifest.json`, `public/build/assets/app-FDUvBfjN.css`, `public/build/assets/app-DWmlY_Ew.js`)
 - **Status:** **PASS**
 
 ---
 
 ## 4. Uji Integrasi Live Lokal (MySQL + `php artisan serve:all` + `edge-tts` + Chrome DevTools)
 
-Dilakukan pada `http://127.0.0.1:8000` dengan `QUEUE_CONNECTION=database` (catatan uji 30 Nov 2026; bundle build terbaru di `public/build/manifest.json` adalah `app-BSLrK9rB.js`):
+Dilakukan pada `http://127.0.0.1:8000` dengan `QUEUE_CONNECTION=database` (catatan uji 30 Nov 2026; bundle build terbaru di `public/build/manifest.json` adalah `app-DWmlY_Ew.js`):
 
 1. **Player `/songs/1` (*Sempurna*, 80 BPM, Key C):**
    - `GET /songs/1`, aset Vite JS/CSS, `GET /songs/1/timeline?transpose=0`, dan 20 file MP3 chord (`/storage/chords/audio/*.mp3`) semuanya `200 OK`.

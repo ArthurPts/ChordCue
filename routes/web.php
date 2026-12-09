@@ -91,6 +91,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/my/songs', function (Request $request) {
         $punyaLagu = Song::where('user_id', auth()->id())->exists();
         $visibilitasAktif = $request->input('visibility', 'public');
+        if (!in_array($visibilitasAktif, ['public', 'private'], true)) {
+            $visibilitasAktif = 'public';
+        }
 
         $queryLagu = Song::with(['artist', 'categories'])
             ->where('user_id', auth()->id());

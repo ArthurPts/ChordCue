@@ -20,7 +20,7 @@ class SongAudioController extends Controller
      *
      * Fungsi ini digunakan pada:
      * - Route: POST /songs/{lagu}/backing-track (songs.backing-track.store)
-     * - resources/views/songs/editor-simple.blade.php
+     * - Endpoint API unggah backing track terpisah (teruji di SimpleEditorTest)
      */
     public function store(Request $request, Song $lagu): JsonResponse
     {
@@ -41,6 +41,7 @@ class SongAudioController extends Controller
                 'nullable',
                 'numeric',
                 'min:0',
+                'max:999.999',
                 // 'between:-10.000,10.000', // Batas lama ±10s dinonaktifkan
                 'regex:/^\d+(\.\d{1,3})?$/',
             ],
@@ -51,6 +52,7 @@ class SongAudioController extends Controller
             'backing_track.max'      => 'Ukuran backing track maksimal ' . $maksUkuranMb . ' MB.',
             'offset.numeric'         => 'Nilai offset harus berupa bilangan angka.',
             'offset.min'             => 'Nilai offset minimal 0 detik.',
+            'offset.max'             => 'Nilai offset maksimal 999.999 detik.',
             'offset.regex'           => 'Format presisi offset maksimal 3 angka di belakang koma.',
         ]);
 
@@ -84,7 +86,7 @@ class SongAudioController extends Controller
      *
      * Fungsi ini digunakan pada:
      * - Route: DELETE /songs/{lagu}/backing-track (songs.backing-track.destroy)
-     * - resources/views/songs/editor-simple.blade.php
+     * - resources/views/songs/partials/editor-top-panel.blade.php & resources/js/alpine/editor-shared.js
      */
     public function destroy(Song $lagu): JsonResponse
     {
@@ -127,6 +129,7 @@ class SongAudioController extends Controller
                 'required',
                 'numeric',
                 'min:0',
+                'max:999.999',
                 // 'between:-10.000,10.000', // Batas lama ±10s dinonaktifkan
                 'regex:/^\d+(\.\d{1,3})?$/',
             ],
@@ -134,6 +137,7 @@ class SongAudioController extends Controller
             'offset.required' => 'Nilai offset backing track wajib diisi.',
             'offset.numeric'  => 'Nilai offset harus berupa bilangan angka.',
             'offset.min'      => 'Nilai offset minimal 0 detik (offset negatif tidak diperbolehkan).',
+            'offset.max'      => 'Nilai offset maksimal 999.999 detik.',
             // 'offset.between'  => 'Nilai offset harus berada dalam rentang -10.000 hingga +10.000 detik.',
             'offset.regex'    => 'Format presisi offset maksimal 3 angka di belakang koma (milidetik).',
         ]);

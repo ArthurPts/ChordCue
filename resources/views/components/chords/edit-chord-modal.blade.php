@@ -70,6 +70,7 @@
                         id="edit_chord_name"
                         type="text"
                         name="name"
+                        maxlength="120"
                         required
                         :value="chordTerpilih ? chordTerpilih.name : ''"
                         placeholder="nama chord"
@@ -89,6 +90,7 @@
                         id="edit_chord_pronunciation"
                         type="text"
                         name="pronunciation"
+                        maxlength="120"
                         required
                         pattern="[A-Za-z0-9 ]+"
                         title="Hanya huruf, angka, dan spasi (tanpa simbol)"
@@ -159,7 +161,7 @@
                         </button>
                         <button
                             type="submit"
-                            class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-[#080C14] text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-sm"
+                            class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-sm"
                         >
                             Simpan Perubahan
                         </button>

@@ -134,7 +134,7 @@ Karena `audio-engine.js` dan `auto-scroll.js` adalah JavaScript murni (*Vanilla 
 ### Latihan
 1. Buka `bootstrap/app.php` baris 8–21. Temukan di baris mana alias middleware `'admin'` didaftarkan.
 2. Buka `resources/js/app.js` dan perhatikan file apa saja yang di-import saat build Vite.
-3. Buka `app/Http/Controllers/SongController.php` baris 171–183 (`editorBeat`). Perhatikan service apa yang di-inject langsung ke parameter method tersebut.
+3. Buka `app/Http/Controllers/SongController.php` baris 173–185 (`editorBeat`). Perhatikan service apa yang di-inject langsung ke parameter method tersebut.
 
 ### Kuis
 1. Mengapa Laravel 12 pada ChordCue tidak memakai file `app/Http/Kernel.php`?
@@ -143,7 +143,7 @@ Karena `audio-engine.js` dan `auto-scroll.js` adalah JavaScript murni (*Vanilla 
 #### Kunci Jawaban
 - **Latihan 1:** Baris 15–17 di `bootstrap/app.php` (`$middleware->alias(['admin' => EnsureUserIsAdmin::class])`).
 - **Latihan 2:** `./bootstrap`, `alpinejs`, `./alpine/player`, `./alpine/simple-editor`, `./alpine/beat-editor` (`player.js` lalu meng-import `audio-engine.js` & `auto-scroll.js`).
-- **Latihan 3:** `BeatGridBuilder $pembuatGridBeat` (method injection pada baris 171).
+- **Latihan 3:** `BeatGridBuilder $pembuatGridBeat` (method injection pada baris 172).
 - **Kuis 1:** Mulai Laravel 11+, pendaftaran route dan middleware dipindahkan secara terpusat ke `bootstrap/app.php`.
 - **Kuis 2:** Pengecekan apakah chord masih dipakai di `chord_placements` terlewati dan file MP3 audio serta gambar diagram chord di `storage/app/public/` tidak ikut terhapus.
 

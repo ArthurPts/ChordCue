@@ -250,7 +250,7 @@
                 >
                     <div class="flex items-start justify-between gap-12">
                         <div>
-                            <h2 id="edit-user-modal-title" class="text-section font-medium text-ink leading-heading">
+                            <h2 id="edit-user-modal-title" class="text-heading font-medium text-ink leading-heading">
                                 Edit Role &amp; Kuota Pengguna
                             </h2>
                             <p class="text-caption text-ink-secondary mt-4">

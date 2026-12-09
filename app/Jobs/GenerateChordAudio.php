@@ -231,7 +231,7 @@ class GenerateChordAudio implements ShouldQueue, ShouldBeUnique
 
     /**
      * Menyesuaikan teks pelafalan untuk edge-tts menggunakan lapisan opsional
-     * tts_respelling di config/pronunciation.php (nonaktif secara bawaan).
+     * tts_respelling di config/pronunciation.php (aktif secara bawaan).
      *
      * Fungsi ini digunakan pada:
      * - GenerateChordAudio::handle

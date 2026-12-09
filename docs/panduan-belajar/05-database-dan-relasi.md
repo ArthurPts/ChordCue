@@ -268,7 +268,7 @@ chord_diagrams:   id=2, chord_id=2, file_path="diagrams/No_Image_Available.jpg"
 
 ### Latihan
 1. **Dasar:** Buka `app/Models/User.php` baris 60–67 dan jelaskan alur `deleteWithSongs()`.
-2. **Menengah:** Buka `app/Models/ChordDiagram.php` baris 40–51 dan temukan mengapa file `diagrams/No_Image_Available.jpg` tidak pernah ikut dihapus saat diagram dihapus.
+2. **Menengah:** Buka `app/Models/ChordDiagram.php` baris 39–50 dan temukan mengapa file `diagrams/No_Image_Available.jpg` tidak pernah ikut dihapus saat diagram dihapus.
 3. **Lanjut:** Telusuri dari `Song` → `sections` → `lines` → `placements` → `chord` menggunakan relasi Eloquent yang ada.
 
 ### Kuis

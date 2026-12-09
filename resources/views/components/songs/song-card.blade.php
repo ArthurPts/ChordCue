@@ -54,7 +54,7 @@
         <!-- Metric Row: BPM, Default Key & Time Signature -->
         <div class="mt-16 pt-12 border-t border-subtle/50 flex items-center justify-between gap-8 text-xs text-ink-secondary">
             <div class="flex items-center gap-6 shrink-0">
-                <x-icon name="metronome" class="w-4 h-4 text-ink-secondary shrink-0" />
+                <x-icon name="metronome" class="w-icon-control h-icon-control text-ink-secondary shrink-0" />
                 <span class="font-mono font-medium text-ink">{{ $nilaiBpm }} <span class="text-[11px] text-ink-tertiary">BPM</span></span>
             </div>
             <div class="font-mono min-w-0 truncate" title="Nada Dasar: {{ $kunciDasar }}">
@@ -100,7 +100,7 @@
         @if ($bisaKelola)
             <div class="flex items-center justify-between gap-8">
                 <!-- Putar -->
-                <a href="{{ $urlLagu }}" class="h-[38px] px-14 rounded-lg bg-accent hover:bg-accent-hover text-[#080C14] font-bold text-xs inline-flex items-center gap-6 transition-all shadow-sm cursor-pointer">
+                <a href="{{ $urlLagu }}" class="h-[38px] px-14 rounded-lg bg-accent hover:bg-accent-hover text-accent-on font-bold text-xs inline-flex items-center gap-6 transition-all shadow-sm cursor-pointer">
                     <x-icon name="play" class="w-3.5 h-3.5 shrink-0" />
                     <span>Putar</span>
                 </a>
@@ -125,7 +125,7 @@
             </div>
         @else
             <!-- Action Button (Default Putar) -->
-            <a href="{{ $urlLagu }}" class="w-full h-[38px] px-16 rounded-lg bg-accent hover:bg-accent-hover text-[#080C14] font-bold text-xs inline-flex items-center justify-center gap-6 transition-all shadow-sm cursor-pointer">
+            <a href="{{ $urlLagu }}" class="w-full h-[38px] px-16 rounded-lg bg-accent hover:bg-accent-hover text-accent-on font-bold text-xs inline-flex items-center justify-center gap-6 transition-all shadow-sm cursor-pointer">
                 <x-icon name="play" class="w-3.5 h-3.5 shrink-0" />
                 <span>Mulai Latihan</span>
             </a>

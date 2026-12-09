@@ -30,7 +30,7 @@ copy .env.example .env
 ```
 
 ### 2. Periksa Pengaturan Penting di `.env`
-[.env.example](../../.env.example) sudah menyertakan variabel default utama ChordCue. Pastikan nilai berikut sesuai lingkungan lokal Anda:
+[.env.example](../../.env.example) sudah menyertakan seluruh variabel default ChordCue (termasuk komentar variabel opsional). Pastikan nilai berikut sesuai lingkungan lokal Anda:
 
 ```env
 DB_CONNECTION=mysql
@@ -65,7 +65,7 @@ CHORDCUE_PLAYER_POLL_INTERVAL_SECONDS=3
 CHORDCUE_PLAYER_POLL_TIMEOUT_SECONDS=60
 
 # Variabel opsional tambahan yang didukung config/chordcue.php & config/tts.php
-# (tidak tercantum di .env.example, pakai nilai bawaan bila tidak diisi):
+# (tersedia sebagai komentar di .env.example, pakai nilai bawaan bila tidak diisi):
 # CHORDCUE_SPEECH_SILENCE_DB=-40.0
 # CHORDCUE_CHORD_CUE_TRIM_MS=0
 # TTS_WSS_URL=
@@ -127,8 +127,7 @@ php artisan serve:all
 php artisan serve:all --host=0.0.0.0 --port=8080
 php artisan serve:all --no-worker   # web server saja
 
-# Opsi 2 (Composer dev script): serve + queue:listen (--tries=1) + npm run dev sekaligus
-# Catatan: script composer.json memakai --tries=1; gunakan serve:all untuk memakai TTS_TRIES & TTS_JOB_TIMEOUT dari config/tts.php
+# Opsi 2 (Composer dev script): serve + queue:listen (--tries=3 --timeout=90) + npm run dev sekaligus
 composer dev
 
 # Opsi 3 (Manual di terminal terpisah):

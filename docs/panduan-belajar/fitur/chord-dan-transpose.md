@@ -34,8 +34,8 @@ Setelah mempelajari modul ini, kamu mampu:
 | `app/Services/ChordTransposer.php` | L21–205 | Pemecah notasi chord, pergeser semitone mod 12, ekstraksi root |
 | `app/Http/Controllers/ChordController.php` | L19–231 | Halaman `/chords` (25/hal), tambah/ubah/hapus chord & diagram oleh Admin |
 | `app/Http/Controllers/SongTimelineController.php` | L70–137 | Transpose `default_key`, transpose tiap placement, buat chord *on-demand* & dispatch TTS |
-| `app/Models/Chord.php` & `ChordDiagram.php` | L47–103 & L40–51 | Accessor `audio_url`, `diagram_url`, serta `deleteWithFiles()` |
-| `resources/views/chords/index.blade.php` | L1–208 | Grid 5 kolom (25/hal), search bar `q`, panel preview sticky kanan |
+| `app/Models/Chord.php` & `ChordDiagram.php` | L47–103 & L39–50 | Accessor `audio_url`, `diagram_url`, serta `deleteWithFiles()` |
+| `resources/views/chords/index.blade.php` | L1–205 | Grid 5 kolom (25/hal), search bar `q`, panel preview sticky kanan |
 | `resources/views/components/chords/*.blade.php` | 4 komponen | `chord-card`, `chord-diagram`, `create-chord-modal`, `edit-chord-modal` |
 
 ---

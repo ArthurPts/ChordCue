@@ -131,7 +131,7 @@
                             </div>
 
                             <x-dropdown-link :href="route('profile.edit')" class="flex items-center gap-8">
-                                <x-icon name="user" class="w-4 h-4 text-ink-secondary" />
+                                <x-icon name="user" class="w-icon-control h-icon-control text-ink-secondary" />
                                 <span>Profil</span>
                             </x-dropdown-link>
 
@@ -141,7 +141,7 @@
                                 <x-dropdown-link :href="route('logout')"
                                         class="flex items-center gap-8 text-error hover:bg-error-tint"
                                         onclick="event.preventDefault(); this.closest('form').submit();">
-                                    <x-icon name="logout" class="w-4 h-4 text-error" />
+                                    <x-icon name="logout" class="w-icon-control h-icon-control text-error" />
                                     <span>Keluar</span>
                                 </x-dropdown-link>
                             </form>
@@ -163,18 +163,18 @@
             <div class="flex items-center md:hidden">
                 <button @click="menuTerbuka = ! menuTerbuka" class="inline-flex items-center justify-center h-[38px] w-[38px] rounded-lg border border-subtle text-ink-secondary hover:text-ink hover:bg-surface-2 transition-colors focus:outline-none" aria-label="Toggle navigation">
                     <x-icon name="chevron-down" class="w-5 h-5" x-show="!menuTerbuka" />
-                    <x-icon name="x" class="w-5 h-5" x-show="menuTerbuka" style="display: none;" />
+                    <x-icon name="x" class="w-5 h-5" x-show="menuTerbuka" x-cloak />
                 </button>
             </div>
         </div>
     </div>
 
     <!-- Responsive Navigation Menu (Mobile) -->
-    <div x-show="menuTerbuka" class="md:hidden border-t border-subtle bg-surface-1 px-16 py-16 space-y-8" style="display: none;">
+    <div x-show="menuTerbuka" class="md:hidden border-t border-subtle bg-surface-1 px-16 py-16 space-y-8" x-cloak>
         <div class="space-y-4">
             <x-responsive-nav-link :href="route('home')" :active="request()->routeIs('home')">
                 <div class="flex items-center gap-8">
-                    <x-icon name="home" class="w-4 h-4" />
+                    <x-icon name="home" class="w-icon-control h-icon-control" />
                     <span>Home</span>
                 </div>
             </x-responsive-nav-link>
@@ -182,7 +182,7 @@
             @auth
                 <x-responsive-nav-link :href="route('my.songs')" :active="request()->routeIs('my.songs')">
                     <div class="flex items-center gap-8">
-                        <x-icon name="music" class="w-4 h-4" />
+                        <x-icon name="music" class="w-icon-control h-icon-control" />
                         <span>My Songs</span>
                     </div>
                 </x-responsive-nav-link>
@@ -190,7 +190,7 @@
 
             <x-responsive-nav-link :href="route('chords.index')" :active="request()->routeIs('chords.index')">
                 <div class="flex items-center gap-8">
-                    <x-icon name="books" class="w-4 h-4" />
+                    <x-icon name="books" class="w-icon-control h-icon-control" />
                     <span>Pustaka Chord</span>
                 </div>
             </x-responsive-nav-link>
@@ -201,25 +201,25 @@
                         <div class="text-xs uppercase text-ink-tertiary px-12 mb-4 font-semibold">Admin Area</div>
                         <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.index')">
                             <div class="flex items-center gap-8">
-                                <x-icon name="user" class="w-4 h-4" />
+                                <x-icon name="user" class="w-icon-control h-icon-control" />
                                 <span>Kelola User</span>
                             </div>
                         </x-responsive-nav-link>
                         <x-responsive-nav-link :href="route('admin.songs.index')" :active="request()->routeIs('admin.songs.index')">
                             <div class="flex items-center gap-8">
-                                <x-icon name="music-single" class="w-4 h-4" />
+                                <x-icon name="music-single" class="w-icon-control h-icon-control" />
                                 <span>Kelola Lagu</span>
                             </div>
                         </x-responsive-nav-link>
                         <x-responsive-nav-link :href="route('admin.categories.index')" :active="request()->routeIs('admin.categories.*')">
                             <div class="flex items-center gap-8">
-                                <x-icon name="tag" class="w-4 h-4" />
+                                <x-icon name="tag" class="w-icon-control h-icon-control" />
                                 <span>Kelola Kategori</span>
                             </div>
                         </x-responsive-nav-link>
                         <x-responsive-nav-link :href="route('admin.artists.index')" :active="request()->routeIs('admin.artists.*')">
                             <div class="flex items-center gap-8">
-                                <x-icon name="disc" class="w-4 h-4" />
+                                <x-icon name="disc" class="w-icon-control h-icon-control" />
                                 <span>Kelola Artis</span>
                             </div>
                         </x-responsive-nav-link>

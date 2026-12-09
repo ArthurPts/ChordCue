@@ -365,6 +365,14 @@ export function editorBeat(configAwal) {
                 return;
             }
 
+            if (dataRespons.deleted) {
+                itemBaris.placements = itemBaris.placements.filter(
+                    (itemCek) => Number(itemCek.id) !== Number(itemPenempatan.id)
+                );
+                this.tampilkanSukses(`Chord ${itemPenempatan.chord_name} dihapus karena tidak memiliki posisi lirik maupun beat.`);
+                return;
+            }
+
             itemPenempatan.start_beat = null;
             this.tampilkanSukses(`Beat chord ${itemPenempatan.chord_name} dilepas tanpa mengubah posisi lirik.`);
         },

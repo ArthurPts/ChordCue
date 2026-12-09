@@ -25,7 +25,7 @@ class BeatGridBuilder
      * Menyusun struktur bar dan sel beat untuk seluruh baris lirik lagu sesuai spesifikasi §7.2.
      *
      * Fungsi ini digunakan pada:
-     * - SongController::editorBeat() (GET /songs/{song}/editor/beat)
+     * - SongController::editorBeat() (GET /songs/{lagu}/editor/beat)
      * - tests/Feature/BeatEditorTest.php
      *
      * @param  array<int, array<string, mixed>>  $dataSection

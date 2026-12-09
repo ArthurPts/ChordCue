@@ -95,6 +95,7 @@
                 <input
                     id="editor_song_artist"
                     type="text"
+                    maxlength="120"
                     x-model="formMetadata.artist"
                     list="editor-artists-list"
                     class="w-full h-[32px] px-10 rounded-sm bg-surface-2 border border-subtle text-ink placeholder:text-ink-tertiary focus:border-accent focus:outline-none text-caption"
@@ -436,6 +437,7 @@
                 <input
                     type="number"
                     min="0"
+                    max="999.999"
                     step="0.001"
                     x-model="inputOffset"
                     @input="saatInputOffsetDiketik()"

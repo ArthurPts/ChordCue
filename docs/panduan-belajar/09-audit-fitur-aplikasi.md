@@ -17,7 +17,7 @@ Setelah membaca bab ini, kamu mampu:
 
 - **Laravel Test Suite (`php artisan test`):** **187 passed, 1 skipped** (`1.174 assertions`) — `EmailVerificationTest` sengaja di-skip karena di luar cakupan ChordCue.
 - **JavaScript Test Suite (`node --test tests/js/*.test.mjs`):** **31 passed, 0 failed** (`auto-scroll.test.mjs`, `beat-grid.test.mjs`, `timing.test.mjs`).
-- **Vite Production Build (`npm.cmd run build`):** Sukses (`public/build/assets/app-BSLrK9rB.js` & `assets/app-DUIVNm-7.css`).
+- **Vite Production Build (`npm.cmd run build`):** Sukses (`public/build/assets/app-DWmlY_Ew.js` & `assets/app-FDUvBfjN.css`).
 - **Uji Live End-to-End (MySQL lokal + `php artisan serve:all` + `edge-tts` + Chrome DevTools):** Terverifikasi pada `/songs/1` (`80 BPM`, `200 BPM`, Transpose `+1` dengan polling antrean TTS 16 chord) dan `/songs/21` (`104 BPM`), **0 console errors**, **0 failed requests**.
 
 ---
@@ -26,13 +26,13 @@ Setelah membaca bab ini, kamu mampu:
 
 | Fitur | Lokasi Bukti Aktual | Status | Temuan & Catatan Penting |
 |---|---|---|---|
-| **Autentikasi & Profil** | `routes/auth.php`, `RegisteredUserController`, `LoginRequest`, `ProfileController` | `IMPLEMENTED` / `DEVIATION` | Login email, register `username`, `song_limit=5`, hapus akun (`deleteWithSongs`). Verifikasi email tidak diwajibkan. |
-| **Katalog Publik & My Songs** | `routes/web.php` (L20–64, L91–117), `welcome.blade.php`, `my-songs.blade.php` | `DEVIATION` | Filter `q`, `artist_id`, `genre`, `mood`, `location`, dan `visibility` berjalan, namun paginasi memakai **6/hal** (spec menyebut 12). |
-| **CRUD Lagu & Kuota** | `SongController` (`store`, `update`, `destroy`), `SongPolicy` | `IMPLEMENTED` | Validasi `title` create & update kini selaras `max:120`. Kuota non-admin kini dijaga secara atomik dengan `DB::transaction` + `User::lockForUpdate()`. |
+| **Autentikasi & Profil** | `routes/auth.php`, `RegisteredUserController`, `LoginRequest`, `ProfileController` | `IMPLEMENTED` | Login email, register `username`, `song_limit=5`, hapus akun (`deleteWithSongs`). Verifikasi email tidak diwajibkan (selaras §5.2 spesifikasi). |
+| **Katalog Publik & My Songs** | `routes/web.php` (L20–64, L91–118), `welcome.blade.php`, `my-songs.blade.php` | `IMPLEMENTED` | Filter `q`, `artist_id`, `genre`, `mood`, `location`, dan `visibility` (fallback ke `public` bila tidak valid) berjalan dengan paginasi **6/hal** (selaras §5.3 spesifikasi). |
+| **CRUD Lagu & Kuota** | `SongController` (`store`, `update`, `destroy`), `SongPolicy` | `IMPLEMENTED` | Validasi `title` & `artist` pada create & update selaras `max:120`. Kuota non-admin dijaga secara atomik dengan `DB::transaction` + `User::lockForUpdate()`. |
 | **Section & Baris Lirik** | `SongSectionController`, `LyricLineController` | `IMPLEMENTED` | CRUD atomik dengan perapian `sequence`/`line_number`; placement keluar teks otomatis ditangani. |
-| **Simple & Beat Editor + Konflik** | `editor-simple.blade.php`, `editor-beat.blade.php`, `ChordPlacementController` | `IMPLEMENTED` | Koordinat `position` & `start_beat` independen + `release()`, transaksi `lockForUpdate()`, modal `409 + force` termasuk penanganan atomik konflik ganda 2 koordinat sekaligus (`$petaKonflik`/`conflicts`). |
-| **Backing Track & Offset** | `SongAudioController`, `editor-shared.js` | `PARTIALLY IMPLEMENTED` | Mendukung **MP3** (`15 MB`) dan offset desimal `>= 0` (3 desimal). Format `WAV/OGG` & validasi offset minimum **1 birama** belum diterapkan. |
-| **Beat Grid Global** | `BeatGridBuilder.php`, `beat-editor.js` | `IMPLEMENTED` | Sinkron PHP & JS, mendukung `4/4`, `3/4`, `2/4`, `6/8` (dibatasi ke 4 pilihan, spec menyebut pembilang 1–32). |
+| **Simple & Beat Editor + Konflik** | `editor-simple.blade.php`, `editor-beat.blade.php`, `ChordPlacementController` | `IMPLEMENTED` | Koordinat `position` & `start_beat` independen + `release()` (otomatis menghapus *orphan* bila kedua koordinat menjadi `null`), transaksi `lockForUpdate()`, modal `409 + force` termasuk penanganan atomik konflik ganda 2 koordinat sekaligus (`$petaKonflik`/`conflicts`). |
+| **Backing Track & Offset** | `SongAudioController`, `editor-shared.js` | `IMPLEMENTED` | Mendukung **MP3** (`15 MB`) dan offset desimal `0..999.999` (3 desimal, selaras `DECIMAL(6,3)` dan §5.5 spesifikasi). |
+| **Beat Grid Global** | `BeatGridBuilder.php`, `beat-editor.js` | `IMPLEMENTED` | Sinkron PHP & JS, mendukung `4/4`, `3/4`, `2/4`, `6/8` (selaras §5.4 spesifikasi). |
 | **Transpose Sesi** | `ChordTransposer.php`, `SongTimelineController.php` | `IMPLEMENTED` | Pergeseran `-11..+11` semitone *read-only*, pembuatan chord *on-demand*, teruji di `TimelineTest` & live Chrome. |
 | **Pustaka Chord & Diagram** | `ChordController`, `chords/index.blade.php`, `ChordDiagram` | `IMPLEMENTED` | Grid 25/hal, panel pratinjau sticky, pencarian `?q=`, CRUD admin via modal, validasi diagram PNG/JPG (`chord_diagram_max_mb`), hapus bersih tanpa baris DB placeholder. |
 | **Text-to-Speech (`edge-tts`)** | `PronunciationGenerator`, `GenerateChordAudio`, `config/pronunciation.php`, `config/tts.php` | `IMPLEMENTED` | Voice default `id-ID-ArdiNeural` + kamus Indonesia + `tts_respelling` (`aug -> augg`), selaras dengan §3.3 & §7.6 spesifikasi. Teruji live via `serve:all`. |
@@ -44,7 +44,7 @@ Setelah membaca bab ini, kamu mampu:
 ## 3. Daftar Kelemahan Teknis yang Disengaja Dibiarkan (Menunggu Keputusan Arsitektur)
 
 Perubahan di bawah **tidak diubah sepihak** karena menyangkut aturan bisnis, skema database, atau kontrak API:
-1. **Validasi `backing_track` MP3-only vs WAV/OGG** dan **validasi offset minimum 1 birama**.
+1. **Rute tidak terpakai (`POST /songs/{lagu}/backing-track` & `songs.edit`) dan rute verifikasi email Breeze (`verify-email`)** yang dipertahankan demi kompatibilitas.
 2. **Ketiadaan unique constraint database** pada `(lyric_line_id, position)` dan `(song_id, start_beat)` — keunikan saat ini ditegakkan penuh oleh transaksi aplikasi (`DB::transaction` + `Song::lockForUpdate()`).
 3. **Live offset adjustment selama lagu berjalan (`MesinAudio::aturOffsetBackingTrack`)** belum men-stop/reschedule node Web Audio yang sudah terlanjur dijadwalkan di `AudioBufferSourceNode`. *(Saat ini UI Editor terpisah dari Player.)*
 

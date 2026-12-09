@@ -33,8 +33,8 @@ Pedoman wajib bagi AI Agent setiap kali membaca, membuat, atau memodifikasi kode
 Setiap kode PHP yang ditulis atau di-refactor harus:
 
 1. **Perulangan sederhana**: utamakan `foreach` daripada method Collection kompleks (`map`, `reduce`, `flatMap`).
-2. **Type safety eksplisit**: type hint pada parameter dan return type (mis. `public function show(Song $song): View`).
-3. **Nama variabel jelas**: deskriptif dan cukup panjang (`$activeUserSongs`, bukan `$x`).
+2. **Type safety eksplisit**: type hint pada parameter dan return type (mis. `public function show(Song $lagu): View`).
+3. **Nama variabel jelas**: deskriptif dan cukup panjang mengikuti konvensi Bahasa Indonesia `camelCase` di `NAMING_GUIDE.md` (mis. `$daftarLaguAktif`, bukan `$x`).
 4. **Alur Controller linear** dengan komentar pemisah:
    - `// 1. Otorisasi & Validasi Input`
    - `// 2. Query Database`
@@ -87,8 +87,8 @@ Setiap membuat atau mengubah method pada Controller, Model, Service, atau Helper
  * Menggeser nama chord sejumlah semitone (Am +3 menjadi Cm).
  *
  * Fungsi ini digunakan pada:
- * - SongTimelineController (GET /songs/{song}/timeline?transpose=N)
- * - ChordLibraryController (filter chord dasar di Pustaka Chord)
+ * - SongTimelineController (GET /songs/{lagu}/timeline?transpose=N)
+ * - ChordController (filter chord dasar di Pustaka Chord)
  */
 public function transposeChordName(string $chordName, int $semitones): string
 {
@@ -145,7 +145,7 @@ Keunikan `start_beat` (per lagu) dan `position` (per baris) ditegakkan aplikasi,
 
 - Baca pengaturan lewat `config('chordcue.…')` (`config/chordcue.php`) dan `config('tts.…')` (`config/tts.php`), dengan nilai default fallback yang dapat di-override lewat variabel `.env` (`CHORDCUE_*`, `TTS_*`). Aturan pengucapan ada di `config/pronunciation.php` (dibaca `PronunciationGenerator`).
 - Akses file lewat `Storage` facade dan simpan **path relatif**. URL dibentuk dengan `Storage::url()` / `temporaryUrl()`; jangan memakai `public_path()`, `asset('storage/...')`, atau path absolut.
-- Nama file diacak (`hashName()`); validasi MIME dan ekstensi di server (backing track MP3/WAV/OGG, diagram PNG/JPG/JPEG).
+- Nama file diacak (`hashName()`); validasi MIME dan ekstensi di server (backing track MP3 sesuai implementasi saat ini, diagram PNG/JPG/JPEG).
 
 ---
 
@@ -163,7 +163,7 @@ Keunikan `start_beat` (per lagu) dan `position` (per baris) ditegakkan aplikasi,
   panduan `01-docs/design-system/DESIGN_GUIDE.md` dan `.agents/rules/design-rules.md`. Hanya class, bukan logika (pengecualian dari §10 no. 10).
 - Progress dan slider: pakai `<progress>` / `<input type="range">` yang di-style di `app.css`. Dilarang `style="width:..%"`.
 - Ikon: komponen Blade `<x-icon>` berisi SVG Tabler yang disalin. Tanpa package baru.
-- Font: file `.woff2` lokal di `resources/fonts/` lewat `@font-face`. Tanpa package baru.
+- Font: *System Font Stack* (`font-sans` dan `font-mono` pada `resources/css/tokens.css`), tanpa file font eksternal atau package baru.
 - **Bahasa Teks Antarmuka (UI)**: Seluruh teks antarmuka ditulis langsung dalam Bahasa Indonesia di view Blade (mis. `Masuk`, `Daftar`, `Simpan`). Dilarang menggunakan fungsi lokalisasi/translasi `{{ __('...') }}` atau `__()` karena aplikasi hanya berfokus pada Bahasa Indonesia.
 
 
@@ -171,7 +171,7 @@ Keunikan `start_beat` (per lagu) dan `position` (per baris) ditegakkan aplikasi,
 
 ## 9. Keandalan
 
-- Chord hasil transpose dibuat dengan `Chord::firstOrCreate(['name' => ...], [...])`; antrikan job TTS **hanya jika** `wasRecentlyCreated`.
+- Chord hasil transpose dibuat dengan `Chord::firstOrCreate(['name' => ...], [...])`; antrikan job TTS bila `$modelChord->audio_url === null` dan `config('tts.enabled', true)`.
 - Job audio: `$tries = 3`; isi `chords.file_path` hanya setelah file tersimpan; kegagalan akhir tercatat di `failed_jobs`.
 - Semua aksi tulis melewati Policy; jangan mengandalkan pemeriksaan UI saja.
 

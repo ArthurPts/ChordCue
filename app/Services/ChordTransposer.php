@@ -9,7 +9,7 @@ namespace App\Services;
  * Mengacu pada spesifikasi sistem §7.5 dan §5.11.
  *
  * Fungsi ini digunakan pada:
- * - SongTimelineController::show (GET /songs/{song}/timeline?transpose=N)
+ * - SongTimelineController::show (GET /songs/{lagu}/timeline?transpose=N)
  */
 class ChordTransposer
 {

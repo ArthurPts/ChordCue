@@ -66,13 +66,15 @@ class SongController extends Controller
         // 1. Otorisasi & Validasi Input
         $inputTervalidasi = $request->validate([
             'title' => 'required|string|max:120',
-            'artist' => ['nullable', 'string', 'max:255'],
+            'artist' => ['nullable', 'string', 'max:120'],
             'default_key' => ['nullable', 'string', 'max:45'],
             'bpm' => 'required|integer|min:40|max:240',
             'time_signature' => 'required|string|in:4/4,3/4,2/4,6/8',
             'visibility' => 'required|in:public,private',
         ], [
             'title.required' => 'Judul lagu wajib diisi.',
+            'title.max' => 'Judul lagu maksimal 120 karakter.',
+            'artist.max' => 'Nama artis maksimal 120 karakter.',
             'default_key.max' => 'Nada dasar maksimal 45 karakter.',
             'bpm.required' => 'BPM wajib diisi.',
             'bpm.integer' => 'BPM harus berupa angka.',
@@ -144,7 +146,7 @@ class SongController extends Controller
      * Fungsi ini digunakan pada:
      * - Route: GET /songs/{lagu}/editor/simple (songs.editor.simple)
      * - Route: GET /songs/{lagu}/edit (songs.edit)
-     * - resources/views/components/song-card.blade.php
+     * - resources/views/components/songs/song-card.blade.php
      * - resources/views/admin/songs/index.blade.php
      * - resources/views/songs/player.blade.php
      */
@@ -166,7 +168,7 @@ class SongController extends Controller
      *
      * Fungsi ini digunakan pada:
      * - Route: GET /songs/{lagu}/editor/beat (songs.editor.beat)
-     * - resources/views/songs/editor-simple.blade.php (tombol switch Beat Editor)
+     * - resources/views/songs/partials/editor-top-panel.blade.php (tombol switch Beat Editor)
      */
     public function editorBeat(Song $lagu, BeatGridBuilder $pembuatGridBeat): View
     {
@@ -311,7 +313,7 @@ class SongController extends Controller
      *
      * Fungsi ini digunakan pada:
      * - Route: PATCH /songs/{lagu} (songs.update)
-     * - resources/views/songs/editor-simple.blade.php
+     * - resources/views/songs/partials/editor-top-panel.blade.php & resources/js/alpine/editor-shared.js
      */
     public function update(Request $request, Song $lagu): JsonResponse|RedirectResponse
     {
@@ -323,7 +325,7 @@ class SongController extends Controller
 
         $inputTervalidasi = $request->validate([
             'title'           => ['required', 'string', 'max:120'],
-            'artist'          => ['nullable', 'string', 'max:255'],
+            'artist'          => ['nullable', 'string', 'max:120'],
             'default_key'     => ['nullable', 'string', 'max:45'],
             'bpm'             => ['required', 'integer', 'min:40', 'max:240'],
             'time_signature'  => ['required', 'string', 'in:4/4,3/4,2/4,6/8'],
@@ -335,6 +337,7 @@ class SongController extends Controller
         ], [
             'title.required'          => 'Judul lagu wajib diisi.',
             'title.max'               => 'Judul lagu maksimal 120 karakter.',
+            'artist.max'              => 'Nama artis maksimal 120 karakter.',
             'default_key.max'         => 'Nada dasar maksimal 45 karakter.',
             'bpm.required'            => 'BPM wajib diisi.',
             'bpm.integer'             => 'BPM harus berupa angka.',

@@ -35,8 +35,10 @@ ChordCue beroperasi **eksklusif dalam tema gelap (Dark Theme Only)**. Dilarang m
 | `text-ink` | `#E8EEF9` | Teks judul utama, isi teks berbobot |
 | `text-ink-secondary` | `#A3AEC4` | Label formulir, artis, teks pendukung, ikon netral |
 | `text-ink-tertiary` | `#8A95AB` | Placeholder input, hint tempo, teks caption halus |
+| `text-ink-disabled` | `#5B6478` | Teks dan ikon dalam status nonaktif (`disabled`) |
 | `text-error` / `bg-error-tint` | `#E5766E` / `#2A232F` | Tombol dan peringatan destruktif / error |
-| `text-success` | `#5CC8A1` | Indikator sukses / verifikasi |
+| `text-warning` / `bg-warning-tint` | `#E4B65B` / `#2B2620` | Status peringatan, indikator menunggu/degradasi audio |
+| `text-success` / `bg-success-tint` | `#5CC8A1` / `#162C2B` | Indikator sukses / verifikasi |
 
 ---
 
@@ -50,7 +52,7 @@ ChordCue beroperasi **eksklusif dalam tema gelap (Dark Theme Only)**. Dilarang m
    - `rounded-sm`: **8px** — Tombol aksi, input field, select dropdown, tombol tabel, chip tag.
    - `rounded-md`: **10px** — Navbar wrapper, toggle segmentasi filter, dropzone upload.
    - `rounded-lg`: **12px** — Kartu lagu, kontainer dialog modal, wrapper tabel admin.
-   - `rounded-full`: **9999px** — Radio button, status pill badge, tombol paginasi bundar, avatar bulat.
+   - `rounded-full`: **999px** — Radio button, status pill badge, avatar bulat *(tombol paginasi memakai `rounded-sm` / 8px)*.
 
 ---
 
@@ -72,8 +74,8 @@ ChordCue beroperasi **eksklusif dalam tema gelap (Dark Theme Only)**. Dilarang m
 - Dilarang membuat indikator radio dengan ukuran mikro (`w-4` adalah 4px di Tailwind custom config).
 
 ### D. Paginasi Melayang (Fixed Bottom Pagination)
-- Komponen `<x-pagination>` melayang di bawah layar: `fixed bottom-0 inset-x-0 z-sticky backdrop-blur-md bg-base/90 border-t border-subtle/50 py-12 flex justify-center`.
-- Seluruh halaman dengan paginasi (`welcome`, `my-songs`, `chords`, `admin/songs`, `admin/users`) **wajib memiliki `pb-[88px]`** pada kontainer utama agar kartu terbawah tidak tertutup bilah paginasi.
+- Komponen `<x-pagination>` melayang di bawah layar: `fixed bottom-0 inset-x-0 z-sticky py-10 px-16 bg-base/90 backdrop-blur-md border-t border-subtle flex items-center justify-center`.
+- Seluruh halaman dengan paginasi (`welcome`, `my-songs`, `chords`, `admin/songs`, `admin/users`, `admin/artists`, `admin/categories`) **wajib memiliki `pb-[88px]`** pada kontainer utama agar kartu terbawah tidak tertutup bilah paginasi.
 
 ### E. Pustaka Chord & Panel Pratinjau
 - Halaman katalog chord menampilkan **25 chord per halaman** (grid 5 kolom pada desktop).

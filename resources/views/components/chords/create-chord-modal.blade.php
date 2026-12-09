@@ -70,6 +70,7 @@
                         id="create_chord_name"
                         type="text"
                         name="name"
+                        maxlength="120"
                         required
                         placeholder="contoh: G#m7"
                         class="w-full h-[40px] px-14 bg-surface-2 border border-subtle rounded-sm text-ink placeholder:text-ink-secondary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent text-xs sm:text-sm transition-colors font-mono"
@@ -88,6 +89,7 @@
                         id="create_chord_pronunciation"
                         type="text"
                         name="pronunciation"
+                        maxlength="120"
                         required
                         pattern="[A-Za-z0-9 ]+"
                         title="Hanya huruf, angka, dan spasi (tanpa simbol)"
@@ -154,7 +156,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-[#080C14] text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-sm"
+                        class="h-[40px] px-24 rounded-sm bg-accent hover:bg-accent-hover text-accent-on text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-sm"
                     >
                         Buat Chord
                     </button>

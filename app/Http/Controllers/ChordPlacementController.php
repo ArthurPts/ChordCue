@@ -340,22 +340,33 @@ class ChordPlacementController extends Controller
 
         // 2. Query Database
         $koordinatDilepas = $inputTervalidasi['coordinate'];
-        $penempatan->{$koordinatDilepas} = null;
-        $penempatan->save();
         $penempatan->load('chord');
+        $penempatan->{$koordinatDilepas} = null;
+
+        $apakahDihapus = ($penempatan->position === null && $penempatan->start_beat === null);
+        $dataResponsPlacement = [
+            'id'            => $penempatan->id,
+            'lyric_line_id' => $penempatan->lyric_line_id,
+            'chord_id'      => $penempatan->chord_id,
+            'chord_name'    => $penempatan->chord ? $penempatan->chord->name : '',
+            'position'      => $penempatan->position,
+            'start_beat'    => $penempatan->start_beat,
+        ];
+
+        if ($apakahDihapus) {
+            $penempatan->delete();
+        } else {
+            $penempatan->save();
+        }
 
         // 3. Response / Render View
         return response()->json([
             'success'   => true,
-            'message'   => 'Koordinat placement berhasil dilepas.',
-            'placement' => [
-                'id'            => $penempatan->id,
-                'lyric_line_id' => $penempatan->lyric_line_id,
-                'chord_id'      => $penempatan->chord_id,
-                'chord_name'    => $penempatan->chord ? $penempatan->chord->name : '',
-                'position'      => $penempatan->position,
-                'start_beat'    => $penempatan->start_beat,
-            ],
+            'deleted'   => $apakahDihapus,
+            'message'   => $apakahDihapus
+                ? 'Placement dihapus karena kedua koordinat sudah kosong.'
+                : 'Koordinat placement berhasil dilepas.',
+            'placement' => $dataResponsPlacement,
         ]);
     }
 

@@ -61,7 +61,7 @@
                     <form method="GET" action="{{ route('chords.index') }}" class="relative flex-1 md:w-[260px]">
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-14 flex items-center pointer-events-none text-ink-secondary">
-                                <x-icon name="search" class="w-4 h-4" />
+                                <x-icon name="search" class="w-icon-control h-icon-control" />
                             </div>
                             <input
                                 type="text"
@@ -88,9 +88,9 @@
                         <button
                             type="button"
                             @click="tampilModalTambah = true"
-                            class="h-[40px] px-16 bg-accent hover:bg-accent-hover text-[#080C14] rounded-sm text-xs sm:text-sm font-bold flex items-center gap-6 shrink-0 transition-all shadow-sm cursor-pointer whitespace-nowrap"
+                            class="h-[40px] px-16 bg-accent hover:bg-accent-hover text-accent-on rounded-sm text-xs sm:text-sm font-bold flex items-center gap-6 shrink-0 transition-all shadow-sm cursor-pointer whitespace-nowrap"
                         >
-                            <x-icon name="plus" class="w-4 h-4" />
+                            <x-icon name="plus" class="w-icon-control h-icon-control" />
                             <span>Tambah Chord</span>
                         </button>
                     @endif
@@ -105,10 +105,7 @@
                         {{-- 5-Column Grid --}}
                         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-10 sm:gap-12">
                             @foreach ($daftarChord as $itemChord)
-                                <x-chords.chord-card
-                                    :item-chord="$itemChord"
-                                    :selected="$chordTerpilih && $chordTerpilih->id === $itemChord->id"
-                                />
+                                <x-chords.chord-card :item-chord="$itemChord" />
                             @endforeach
                         </div>
 
@@ -179,7 +176,7 @@
                             <template x-if="chordTerpilih">
                                 <div class="w-full flex flex-col items-center justify-center">
                                     <img
-                                        :src="chordTerpilih.diagram_url || '{{ asset('storage/diagrams/No_Image_Available.jpg') }}'"
+                                        :src="chordTerpilih.diagram_url || '{{ \Illuminate\Support\Facades\Storage::disk('public')->url(\App\Models\ChordDiagram::DEFAULT_PLACEHOLDER_PATH) }}'"
                                         :alt="chordTerpilih.name"
                                         class="max-h-[240px] max-w-full object-contain opacity-90"
                                     >

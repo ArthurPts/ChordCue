@@ -23,9 +23,9 @@
                     <button
                         type="button"
                         @click="tampilModalTambah = true"
-                        class="h-[42px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-[#080C14] font-bold text-sm inline-flex items-center gap-8 shadow-sm transition-all cursor-pointer"
+                        class="h-[42px] px-20 rounded-sm bg-accent hover:bg-accent-hover text-accent-on font-bold text-sm inline-flex items-center gap-8 shadow-sm transition-all cursor-pointer"
                     >
-                        <x-icon name="plus" class="w-4 h-4" />
+                        <x-icon name="plus" class="w-icon-control h-icon-control" />
                         <span>Buat Lagu</span>
                     </button>
                 </div>
@@ -46,9 +46,9 @@
                     <button
                         type="button"
                         @click="tampilModalTambah = true"
-                        class="h-[40px] px-16 rounded-sm bg-accent hover:bg-accent-hover text-[#080C14] font-bold text-xs sm:text-sm inline-flex items-center gap-6 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+                        class="h-[40px] px-16 rounded-sm bg-accent hover:bg-accent-hover text-accent-on font-bold text-xs sm:text-sm inline-flex items-center gap-6 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
                     >
-                        <x-icon name="plus" class="w-4 h-4" />
+                        <x-icon name="plus" class="w-icon-control h-icon-control" />
                         <span>Buat Lagu</span>
                     </button>
                 </div>
@@ -56,13 +56,13 @@
                 <!-- Session Status Flash Alert -->
                 @if (session('status'))
                     <div class="mt-16 p-12 rounded-md bg-accent/15 border border-accent/30 text-accent text-xs sm:text-sm flex items-center gap-8">
-                        <x-icon name="check" class="w-4 h-4 shrink-0" />
+                        <x-icon name="check" class="w-icon-control h-icon-control shrink-0" />
                         <span>{{ session('status') }}</span>
                     </div>
                 @endif
                 @if (session('error'))
                     <div class="mt-16 p-12 rounded-md bg-error-tint/80 border border-error/40 text-error text-xs sm:text-sm flex items-center gap-8">
-                        <x-icon name="alert-circle" class="w-4 h-4 shrink-0" />
+                        <x-icon name="alert-circle" class="w-icon-control h-icon-control shrink-0" />
                         <span>{{ session('error') }}</span>
                     </div>
                 @endif
@@ -74,7 +74,7 @@
                     <!-- Search Input Box -->
                     <div class="relative flex-1 sm:max-w-[320px]">
                         <button type="submit" class="absolute inset-y-0 left-0 pl-14 flex items-center text-ink-secondary hover:text-accent transition-colors cursor-pointer" aria-label="Cari">
-                            <x-icon name="search" class="w-4 h-4" />
+                            <x-icon name="search" class="w-icon-control h-icon-control" />
                         </button>
                         <input
                             type="text"
@@ -100,7 +100,7 @@
                             type="submit"
                             name="visibility"
                             value="public"
-                            class="h-[32px] px-14 rounded-sm font-semibold text-xs inline-flex items-center gap-6 transition-all cursor-pointer {{ $apakahPublikAktif ? 'bg-accent text-[#080C14] shadow-sm' : 'text-ink-secondary hover:text-ink' }}"
+                            class="h-[32px] px-14 rounded-sm font-semibold text-xs inline-flex items-center gap-6 transition-all cursor-pointer {{ $apakahPublikAktif ? 'bg-accent text-accent-on shadow-sm' : 'text-ink-secondary hover:text-ink' }}"
                         >
                             <x-icon name="world" class="w-3.5 h-3.5" />
                             <span>Publik</span>
@@ -110,7 +110,7 @@
                             type="submit"
                             name="visibility"
                             value="private"
-                            class="h-[32px] px-14 rounded-sm font-semibold text-xs inline-flex items-center gap-6 transition-all cursor-pointer {{ $apakahPrivatAktif ? 'bg-accent text-[#080C14] shadow-sm' : 'text-ink-secondary hover:text-ink' }}"
+                            class="h-[32px] px-14 rounded-sm font-semibold text-xs inline-flex items-center gap-6 transition-all cursor-pointer {{ $apakahPrivatAktif ? 'bg-accent text-accent-on shadow-sm' : 'text-ink-secondary hover:text-ink' }}"
                         >
                             <x-icon name="lock" class="w-3.5 h-3.5" />
                             <span>Privat</span>
